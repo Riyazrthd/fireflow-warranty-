@@ -19844,6 +19844,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
             const [fleetCustomerFilter, setFleetCustomerFilter] = useState('All');
             const [fleetTypeFilter, setFleetTypeFilter] = useState('All');
             const [fleetCommissionFilter, setFleetCommissionFilter] = useState('All'); // 'All' | 'Certified' | 'Pending'
+            const [fleetFyFilter, setFleetFyFilter] = useState('All'); // 'All' | 'FY 2024-25' | ... | 'No Delivery Date'
             const [fleetViewMode, setFleetViewMode] = useState('cards'); // 'cards' | 'table'
             const [selectedVehicleDetail, setSelectedVehicleDetail] = useState(null); // truck object to expand in detail modal
 
@@ -21195,6 +21196,57 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 return { total, active, expiring, expired, trainingDone, insuranceActive, activeRatio, trainingRatio };
             }, [trucks, commCerts]);
 
+            // Indian Financial Year Helper (1st April to 31st March)
+            const getFinancialYear = useCallback((dateStr) => {
+                if (!dateStr) return 'No Delivery Date';
+                const s = String(dateStr).trim();
+                let year, month;
+                const isoMatch = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+                const dmyMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+                if (isoMatch) {
+                    year = parseInt(isoMatch[1], 10);
+                    month = parseInt(isoMatch[2], 10);
+                } else if (dmyMatch) {
+                    month = parseInt(dmyMatch[2], 10);
+                    year = parseInt(dmyMatch[3], 10);
+                } else {
+                    const parsed = new Date(s);
+                    if (isNaN(parsed.getTime())) return 'No Delivery Date';
+                    year = parsed.getFullYear();
+                    month = parsed.getMonth() + 1;
+                }
+                if (!year || !month) return 'No Delivery Date';
+                const fyStart = month >= 4 ? year : year - 1;
+                return `FY ${fyStart}-${String(fyStart + 1).slice(-2)}`;
+            }, []);
+
+            const fleetFyStats = useMemo(() => {
+                const counts = {};
+                trucks.forEach(t => {
+                    const fy = getFinancialYear(t.deliveryDate);
+                    counts[fy] = (counts[fy] || 0) + 1;
+                });
+                const entries = Object.keys(counts)
+                    .filter(k => k !== 'No Delivery Date')
+                    .sort((a, b) => a.localeCompare(b))
+                    .map(fy => {
+                        const startYear = parseInt(fy.replace('FY ', '').split('-')[0], 10);
+                        return {
+                            fy,
+                            rangeLabel: `01 Apr ${startYear} – 31 Mar ${startYear + 1}`,
+                            count: counts[fy]
+                        };
+                    });
+                if (counts['No Delivery Date']) {
+                    entries.push({
+                        fy: 'No Delivery Date',
+                        rangeLabel: 'Delivery date pending',
+                        count: counts['No Delivery Date']
+                    });
+                }
+                return entries;
+            }, [trucks, getFinancialYear]);
+
             // Filtered Fleet Inventory for Admin View
             const filteredFleetTrucks = useMemo(() => {
                 const q = fleetSearch.toLowerCase().trim();
@@ -21245,9 +21297,12 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     if (fleetCommissionFilter === 'Certified' && !isTrained) return false;
                     if (fleetCommissionFilter === 'Pending' && isTrained) return false;
 
+                    // Financial Year filter (1st April to 31st March)
+                    if (fleetFyFilter !== 'All' && getFinancialYear(t.deliveryDate) !== fleetFyFilter) return false;
+
                     return true;
                 });
-            }, [trucks, customers, commCerts, fleetSearch, fleetWarrantyFilter, fleetCustomerFilter, fleetTypeFilter, fleetCommissionFilter, deliverySubmissions]);
+            }, [trucks, customers, commCerts, fleetSearch, fleetWarrantyFilter, fleetCustomerFilter, fleetTypeFilter, fleetCommissionFilter, fleetFyFilter, getFinancialYear, deliverySubmissions]);
 
             // Export Fleet Registry to Excel/CSV (Strictly exports currently filtered dataset)
             const exportFleetToCsv = useCallback(() => {
@@ -21279,6 +21334,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     'Water Tank Capacity',
                     'Foam Tank Capacity',
                     'Delivery Date',
+                    'Financial Year (Apr-Mar)',
                     'Warranty Period (Months)',
                     'Warranty Expiry Date',
                     'Warranty Days Remaining',
@@ -21325,6 +21381,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         escCsv(t.waterCapacity ? `${t.waterCapacity} L` : '0 L'),
                         escCsv(t.foamCapacity ? `${t.foamCapacity} L` : '0 L'),
                         escCsv(t.deliveryDate ? formatDate(t.deliveryDate) : 'N/A'),
+                        escCsv(getFinancialYear(t.deliveryDate)),
                         escCsv(t.warrantyMonths || 12),
                         escCsv(wExp ? formatDate(wExp) : 'N/A'),
                         escCsv(wRem > 0 ? `${wRem} days` : 'Expired'),
@@ -21346,7 +21403,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 link.click();
                 document.body.removeChild(link);
                 URL.revokeObjectURL(url);
-            }, [filteredFleetTrucks, customers, commCerts]);
+            }, [filteredFleetTrucks, customers, commCerts, getFinancialYear]);
             const filteredComplaints = useMemo(() => complaints.filter(c => {
                 const trk = trucks.find(t=>t.id===c.truckId); const cust = customers.find(cu=>cu.id===trk?.customerId);
                 const search = compSearch.toLowerCase();
@@ -24485,6 +24542,69 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     );
                                 })()}
 
+                                {/* Financial Year Fleet Deliveries (1st April - 31st March) */}
+                                <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-2xs select-none">
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="w-8 h-8 rounded-lg bg-teal-50 text-[#0B6B63] border border-teal-100/80 flex items-center justify-center shrink-0">
+                                                <Icon name="calendar" size={15}/>
+                                            </div>
+                                            <div>
+                                                <h3 className="font-semibold text-slate-800 text-[13.5px] tracking-tight font-heading">
+                                                    Fleet Delivered by Financial Year (1 Apr – 31 Mar)
+                                                </h3>
+                                                <p className="text-[11px] text-slate-400">
+                                                    Click any Financial Year to view its delivered vehicles in Fleet Inventory
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <span className="text-[11px] font-mono font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200/80 self-start sm:self-auto">
+                                            Total Fleet: {trucks.length} Units
+                                        </span>
+                                    </div>
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                                        {fleetFyStats.map(item => {
+                                            const pct = trucks.length > 0 ? Math.round((item.count / trucks.length) * 100) : 0;
+                                            const isNoDate = item.fy === 'No Delivery Date';
+                                            return (
+                                                <button
+                                                    key={item.fy}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setFleetFyFilter(item.fy);
+                                                        setActiveTab('trucks');
+                                                    }}
+                                                    className={`text-left p-3 rounded-xl border transition-all cursor-pointer group ${
+                                                        isNoDate
+                                                            ? 'bg-slate-50/80 border-slate-200 hover:border-slate-400'
+                                                            : 'bg-teal-50/30 border-teal-200/70 hover:border-[#0B6B63] hover:bg-teal-50/70'
+                                                    }`}
+                                                >
+                                                    <div className="flex items-center justify-between gap-1">
+                                                        <span className={`text-[11px] font-bold uppercase tracking-wider ${isNoDate ? 'text-slate-500' : 'text-[#0B6B63]'}`}>
+                                                            {item.fy}
+                                                        </span>
+                                                        <span className="text-[10px] font-mono font-bold text-slate-500 bg-white px-1.5 py-0.5 rounded border border-slate-200/80">
+                                                            {pct}%
+                                                        </span>
+                                                    </div>
+                                                    <div className="mt-1.5 flex items-baseline justify-between">
+                                                        <span className="text-xl font-extrabold font-mono text-slate-900 leading-none">
+                                                            {item.count}
+                                                        </span>
+                                                        <span className="text-[10px] font-semibold text-slate-500 group-hover:text-[#0B6B63] transition-colors">
+                                                            View →
+                                                        </span>
+                                                    </div>
+                                                    <p className="text-[10px] text-slate-400 mt-1 truncate" title={item.rangeLabel}>
+                                                        {item.rangeLabel}
+                                                    </p>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
                                 {/* Support Volume & Category Distribution */}
                                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                                     <ComplaintTrendChart complaints={complaints} range={analyticsRange}/>
@@ -25016,7 +25136,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 (fleetWarrantyFilter !== 'All' ? 1 : 0) + 
                                 (fleetCustomerFilter !== 'All' ? 1 : 0) + 
                                 (fleetTypeFilter !== 'All' ? 1 : 0) + 
-                                (fleetCommissionFilter !== 'All' ? 1 : 0);
+                                (fleetCommissionFilter !== 'All' ? 1 : 0) + 
+                                (fleetFyFilter !== 'All' ? 1 : 0);
 
                             // Helper: Download Individual Vehicle Specification to Excel/CSV
                             const downloadVehicleExcel = (t) => {
@@ -25348,6 +25469,49 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         </div>
                                     </div>
 
+                                    {/* ── 1B. FINANCIAL YEAR DELIVERY BREAKDOWN (1 APR – 31 MAR) ── */}
+                                    <div className="bg-white px-3 py-2.5 rounded-xl border border-slate-200/90 shadow-2xs flex flex-wrap items-center gap-1.5">
+                                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mr-1 flex items-center gap-1 shrink-0">
+                                            <Icon name="calendar" size={12} className="text-[#0B6B63]"/>
+                                            <span>FY DELIVERIES (1 APR–31 MAR):</span>
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setFleetFyFilter('All')}
+                                            className={`h-7 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
+                                                fleetFyFilter === 'All'
+                                                    ? 'bg-[#0B6B63] text-white shadow-2xs'
+                                                    : 'bg-slate-100/90 hover:bg-slate-200/80 text-slate-700'
+                                            }`}
+                                        >
+                                            <span>All Years</span>
+                                            <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold leading-none ${
+                                                fleetFyFilter === 'All' ? 'bg-teal-800 text-teal-100' : 'bg-slate-200/90 text-slate-700'
+                                            }`}>{trucks.length}</span>
+                                        </button>
+                                        {fleetFyStats.map(item => {
+                                            const isSelected = fleetFyFilter === item.fy;
+                                            return (
+                                                <button
+                                                    key={item.fy}
+                                                    type="button"
+                                                    onClick={() => setFleetFyFilter(isSelected ? 'All' : item.fy)}
+                                                    title={item.rangeLabel}
+                                                    className={`h-7 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
+                                                        isSelected
+                                                            ? 'bg-[#0B6B63] text-white shadow-2xs'
+                                                            : 'bg-teal-50/70 hover:bg-teal-100/80 text-teal-900 border border-teal-200/60'
+                                                    }`}
+                                                >
+                                                    <span>{item.fy}</span>
+                                                    <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold leading-none ${
+                                                        isSelected ? 'bg-teal-800 text-teal-100' : 'bg-white text-[#0B6B63] border border-teal-200/60'
+                                                    }`}>{item.count}</span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+
                                     {/* ── 2. ENTERPRISE OMNI-SEARCH & ACTION TOOLBAR ── */}
                                     <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200/90 shadow-2xs space-y-2.5">
                                         {/* Row 1: Search, Dropdown Filters & View Switcher */}
@@ -25402,6 +25566,18 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                     ))}
                                                 </select>
 
+                                                {/* Financial Year Dropdown */}
+                                                <select
+                                                    value={fleetFyFilter}
+                                                    onChange={e => setFleetFyFilter(e.target.value)}
+                                                    className="h-8.5 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium outline-none focus:border-[#0B6B63] cursor-pointer w-32 sm:w-36 truncate shrink-0 box-border"
+                                                >
+                                                    <option value="All">All Financial Years</option>
+                                                    {fleetFyStats.map(item => (
+                                                        <option key={item.fy} value={item.fy}>{item.fy} ({item.count})</option>
+                                                    ))}
+                                                </select>
+
                                                 {/* Reset Filters Pill */}
                                                 {activeFilterCount > 0 && (
                                                     <button
@@ -25411,6 +25587,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                             setFleetCustomerFilter('All');
                                                             setFleetTypeFilter('All');
                                                             setFleetCommissionFilter('All');
+                                                            setFleetFyFilter('All');
                                                         }}
                                                         className="h-8.5 px-2 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0 box-border"
                                                         title="Reset all search and filtering criteria"
