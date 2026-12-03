@@ -26571,6 +26571,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         if (!activeDetailTruck) return null;
                                         const t = activeDetailTruck;
                                         const cust = customers.find(c => c.id === t.customerId);
+                                        const subMatch = (deliverySubmissions || []).find(s => (s.poNo || '').trim().toUpperCase() === (t.poNo || '').trim().toUpperCase());
                                         const wExp = calculateWarrantyExpiry(t.deliveryDate, t.warrantyMonths);
                                         const wRem = calculateDaysRemaining(wExp);
                                         const iRem = calculateDaysRemaining(t.insuranceExpiryDate);
