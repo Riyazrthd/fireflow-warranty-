@@ -25219,15 +25219,111 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 URL.revokeObjectURL(url);
                             };
 
-                            // Helper: Open Printable Vehicle Technical Passport (Save as PDF)
+                            // Helper: Direct PDF Download of Vehicle Technical Passport (with print-preview fallback)
                             const downloadVehiclePdf = (t) => {
                                 const cust = customers.find(c => c.id === t.customerId);
+                                const subMatch = (deliverySubmissions || []).find(s => (s.poNo || '').trim().toUpperCase() === (t.poNo || '').trim().toUpperCase());
+                                const siteAddress = t.plantLocation || t.address || subMatch?.address || cust?.address || 'Site address on file';
+                                const siteOfficer = subMatch?.contactPerson || t.contactPerson || cust?.contactPerson || 'N/A';
+                                const sitePhone = subMatch?.phone || t.phone || cust?.phone || '';
+                                const siteEmail = subMatch?.email || t.email || cust?.email || '';
+                                const siteContact = [sitePhone, siteEmail].filter(Boolean).join(' / ') || 'N/A';
                                 const wExp = calculateWarrantyExpiry(t.deliveryDate, t.warrantyMonths);
                                 const wRem = calculateDaysRemaining(wExp);
                                 const iRem = calculateDaysRemaining(t.insuranceExpiryDate);
                                 const cert = (commCerts || []).find(c => c.truckId === t.id);
                                 const isTrained = cert && (cert.status === 'Finalized' || cert.status === 'Completed' || cert.isFinalized);
                                 const truckComplaints = complaints.filter(c => c.truckId === t.id);
+                                const warrantyStatusLabel = wRem > 60 ? `${wRem} Days Remaining (Active OEM)` : wRem > 0 ? `${wRem} Days Remaining (Near Expiry)` : 'Warranty Expired';
+                                const safePo = (t.poNo || 'Asset_Passport').replace(/[^a-zA-Z0-9_-]+/g, '_');
+
+                                if (window.jspdf && window.jspdf.jsPDF) {
+                                    try {
+                                        const doc = new window.jspdf.jsPDF('portrait', 'mm', 'a4');
+                                        const pageW = doc.internal.pageSize.getWidth();
+
+                                        // Header Banner
+                                        doc.setFillColor(11, 107, 99);
+                                        doc.rect(0, 0, pageW, 24, 'F');
+                                        doc.setTextColor(255, 255, 255);
+                                        doc.setFont('helvetica', 'bold');
+                                        doc.setFontSize(15);
+                                        doc.text('INDUS FIRE SAFETY - FIREFLOW', 14, 11);
+                                        doc.setFont('helvetica', 'normal');
+                                        doc.setFontSize(9.5);
+                                        doc.text('Vehicle Technical Passport  |  Official Asset Datasheet', 14, 17.5);
+
+                                        doc.setFont('helvetica', 'bold');
+                                        doc.setFontSize(9.5);
+                                        doc.text(`PO: ${t.poNo || 'N/A'}`, pageW - 14, 11, { align: 'right' });
+                                        doc.setFont('helvetica', 'normal');
+                                        doc.setFontSize(8.5);
+                                        doc.text(warrantyStatusLabel, pageW - 14, 17.5, { align: 'right' });
+
+                                        const sectionRows = [
+                                            [{ content: '1. CLIENT & OPERATIONAL LOCATION', colSpan: 2, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold' } }],
+                                            ['Parent Company', cust?.name || 'N/A'],
+                                            ['Unit / Plant Site', siteAddress],
+                                            ['Site Officer', siteOfficer],
+                                            ['Site Contact (Phone / Email)', siteContact],
+                                            ['Cost Center Code', t.costCenterNo || 'Pending Creation'],
+                                            ['Cost Center Status', t.costCenterStatus || 'Not Generated'],
+
+                                            [{ content: '2. COMMERCIAL & PROCUREMENT ORDERS', colSpan: 2, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold' } }],
+                                            ['Purchase Order (PO)', t.poNo || 'N/A'],
+                                            ['PO Date', t.poDate ? formatDate(t.poDate) : 'Not Set'],
+                                            ['Order Confirmation (OC)', t.ocNo || 'N/A'],
+                                            ['OC Date', t.ocDate ? formatDate(t.ocDate) : 'Not Set'],
+                                            ['Commissioning / Delivery Date', t.deliveryDate ? formatDate(t.deliveryDate) : 'Not Set'],
+
+                                            [{ content: '3. VEHICLE & ENGINEERING SPECIFICATIONS', colSpan: 2, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold' } }],
+                                            ['Apparatus / Tender Type', t.tenderType || 'Fire Tender'],
+                                            ['Chassis Make & Model', `${t.chassisMake || 'N/A'}${t.modelNo ? ' (' + t.modelNo + ')' : ''}`],
+                                            ['Chassis Number / VIN', t.chassisNo || t.chassisSrNo || 'N/A'],
+                                            ['Engine Number', t.engineNo || 'N/A'],
+                                            ['Pump OEM & Output', `${t.pumpMake || 'N/A'} - ${t.pumpLpm ? `${t.pumpLpm} LPM` : 'Standard'}`],
+                                            ['Pump Serial No', t.pumpSrNo || 'N/A'],
+                                            ['PTO Make & Ratio', `${t.ptoMake || 'N/A'}${t.ptoRatio ? ` (${t.ptoRatio})` : ''}`],
+                                            ['PTO Serial No', t.ptoSrNo || 'N/A'],
+                                            ['Water Tank Capacity', t.waterCapacity ? `${t.waterCapacity} Liters` : '0 L'],
+                                            ['Foam Tank Capacity', t.foamCapacity ? `${t.foamCapacity} Liters` : '0 L'],
+
+                                            [{ content: '4. WARRANTY, INSURANCE & HANDOVER', colSpan: 2, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold' } }],
+                                            ['OEM Warranty Duration', `${t.warrantyMonths || 12} Months`],
+                                            ['Warranty Expiry Date', wExp ? formatDate(wExp) : 'N/A'],
+                                            ['Warranty Status', wRem > 0 ? `${wRem} Days Remaining` : 'Expired'],
+                                            ['Insurance Company', t.insuranceCompany || 'No Policy Linked'],
+                                            ['Policy Number', t.insurancePolicyNo || 'N/A'],
+                                            ['Policy Expiry Date', t.insuranceExpiryDate ? formatDate(t.insuranceExpiryDate) : 'N/A'],
+                                            ['Insurance Status', iRem > 0 ? `${iRem} Days Remaining` : 'Expired'],
+                                            ['Driver Training Status', isTrained ? 'Certified Handover Complete' : 'Pending Certification'],
+                                            ['Linked Service Tickets', `${truckComplaints.length} Tickets Registered`]
+                                        ];
+
+                                        doc.autoTable({
+                                            startY: 30,
+                                            body: sectionRows,
+                                            theme: 'grid',
+                                            styles: { fontSize: 8.5, cellPadding: 2.3, textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2 },
+                                            columnStyles: {
+                                                0: { cellWidth: 62, fontStyle: 'bold', textColor: [71, 85, 105] },
+                                                1: { cellWidth: 'auto' }
+                                            },
+                                            margin: { left: 14, right: 14 }
+                                        });
+
+                                        const finalY = (doc.lastAutoTable && doc.lastAutoTable.finalY) ? doc.lastAutoTable.finalY + 8 : 275;
+                                        doc.setFontSize(8);
+                                        doc.setTextColor(148, 163, 184);
+                                        doc.text('FireFlow Technical Warranty Portal - Official Vehicle Asset Record', 14, Math.min(finalY, 286));
+                                        doc.text(`Generated: ${new Date().toLocaleDateString('en-GB')} ${new Date().toLocaleTimeString()}`, pageW - 14, Math.min(finalY, 286), { align: 'right' });
+
+                                        doc.save(`Vehicle_Passport_${safePo}.pdf`);
+                                        return;
+                                    } catch (pdfErr) {
+                                        console.warn('Direct jsPDF generation failed, falling back to print preview:', pdfErr);
+                                    }
+                                }
 
                                 const w = window.open('', '_blank');
                                 if (!w) {
@@ -25239,7 +25335,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Vehicle Details — ${t.poNo || 'Asset Passport'}</title>
+    <title>Vehicle Details - ${t.poNo || 'Asset Passport'}</title>
     <style>
         @page { size: A4 portrait; margin: 12mm; }
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #0f172a; margin: 0; padding: 24px; font-size: 12px; line-height: 1.5; background: #fff; }
@@ -25261,10 +25357,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
         .val { font-weight: 700; color: #0f172a; text-align: right; font-family: monospace; font-size: 11.5px; max-width: 65%; word-break: break-word; }
         .footer { margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 10px; font-size: 10px; color: #94a3b8; display: flex; justify-content: space-between; }
         .btn-print { background: #0B6B63; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 12px; margin-bottom: 16px; }
-        @media print {
-            .no-print { display: none !important; }
-            body { padding: 0; }
-        }
+        @media print { .no-print { display: none !important; } body { padding: 0; } }
     </style>
 </head>
 <body>
@@ -25273,32 +25366,30 @@ Return ONLY a valid JSON object with the allowed keys found.`;
     </div>
     <div class="header">
         <div>
-            <h1 class="brand-title">INDUS FIRE SAFETY — FIREFLOW</h1>
-            <div class="brand-sub">Vehicle Technical Passport · Official Technical Datasheet</div>
+            <h1 class="brand-title">INDUS FIRE SAFETY - FIREFLOW</h1>
+            <div class="brand-sub">Vehicle Technical Passport - Official Technical Datasheet</div>
         </div>
         <div class="meta-right">
             <div class="po-pill">PO: ${t.poNo || 'N/A'}</div>
             <div>
-                ${wRem > 60 
-                    ? `<span class="badge badge-active">${wRem}d Active OEM</span>` 
-                    : wRem > 0 
-                    ? `<span class="badge badge-expiring">${wRem}d Near Expiry</span>` 
+                ${wRem > 60
+                    ? `<span class="badge badge-active">${wRem}d Active OEM</span>`
+                    : wRem > 0
+                    ? `<span class="badge badge-expiring">${wRem}d Near Expiry</span>`
                     : `<span class="badge badge-expired">Warranty Expired</span>`}
             </div>
         </div>
     </div>
-
     <div class="grid-2">
         <div class="card">
             <div class="card-title">1. Client &amp; Operational Location</div>
             <div class="row"><span class="label">Parent Company:</span><span class="val">${cust?.name || 'N/A'}</span></div>
-            <div class="row"><span class="label">Unit / Plant Site:</span><span class="val">${subMatch?.address || t.address || cust?.address || 'Site address on file'}</span></div>
-            <div class="row"><span class="label">Site Officer:</span><span class="val">${subMatch?.contactPerson || t.contactPerson || cust?.contactPerson || 'N/A'}</span></div>
-            <div class="row"><span class="label">Site Contact:</span><span class="val">${[subMatch?.phone || t.phone || cust?.phone, subMatch?.email || t.email || cust?.email].filter(Boolean).join(' / ') || 'N/A'}</span></div>
+            <div class="row"><span class="label">Unit / Plant Site:</span><span class="val">${siteAddress}</span></div>
+            <div class="row"><span class="label">Site Officer:</span><span class="val">${siteOfficer}</span></div>
+            <div class="row"><span class="label">Site Contact:</span><span class="val">${siteContact}</span></div>
             <div class="row"><span class="label">Cost Center Code:</span><span class="val">${t.costCenterNo || 'Pending Creation'}</span></div>
             <div class="row"><span class="label">Cost Center Status:</span><span class="val">${t.costCenterStatus || 'Not Generated'}</span></div>
         </div>
-
         <div class="card">
             <div class="card-title">2. Commercial &amp; Procurement Orders</div>
             <div class="row"><span class="label">Purchase Order (PO):</span><span class="val">${t.poNo || 'N/A'}</span></div>
@@ -25308,7 +25399,6 @@ Return ONLY a valid JSON object with the allowed keys found.`;
             <div class="row"><span class="label">Delivery Date:</span><span class="val">${t.deliveryDate ? formatDate(t.deliveryDate) : 'Not Set'}</span></div>
         </div>
     </div>
-
     <div class="grid-2">
         <div class="card">
             <div class="card-title">3. Vehicle &amp; Engineering Specifications</div>
@@ -25317,14 +25407,13 @@ Return ONLY a valid JSON object with the allowed keys found.`;
             <div class="row"><span class="label">Chassis Model:</span><span class="val">${t.modelNo || 'N/A'}</span></div>
             <div class="row"><span class="label">Chassis Number / VIN:</span><span class="val">${t.chassisNo || t.chassisSrNo || 'N/A'}</span></div>
             <div class="row"><span class="label">Engine Number:</span><span class="val">${t.engineNo || 'N/A'}</span></div>
-            <div class="row"><span class="label">Pump OEM &amp; Output:</span><span class="val">${t.pumpMake || 'N/A'} · ${t.pumpLpm ? `${t.pumpLpm} LPM` : 'Standard'}</span></div>
+            <div class="row"><span class="label">Pump OEM &amp; Output:</span><span class="val">${t.pumpMake || 'N/A'} - ${t.pumpLpm ? `${t.pumpLpm} LPM` : 'Standard'}</span></div>
             <div class="row"><span class="label">Pump Serial No:</span><span class="val">${t.pumpSrNo || 'N/A'}</span></div>
             <div class="row"><span class="label">PTO Make &amp; Ratio:</span><span class="val">${t.ptoMake || 'N/A'}${t.ptoRatio ? ` (${t.ptoRatio})` : ''}</span></div>
             <div class="row"><span class="label">PTO Serial No:</span><span class="val">${t.ptoSrNo || 'N/A'}</span></div>
             <div class="row"><span class="label">Water Capacity:</span><span class="val">${t.waterCapacity ? `${t.waterCapacity} Liters` : '0 L'}</span></div>
             <div class="row"><span class="label">Foam Capacity:</span><span class="val">${t.foamCapacity ? `${t.foamCapacity} Liters` : '0 L'}</span></div>
         </div>
-
         <div class="card">
             <div class="card-title">4. Warranty, Insurance &amp; Handover</div>
             <div class="row"><span class="label">OEM Warranty Duration:</span><span class="val">${t.warrantyMonths || 12} Months</span></div>
@@ -25338,9 +25427,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
             <div class="row"><span class="label">Linked Service Tickets:</span><span class="val">${truckComplaints.length} Tickets Registered</span></div>
         </div>
     </div>
-
     <div class="footer">
-        <div>FireFlow Technical Warranty Portal — Official Vehicle Asset Record</div>
+        <div>FireFlow Technical Warranty Portal - Official Vehicle Asset Record</div>
         <div>Generated: ${new Date().toLocaleDateString('en-GB')} ${new Date().toLocaleTimeString()}</div>
     </div>
 </body>
