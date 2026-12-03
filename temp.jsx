@@ -27499,16 +27499,14 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                             if (modeCounts[fb.mode] !== undefined) modeCounts[fb.mode] += 1;
                                             else modeCounts.Other += 1;
                                             const cleanNote = String(fb.feedbackText || '').replace(/\s*\n+\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
-                                            const shortNote = cleanNote.length > 260 ? cleanNote.slice(0, 257) + '...' : cleanNote;
+                                            const shortAddrLogged = plantSiteAddr.length > 54 ? plantSiteAddr.slice(0, 51) + '...' : plantSiteAddr;
+                                            const poInfoLine = `PO: ${t?.poNo || 'N/A'}${t?.poDate ? ' | ' + formatDate(t.poDate) : ''}`;
                                             loggedRows.push([
                                                 String(loggedRows.length + 1),
-                                                cust?.name || 'Client',
-                                                `${t?.poNo || 'N/A'}\n${plantSiteAddr.length > 52 ? plantSiteAddr.slice(0, 49) + '...' : plantSiteAddr}`,
+                                                `${cust?.name || 'Client'}\n${poInfoLine}\n${shortAddrLogged}`,
                                                 `${fb.personName || siteOfficer}\n${fb.contactNumber || sitePhone}`,
-                                                `${formatDate(fb.feedbackDate)}${fb.feedbackTime ? ' ' + fb.feedbackTime : ''}`,
-                                                fb.mode || 'Telephonic',
-                                                `${rVal}/5`,
-                                                shortNote
+                                                `${fb.mode || 'Telephonic'}\n${formatDate(fb.feedbackDate)}${fb.feedbackTime ? ' ' + fb.feedbackTime : ''}`,
+                                                cleanNote
                                             ]);
                                         });
                                     } else {
@@ -27585,20 +27583,17 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     startY: nextY + 2,
                                     margin: { left: 10, right: 10, bottom: 10 },
                                     rowPageBreak: 'avoid',
-                                    head: [['#', 'Client / Organization', 'PO & Site Location', 'Contact Person', 'Date & Time', 'Mode', 'Rating', 'Feedback Note']],
-                                    body: loggedRows.length > 0 ? loggedRows : [['-', 'No feedback logged for this month yet.', '-', '-', '-', '-', '-', '-']],
+                                    head: [['#', 'Client / Organization', 'Contact Person', 'Mode & Punch', 'Feedback Note']],
+                                    body: loggedRows.length > 0 ? loggedRows : [['-', 'No feedback logged for this month yet.', '-', '-', '-']],
                                     theme: 'grid',
                                     headStyles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 6.8, cellPadding: 1.4 },
                                     styles: { fontSize: 6.5, cellPadding: 1.15, fillColor: [255, 255, 255], textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2, overflow: 'linebreak' },
                                     columnStyles: {
                                         0: { cellWidth: 7, halign: 'center' },
-                                        1: { cellWidth: 40 },
-                                        2: { cellWidth: 46 },
-                                        3: { cellWidth: 33 },
-                                        4: { cellWidth: 25 },
-                                        5: { cellWidth: 18 },
-                                        6: { cellWidth: 12, halign: 'center' },
-                                        7: { cellWidth: 'auto' }
+                                        1: { cellWidth: 56 },
+                                        2: { cellWidth: 34 },
+                                        3: { cellWidth: 28 },
+                                        4: { cellWidth: 'auto' }
                                     }
                                 });
 
