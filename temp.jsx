@@ -2445,6 +2445,10 @@ const { useState, useEffect, useMemo, useRef, useCallback } = React;
             waterCapacity: r.water_capacity,
             chassisMake: r.chassis_make,
             modelNo: r.model_no,
+            chassisNo: r.chassis_no || r.chassis_sr_no || null,
+            chassisSrNo: r.chassis_sr_no || r.chassis_no || null,
+            engineNo: r.engine_no || r.engine_sr_no || null,
+            engineSrNo: r.engine_sr_no || r.engine_no || null,
             deliveryDate: r.delivery_date,
             warrantyMonths: r.warranty_months,
             insurancePolicyNo: r.insurance_policy_no,
@@ -17384,6 +17388,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 ptoRatio: '',
                 ptoSrNo: '',
                 chassisMake: '',
+                chassisSrNo: '',
+                engineSrNo: '',
                 waterCapacity: '',
                 foamCapacity: '',
                 deliveryDate: new Date().toISOString().split('T')[0],
@@ -17586,6 +17592,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         ptoRatio: form.ptoRatio.trim(),
                         ptoSrNo: form.ptoSrNo.trim(),
                         chassisMake: form.chassisMake.trim(),
+                        chassisSrNo: form.chassisSrNo.trim(),
+                        engineSrNo: form.engineSrNo.trim(),
                         waterCapacity: form.waterCapacity ? parseFloat(form.waterCapacity) : 0,
                         foamCapacity: form.foamCapacity ? parseFloat(form.foamCapacity) : 0,
                         deliveryDate: form.deliveryDate || null,
@@ -17606,7 +17614,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     const sb = window.SupabaseClient;
                     if (sb) {
                         try {
-                            await sb.from('delivery_submissions').insert({
+                            const subPayload = {
                                 id: subId,
                                 customer_name: newSubmission.customerName,
                                 address: newSubmission.address,
@@ -17623,6 +17631,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 pto_ratio: newSubmission.ptoRatio,
                                 pto_sr_no: newSubmission.ptoSrNo,
                                 chassis_make: newSubmission.chassisMake,
+                                chassis_sr_no: newSubmission.chassisSrNo || null,
+                                engine_sr_no: newSubmission.engineSrNo || null,
                                 water_capacity: newSubmission.waterCapacity,
                                 foam_capacity: newSubmission.foamCapacity,
                                 delivery_date: newSubmission.deliveryDate,
@@ -17636,7 +17646,14 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 dcp_capacity: newSubmission.dcpCapacity,
                                 dcp_hpt_due_date: newSubmission.dcpHptDueDate,
                                 status: 'Pending Approval'
-                            });
+                            };
+                            const { error: subErr } = await sb.from('delivery_submissions').insert(subPayload);
+                            if (subErr && isMissingColumnError(subErr)) {
+                                const fbSub = { ...subPayload };
+                                delete fbSub.chassis_sr_no;
+                                delete fbSub.engine_sr_no;
+                                await sb.from('delivery_submissions').insert(fbSub);
+                            }
                         } catch (err) {
                             console.warn('Supabase submission sync note:', err);
                         }
@@ -18048,6 +18065,30 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                 value={form.deliveryDate}
                                                 onChange={e => handleTextChange('deliveryDate', e.target.value)}
                                                 className="w-full h-7.5 px-2 text-xs font-normal text-slate-800 bg-slate-50/60 border border-slate-200 rounded-md focus:bg-white focus:border-[#0B6B63] outline-none transition-colors"
+                                            />
+                                        </div>
+
+                                        {/* Row 1B: Mandatory Chassis Number & Engine Number */}
+                                        <div className="lg:col-span-3">
+                                            <label className="block text-[11px] font-normal text-slate-600 mb-0.5">Chassis Number / VIN <span className="text-rose-500">*</span></label>
+                                            <input
+                                                type="text"
+                                                required
+                                                value={form.chassisSrNo}
+                                                onChange={e => handleTextChange('chassisSrNo', e.target.value)}
+                                                placeholder="ENTER CHASSIS NUMBER / VIN"
+                                                className="w-full h-7.5 px-2.5 text-xs font-medium text-slate-800 bg-slate-50/60 border border-slate-200 rounded-md focus:bg-white focus:border-[#0B6B63] focus:ring-1 focus:ring-[#0B6B63] outline-none uppercase transition-colors"
+                                            />
+                                        </div>
+                                        <div className="lg:col-span-3">
+                                            <label className="block text-[11px] font-normal text-slate-600 mb-0.5">Engine Number <span className="text-rose-500">*</span></label>
+                                            <input
+                                                type="text"
+                                                required
+                                                value={form.engineSrNo}
+                                                onChange={e => handleTextChange('engineSrNo', e.target.value)}
+                                                placeholder="ENTER ENGINE NUMBER"
+                                                className="w-full h-7.5 px-2.5 text-xs font-medium text-slate-800 bg-slate-50/60 border border-slate-200 rounded-md focus:bg-white focus:border-[#0B6B63] focus:ring-1 focus:ring-[#0B6B63] outline-none uppercase transition-colors"
                                             />
                                         </div>
 
@@ -18627,6 +18668,26 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                             onChange={e => handleChange('chassisMake', e.target.value)}
                                             placeholder="ASHOK LEYLAND / TATA"
                                             className="w-full h-7.5 px-2 text-xs text-slate-800 bg-white border border-slate-300 rounded focus:border-indigo-600 outline-none uppercase"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-[10px] font-medium text-slate-600 mb-0.5">Chassis Number / VIN</label>
+                                        <input
+                                            type="text"
+                                            value={form.chassisSrNo}
+                                            onChange={e => handleChange('chassisSrNo', e.target.value)}
+                                            placeholder="CHASSIS NUMBER / VIN"
+                                            className="w-full h-7.5 px-2 text-xs text-slate-800 bg-white border border-slate-300 rounded focus:border-indigo-600 outline-none uppercase font-mono"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-[10px] font-medium text-slate-600 mb-0.5">Engine Number</label>
+                                        <input
+                                            type="text"
+                                            value={form.engineSrNo}
+                                            onChange={e => handleChange('engineSrNo', e.target.value)}
+                                            placeholder="ENGINE NUMBER"
+                                            className="w-full h-7.5 px-2 text-xs text-slate-800 bg-white border border-slate-300 rounded focus:border-indigo-600 outline-none uppercase font-mono"
                                         />
                                     </div>
                                     <div>
@@ -19606,13 +19667,26 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 setIsSyncingQueue(true);
                 try {
                     const { data, error } = await sb.from('delivery_submissions').select('*').order('created_at', { ascending: false });
-                    if (!error && data) {
+                    if (!error && Array.isArray(data)) {
                         const validDb = data
                             .map(mapDeliverySubmission)
                             .filter(s => !(s.customerName || s.customer_name || '').toUpperCase().includes('SOLAR'));
-                        setDeliverySubmissions(validDb);
-                        try { localStorage.setItem('ff_delivery_submissions', JSON.stringify(validDb)); } catch(e){}
-                        return validDb;
+                        const localSubs = JSON.parse(localStorage.getItem('ff_delivery_submissions') || '[]');
+                        const mergedDb = validDb.map(dbS => {
+                            const loc = localSubs.find(ls => ls.id === dbS.id);
+                            return loc ? {
+                                ...dbS,
+                                chassisSrNo: loc.chassisSrNo || dbS.chassisSrNo || '',
+                                engineSrNo: loc.engineSrNo || dbS.engineSrNo || '',
+                                status: (loc.status === 'Punched in System') ? 'Punched in System' : dbS.status
+                            } : dbS;
+                        });
+                        const dbIds = new Set(validDb.map(s => s.id));
+                        const localOnlySubs = localSubs.filter(ls => !dbIds.has(ls.id) && !(ls.customerName || ls.customer_name || '').toUpperCase().includes('SOLAR'));
+                        const finalSubs = [...localOnlySubs, ...mergedDb];
+                        setDeliverySubmissions(finalSubs);
+                        try { localStorage.setItem('ff_delivery_submissions', JSON.stringify(finalSubs)); } catch(e){}
+                        return finalSubs;
                     }
                 } catch(err) {
                     console.warn('Failed to fetch delivery submissions:', err);
@@ -19734,8 +19808,10 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         tenderType: sub.tenderType || sub.tender_type || 'FIRE TENDER',
                         chassisMake: sub.chassisMake || sub.chassis_make || '',
                         modelNo: sub.modelNo || sub.model_no || '',
-                        chassisSrNo: sub.chassisSrNo || sub.chassis_sr_no || '',
-                        engineSrNo: sub.engineSrNo || sub.engine_sr_no || '',
+                        chassisNo: sub.chassisNo || sub.chassisSrNo || sub.chassis_sr_no || '',
+                        chassisSrNo: sub.chassisSrNo || sub.chassisNo || sub.chassis_sr_no || '',
+                        engineNo: sub.engineNo || sub.engineSrNo || sub.engine_sr_no || '',
+                        engineSrNo: sub.engineSrNo || sub.engineNo || sub.engine_sr_no || '',
                         deliveryDate: sub.deliveryDate || sub.delivery_date || new Date().toISOString().split('T')[0],
                         warrantyMonths: parseInt(sub.warrantyMonths || sub.warranty_months) || 12,
                         pumpMake: pumpMakeVal,
@@ -20942,6 +21018,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 chassisNo: localMatch.chassisNo || dt.chassisNo || null,
                                 chassisSrNo: localMatch.chassisSrNo || dt.chassisSrNo || null,
                                 engineNo: localMatch.engineNo || dt.engineNo || null,
+                                engineSrNo: localMatch.engineSrNo || dt.engineSrNo || null,
                                 insurancePolicyNo: localMatch.insurancePolicyNo || dt.insurancePolicyNo || null,
                                 insuranceCompany: localMatch.insuranceCompany || dt.insuranceCompany || null,
                                 insuranceExpiryDate: localMatch.insuranceExpiryDate || dt.insuranceExpiryDate || null,
@@ -20955,7 +21032,18 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         }
                         return dt;
                     });
+                    // Preserve any locally-created/approved trucks not yet present in Supabase (e.g. offline/quota mode)
+                    const extraLocalTrks = localTrks.filter(lt => !dbTrks.some(dt => dt.id === lt.id || (dt.poNo && lt.poNo && dt.poNo.trim().toUpperCase() === lt.poNo.trim().toUpperCase())));
+                    if (extraLocalTrks.length > 0) {
+                        dbTrks = [...extraLocalTrks, ...dbTrks];
+                    }
                     try { localStorage.setItem('ff_trks', JSON.stringify(dbTrks)); } catch(e){}
+
+                    const extraLocalCust = localCust.filter(lc => !dbCust.some(dc => dc.id === lc.id || (dc.name && lc.name && dc.name.trim().toUpperCase() === lc.name.trim().toUpperCase())));
+                    if (extraLocalCust.length > 0) {
+                        dbCust = [...extraLocalCust, ...dbCust];
+                    }
+                    try { localStorage.setItem('ff_cust', JSON.stringify(dbCust)); } catch(e){}
 
                     setCustomers(dbCust);
                     setTrucks(dbTrks);
@@ -20965,8 +21053,21 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     
                     let dbSubs = delivRes?.data ? delivRes.data.map(mapDeliverySubmission) : [];
                     const validSubs = dbSubs.filter(s => !(s.customerName || s.customer_name || '').toUpperCase().includes('SOLAR'));
-                    setDeliverySubmissions(validSubs);
-                    try { localStorage.setItem('ff_delivery_submissions', JSON.stringify(validSubs)); } catch(e){}
+                    const localSubsCache = JSON.parse(localStorage.getItem('ff_delivery_submissions') || '[]');
+                    const mergedAllSubs = validSubs.map(dbS => {
+                        const loc = localSubsCache.find(ls => ls.id === dbS.id);
+                        return loc ? {
+                            ...dbS,
+                            chassisSrNo: loc.chassisSrNo || dbS.chassisSrNo || '',
+                            engineSrNo: loc.engineSrNo || dbS.engineSrNo || '',
+                            status: (loc.status === 'Punched in System') ? 'Punched in System' : dbS.status
+                        } : dbS;
+                    });
+                    const dbSubIds = new Set(validSubs.map(s => s.id));
+                    const localOnlyAllSubs = localSubsCache.filter(ls => !dbSubIds.has(ls.id) && !(ls.customerName || ls.customer_name || '').toUpperCase().includes('SOLAR'));
+                    const finalAllSubs = [...localOnlyAllSubs, ...mergedAllSubs];
+                    setDeliverySubmissions(finalAllSubs);
+                    try { localStorage.setItem('ff_delivery_submissions', JSON.stringify(finalAllSubs)); } catch(e){}
 
                     // ── Fetch CAPA Tables ──
                     try {
@@ -21337,6 +21438,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     'Fire Tender Type',
                     'Chassis Make',
                     'Chassis Model',
+                    'Chassis Number / VIN',
+                    'Engine Number',
                     'Pump OEM',
                     'Pump Flow (LPM)',
                     'Pump Serial No',
@@ -21384,6 +21487,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         escCsv(t.tenderType || 'N/A'),
                         escCsv(t.chassisMake || 'N/A'),
                         escCsv(t.modelNo || 'N/A'),
+                        escCsv(t.chassisNo || t.chassisSrNo || 'N/A'),
+                        escCsv(t.engineNo || t.engineSrNo || 'N/A'),
                         escCsv(t.pumpMake || 'N/A'),
                         escCsv(t.pumpLpm || 'N/A'),
                         escCsv(t.pumpSrNo || 'N/A'),
@@ -21623,7 +21728,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 try {
                     let payload = {};
                     if (type==='customers') payload={name:data.name,address:data.address,contact_person:data.contactPerson,phone:data.phone,email:data.email,po_no:data.poNo || null,po_date:data.poDate || null};
-                    else if (type==='trucks') payload={customer_id:data.customerId,po_no:data.poNo,po_date:data.poDate || null,oc_no:data.ocNo || null,oc_date:data.ocDate || null,cost_center_no:data.costCenterNo || null,plant_location:data.plantLocation || data.address || null,address:data.address || data.plantLocation || null,tender_type:data.tenderType,pump_make:data.pumpMake,pump_lpm:data.pumpLpm || null,pump_sr_no:data.pumpSrNo || null,pto_make:data.ptoMake || null,pto_ratio:data.ptoRatio || null,pto_sr_no:data.ptoSrNo || null,foam_capacity:data.foamCapacity || null,water_capacity:data.waterCapacity || null,chassis_make:data.chassisMake,model_no:data.modelNo,delivery_date:data.deliveryDate || null,warranty_months:parseInt(data.warrantyMonths)||12,insurance_policy_no:data.insurancePolicyNo || null,insurance_company:data.insuranceCompany || null,insurance_expiry_date:data.insuranceExpiryDate || null,cost_center_status:data.costCenterStatus || 'Not Generated',po_at_glance_generated_at:data.poAtGlanceGeneratedAt || null,submitted_to_accounts_at:data.submittedToAccountsAt || null,cost_center_created_at:data.costCenterCreatedAt || null};
+                    else if (type==='trucks') payload={customer_id:data.customerId,po_no:data.poNo,po_date:data.poDate || null,oc_no:data.ocNo || null,oc_date:data.ocDate || null,cost_center_no:data.costCenterNo || null,plant_location:data.plantLocation || data.address || null,address:data.address || data.plantLocation || null,tender_type:data.tenderType,pump_make:data.pumpMake,pump_lpm:data.pumpLpm || null,pump_sr_no:data.pumpSrNo || null,pto_make:data.ptoMake || null,pto_ratio:data.ptoRatio || null,pto_sr_no:data.ptoSrNo || null,foam_capacity:data.foamCapacity || null,water_capacity:data.waterCapacity || null,chassis_make:data.chassisMake,model_no:data.modelNo,chassis_sr_no:data.chassisNo || data.chassisSrNo || null,engine_sr_no:data.engineNo || data.engineSrNo || null,delivery_date:data.deliveryDate || null,warranty_months:parseInt(data.warrantyMonths)||12,insurance_policy_no:data.insurancePolicyNo || null,insurance_company:data.insuranceCompany || null,insurance_expiry_date:data.insuranceExpiryDate || null,cost_center_status:data.costCenterStatus || 'Not Generated',po_at_glance_generated_at:data.poAtGlanceGeneratedAt || null,submitted_to_accounts_at:data.submittedToAccountsAt || null,cost_center_created_at:data.costCenterCreatedAt || null};
                     else if (type==='complaints') payload={truck_id:data.truckId,category:data.category,description:data.description,date_received:data.dateReceived || null,mode:data.mode||'Mail',reported_by:data.reportedBy};
                     else if (type==='feedbacks') payload={customer_id:data.customerId,feedback_text:data.feedbackText,feedback_date:data.feedbackDate || null,person_name:data.personName,contact_number:data.contactNumber,mode:data.mode,rating:data.rating||5};
                     
@@ -21653,6 +21758,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         delete fallbackPayload.pto_make;
                         delete fallbackPayload.pto_ratio;
                         delete fallbackPayload.pto_sr_no;
+                        delete fallbackPayload.chassis_sr_no;
+                        delete fallbackPayload.engine_sr_no;
                         const retry = await sb.from(type).update(fallbackPayload).eq('id',id).select().single();
                         updated = retry.data;
                         error = retry.error;
@@ -21688,6 +21795,10 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 ptoMake: data.ptoMake !== undefined ? data.ptoMake : mapped.ptoMake,
                                 ptoRatio: data.ptoRatio !== undefined ? data.ptoRatio : mapped.ptoRatio,
                                 ptoSrNo: data.ptoSrNo !== undefined ? data.ptoSrNo : mapped.ptoSrNo,
+                                chassisNo: data.chassisNo !== undefined ? data.chassisNo : (data.chassisSrNo !== undefined ? data.chassisSrNo : mapped.chassisNo),
+                                chassisSrNo: data.chassisSrNo !== undefined ? data.chassisSrNo : (data.chassisNo !== undefined ? data.chassisNo : mapped.chassisSrNo),
+                                engineNo: data.engineNo !== undefined ? data.engineNo : (data.engineSrNo !== undefined ? data.engineSrNo : mapped.engineNo),
+                                engineSrNo: data.engineSrNo !== undefined ? data.engineSrNo : (data.engineNo !== undefined ? data.engineNo : mapped.engineSrNo),
                                 poGlanceLd: data.poGlanceLd !== undefined ? data.poGlanceLd : mapped.poGlanceLd,
                                 poGlanceSd: data.poGlanceSd !== undefined ? data.poGlanceSd : mapped.poGlanceSd,
                                 poGlanceEmd: data.poGlanceEmd !== undefined ? data.poGlanceEmd : mapped.poGlanceEmd,
@@ -21717,7 +21828,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 try {
                     let payload = {};
                     if (type==='customers') payload={name:data.name,address:data.address,contact_person:data.contactPerson,phone:data.phone,email:data.email,po_no:data.poNo || null,po_date:data.poDate || null};
-                    else if (type==='trucks') payload={customer_id:data.customerId,po_no:data.poNo,po_date:data.poDate || null,oc_no:data.ocNo || null,oc_date:data.ocDate || null,cost_center_no:data.costCenterNo || null,plant_location:data.plantLocation || data.address || null,address:data.address || data.plantLocation || null,tender_type:data.tenderType,pump_make:data.pumpMake,pump_lpm:data.pumpLpm || null,pump_sr_no:data.pumpSrNo || null,pto_make:data.ptoMake || null,pto_ratio:data.ptoRatio || null,pto_sr_no:data.ptoSrNo || null,foam_capacity:data.foamCapacity || null,water_capacity:data.waterCapacity || null,chassis_make:data.chassisMake,model_no:data.modelNo,delivery_date:data.deliveryDate || null,warranty_months:parseInt(data.warrantyMonths)||12,insurance_policy_no:data.insurancePolicyNo || null,insurance_company:data.insuranceCompany || null,insurance_expiry_date:data.insuranceExpiryDate || null,cost_center_status:data.costCenterStatus || 'Not Generated',po_at_glance_generated_at:data.poAtGlanceGeneratedAt || null,submitted_to_accounts_at:data.submittedToAccountsAt || null,cost_center_created_at:data.costCenterCreatedAt || null};
+                    else if (type==='trucks') payload={customer_id:data.customerId,po_no:data.poNo,po_date:data.poDate || null,oc_no:data.ocNo || null,oc_date:data.ocDate || null,cost_center_no:data.costCenterNo || null,plant_location:data.plantLocation || data.address || null,address:data.address || data.plantLocation || null,tender_type:data.tenderType,pump_make:data.pumpMake,pump_lpm:data.pumpLpm || null,pump_sr_no:data.pumpSrNo || null,pto_make:data.ptoMake || null,pto_ratio:data.ptoRatio || null,pto_sr_no:data.ptoSrNo || null,foam_capacity:data.foamCapacity || null,water_capacity:data.waterCapacity || null,chassis_make:data.chassisMake,model_no:data.modelNo,chassis_sr_no:data.chassisNo || data.chassisSrNo || null,engine_sr_no:data.engineNo || data.engineSrNo || null,delivery_date:data.deliveryDate || null,warranty_months:parseInt(data.warrantyMonths)||12,insurance_policy_no:data.insurancePolicyNo || null,insurance_company:data.insuranceCompany || null,insurance_expiry_date:data.insuranceExpiryDate || null,cost_center_status:data.costCenterStatus || 'Not Generated',po_at_glance_generated_at:data.poAtGlanceGeneratedAt || null,submitted_to_accounts_at:data.submittedToAccountsAt || null,cost_center_created_at:data.costCenterCreatedAt || null};
                     else if (type==='complaints') payload={truck_id:data.truckId,complaint_id:data.complaintId,category:data.category,description:data.description,date_received:data.dateReceived || null,mode:data.mode||'Mail',reported_by:data.reportedBy,status:data.status||'Open'};
                     else if (type==='feedbacks') payload={customer_id:data.customerId,feedback_text:data.feedbackText,feedback_date:data.feedbackDate || null,person_name:data.personName,contact_number:data.contactNumber,mode:data.mode,rating:data.rating||5};
                     
@@ -21741,6 +21852,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         delete fallbackPayload.pto_make;
                         delete fallbackPayload.pto_ratio;
                         delete fallbackPayload.pto_sr_no;
+                        delete fallbackPayload.chassis_sr_no;
+                        delete fallbackPayload.engine_sr_no;
                         const retry = await sb.from(type).insert(fallbackPayload).select().single();
                         inserted = retry.data;
                         error = retry.error;
@@ -21776,6 +21889,10 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 ptoMake: data.ptoMake !== undefined ? data.ptoMake : mapped.ptoMake,
                                 ptoRatio: data.ptoRatio !== undefined ? data.ptoRatio : mapped.ptoRatio,
                                 ptoSrNo: data.ptoSrNo !== undefined ? data.ptoSrNo : mapped.ptoSrNo,
+                                chassisNo: data.chassisNo !== undefined ? data.chassisNo : (data.chassisSrNo !== undefined ? data.chassisSrNo : mapped.chassisNo),
+                                chassisSrNo: data.chassisSrNo !== undefined ? data.chassisSrNo : (data.chassisNo !== undefined ? data.chassisNo : mapped.chassisSrNo),
+                                engineNo: data.engineNo !== undefined ? data.engineNo : (data.engineSrNo !== undefined ? data.engineSrNo : mapped.engineNo),
+                                engineSrNo: data.engineSrNo !== undefined ? data.engineSrNo : (data.engineNo !== undefined ? data.engineNo : mapped.engineSrNo),
                                 poGlanceLd: data.poGlanceLd !== undefined ? data.poGlanceLd : mapped.poGlanceLd,
                                 poGlanceSd: data.poGlanceSd !== undefined ? data.poGlanceSd : mapped.poGlanceSd,
                                 poGlanceEmd: data.poGlanceEmd !== undefined ? data.poGlanceEmd : mapped.poGlanceEmd,
@@ -25210,8 +25327,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     ['Vehicle / Apparatus Type', t.tenderType || 'Fire Tender'],
                                     ['Chassis Manufacturer / Make', t.chassisMake || 'N/A'],
                                     ['Chassis Model / Variant', t.modelNo || 'N/A'],
-                                    ['Chassis Number / VIN', t.chassisNo || t.chassisSrNo || 'N/A'],
-                                    ['Engine Number', t.engineNo || 'N/A'],
+                                    ['Chassis Number / VIN', t.chassisNo || t.chassisSrNo || subMatch?.chassisSrNo || 'N/A'],
+                                    ['Engine Number', t.engineNo || t.engineSrNo || subMatch?.engineSrNo || 'N/A'],
                                     ['Fire Pump OEM / Make', t.pumpMake || 'N/A'],
                                     ['Pump Flow Output (LPM)', t.pumpLpm ? `${t.pumpLpm} LPM` : 'N/A'],
                                     ['Pump Serial Number', t.pumpSrNo || 'N/A'],
@@ -25503,7 +25620,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         drawSectionTable('03 // VEHICLE & PUMP ENGINEERING', [
                                             ['Tender Type', t.tenderType || 'Fire Tender'],
                                             ['Chassis & Model', `${t.chassisMake || 'N/A'}${t.modelNo ? ' - ' + t.modelNo : ''}`],
-                                            ['VIN / Engine No', `${t.chassisNo || t.chassisSrNo || 'N/A'} / ${t.engineNo || 'N/A'}`],
+                                            ['VIN / Engine No', `${t.chassisNo || t.chassisSrNo || subMatch?.chassisSrNo || 'N/A'} / ${t.engineNo || t.engineSrNo || subMatch?.engineSrNo || 'N/A'}`],
                                             ['Pump Make & LPM', `${t.pumpMake || 'N/A'} (${t.pumpLpm ? t.pumpLpm + ' LPM' : 'Std'})`],
                                             ['Pump Serial No', t.pumpSrNo || 'N/A'],
                                             ['PTO Make / Ratio', `${t.ptoMake || 'N/A'}${t.ptoRatio ? ' (' + t.ptoRatio + ')' : ''}`],
@@ -26659,11 +26776,11 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                     </div>
                                                                     <div className="flex justify-between gap-2">
                                                                         <span className="text-slate-400">Chassis Number / VIN</span>
-                                                                        <span className="font-mono text-slate-800 text-right">{t.chassisNo || t.chassisSrNo || 'N/A'}</span>
+                                                                        <span className="font-mono text-slate-800 text-right">{t.chassisNo || t.chassisSrNo || subMatch?.chassisSrNo || 'N/A'}</span>
                                                                     </div>
                                                                     <div className="flex justify-between gap-2">
                                                                         <span className="text-slate-400">Engine Number</span>
-                                                                        <span className="font-mono text-slate-800 text-right">{t.engineNo || 'N/A'}</span>
+                                                                        <span className="font-mono text-slate-800 text-right">{t.engineNo || t.engineSrNo || subMatch?.engineSrNo || 'N/A'}</span>
                                                                     </div>
                                                                     <div className="flex justify-between gap-2 pt-1 border-t border-slate-100">
                                                                         <span className="text-slate-400">Pump OEM &amp; Flow</span>
@@ -27774,7 +27891,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 const captured = {...newTrk};
                                 const isNew = !editingTruck;
                                 const resetFn = () => {
-                                    setNewTrk({customerId:'',poNo:'',poDate:'',ocNo:'',ocDate:'',costCenterNo:'',plantLocation:'',address:'',tenderType:'',pumpMake:'',pumpLpm:'',pumpSrNo:'',ptoMake:'',ptoRatio:'',ptoSrNo:'',foamCapacity:'',waterCapacity:'',chassisMake:'',modelNo:'',deliveryDate:'',warrantyMonths:12,insurancePolicyNo:'',insuranceCompany:'',insuranceExpiryDate:'',costCenterStatus:'Not Generated',poAtGlanceGeneratedAt:null,submittedToAccountsAt:null,costCenterCreatedAt:null});
+                                    setNewTrk({customerId:'',poNo:'',poDate:'',ocNo:'',ocDate:'',costCenterNo:'',plantLocation:'',address:'',tenderType:'',pumpMake:'',pumpLpm:'',pumpSrNo:'',ptoMake:'',ptoRatio:'',ptoSrNo:'',foamCapacity:'',waterCapacity:'',chassisMake:'',modelNo:'',chassisNo:'',chassisSrNo:'',engineNo:'',engineSrNo:'',deliveryDate:'',warrantyMonths:12,insurancePolicyNo:'',insuranceCompany:'',insuranceExpiryDate:'',costCenterStatus:'Not Generated',poAtGlanceGeneratedAt:null,submittedToAccountsAt:null,costCenterCreatedAt:null});
                                     if (isNew && captured.poNo) { setQrTruck(captured); setShowQrModal(true); }
                                 };
                                 saveRecord('trucks',newTrk,setTrucks,setShowTruckModal,resetFn,editingTruck?.id);
@@ -27822,6 +27939,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     <Input label="PTO Serial No" placeholder="e.g. PTO-2026-001" value={newTrk.ptoSrNo || ''} onChange={v=>setNewTrk({...newTrk,ptoSrNo:v})}/>
                                 </div>
                                 <div className="grid grid-cols-2 gap-4"><Input label="LPM Capacity" value={newTrk.pumpLpm} onChange={v=>setNewTrk({...newTrk,pumpLpm:v})}/><Input label="Chassis Make" value={newTrk.chassisMake} onChange={v=>setNewTrk({...newTrk,chassisMake:v})}/></div>
+                                <div className="grid grid-cols-2 gap-4"><Input label="Chassis Number / VIN" placeholder="e.g. MAT44805..." value={newTrk.chassisNo || newTrk.chassisSrNo || ''} onChange={v=>setNewTrk({...newTrk, chassisNo: v, chassisSrNo: v})}/><Input label="Engine Number" placeholder="e.g. ENG2026..." value={newTrk.engineNo || newTrk.engineSrNo || ''} onChange={v=>setNewTrk({...newTrk, engineNo: v, engineSrNo: v})}/></div>
                                 <div className="grid grid-cols-2 gap-4"><Input label="Water Tank Capacity (Ltrs)" value={newTrk.waterCapacity} onChange={v=>setNewTrk({...newTrk,waterCapacity:v})}/><Input label="Foam Tank Capacity (Ltrs)" value={newTrk.foamCapacity} onChange={v=>setNewTrk({...newTrk,foamCapacity:v})}/></div>
                                 <div className="grid grid-cols-2 gap-4"><Input label={editingTruck ? "Delivery Date" : "Delivery Date *"} type="date" value={newTrk.deliveryDate || ''} onChange={v=>setNewTrk({...newTrk,deliveryDate:v})} required={!editingTruck}/><Input label="Warranty Months" type="number" value={newTrk.warrantyMonths || 12} onChange={v=>setNewTrk({...newTrk,warrantyMonths:v})}/></div>
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4"><Input label="Insurance Company" value={newTrk.insuranceCompany} onChange={v=>setNewTrk({...newTrk,insuranceCompany:v})}/><Input label="Policy No" value={newTrk.insurancePolicyNo} onChange={v=>setNewTrk({...newTrk,insurancePolicyNo:v})}/><Input label="Insurance Expiry" type="date" value={newTrk.insuranceExpiryDate} onChange={v=>setNewTrk({...newTrk,insuranceExpiryDate:v})}/></div>

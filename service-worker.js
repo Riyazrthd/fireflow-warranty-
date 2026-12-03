@@ -1,11 +1,11 @@
-const CACHE_NAME = 'fireflow-pwa-v18';
-const DYNAMIC_CACHE = 'fireflow-dynamic-v18';
+const CACHE_NAME = 'fireflow-pwa-v19';
+const DYNAMIC_CACHE = 'fireflow-dynamic-v19';
 
 // Relative assets without leading slashes for perfect GitHub Pages & Custom Domain compatibility
 const PRECACHE_ASSETS = [
   './',
   './index.html',
-  './app.bundle.js?v=5.4.1',
+  './app.bundle.js?v=5.4.2',
   './manifest.json',
   './icons/favicon.png'
 ];
