@@ -25298,51 +25298,53 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         const pageW = doc.internal.pageSize.getWidth();
                                         const pageH = doc.internal.pageSize.getHeight();
 
-                                        // Subtle light-slate page background
-                                        doc.setFillColor(248, 250, 252);
+                                        // Pure white print-friendly page background (zero heavy solid fills)
+                                        doc.setFillColor(255, 255, 255);
                                         doc.rect(0, 0, pageW, pageH, 'F');
 
-                                        // ── 1. HI-TECH DARK SLATE & TEAL HEADER BANNER (0 - 25mm) ──
-                                        doc.setFillColor(15, 23, 42); // Slate 900
-                                        doc.rect(0, 0, pageW, 25, 'F');
-                                        doc.setFillColor(13, 148, 136); // Teal 600 accent bar
-                                        doc.rect(0, 24, pageW, 1.2, 'F');
+                                        // ── 1. CLEAN WHITE HI-TECH HEADER WITH THIN TEAL ACCENT LINE (0 - 25mm) ──
+                                        doc.setFillColor(13, 148, 136); // Top 1mm teal hairline
+                                        doc.rect(0, 0, pageW, 1.0, 'F');
+                                        doc.setDrawColor(203, 213, 225);
+                                        doc.setLineWidth(0.3);
+                                        doc.line(10, 24.5, pageW - 10, 24.5);
 
-                                        // Left brand & client identity
-                                        doc.setFillColor(11, 107, 99);
-                                        doc.roundedRect(10, 4.5, 4.5, 15.5, 1, 1, 'F');
-                                        doc.setTextColor(94, 234, 212); // Teal 300
+                                        // Left vertical accent pill & client identity
+                                        doc.setFillColor(13, 148, 136);
+                                        doc.roundedRect(10, 5, 2.2, 16, 1, 1, 'F');
+                                        doc.setTextColor(11, 107, 99);
                                         doc.setFont('helvetica', 'bold');
                                         doc.setFontSize(8);
-                                        doc.text('INDUS FIRE SAFETY PVT. LTD.  //  FIREFLOW TECHNICAL PASSPORT', 17.5, 8.5);
+                                        doc.text('INDUS FIRE SAFETY PVT. LTD.  //  FIREFLOW TECHNICAL PASSPORT', 15.5, 8.8);
 
-                                        doc.setTextColor(255, 255, 255);
+                                        doc.setTextColor(15, 23, 42);
                                         doc.setFont('helvetica', 'bold');
                                         doc.setFontSize(13.5);
                                         const clientTitle = (cust?.name || 'Valued Client').toUpperCase();
-                                        doc.text(clientTitle.length > 58 ? clientTitle.slice(0, 56) + '...' : clientTitle, 17.5, 15);
+                                        doc.text(clientTitle.length > 58 ? clientTitle.slice(0, 56) + '...' : clientTitle, 15.5, 15.2);
 
-                                        doc.setTextColor(148, 163, 184);
+                                        doc.setTextColor(100, 116, 139);
                                         doc.setFont('helvetica', 'normal');
                                         doc.setFontSize(8.5);
-                                        doc.text(`${t.tenderType || 'Fire Tender'}  |  ${t.chassisMake || 'Standard Chassis'}${t.modelNo ? ' (' + t.modelNo + ')' : ''}  |  ${fyLabel}`, 17.5, 20.5);
+                                        doc.text(`${t.tenderType || 'Fire Tender'}  |  ${t.chassisMake || 'Standard Chassis'}${t.modelNo ? ' (' + t.modelNo + ')' : ''}  |  ${fyLabel}`, 15.5, 20.8);
 
-                                        // Right PO & Status Badges
-                                        doc.setFillColor(30, 41, 59);
-                                        doc.setDrawColor(51, 65, 85);
-                                        doc.roundedRect(pageW - 92, 4.5, 82, 16, 2, 2, 'FD');
-                                        doc.setTextColor(94, 234, 212);
+                                        // Right PO & Status Light Pill
+                                        doc.setFillColor(248, 250, 252);
+                                        doc.setDrawColor(203, 213, 225);
+                                        doc.setLineWidth(0.25);
+                                        doc.roundedRect(pageW - 92, 5, 82, 16, 2, 2, 'FD');
+                                        doc.setTextColor(11, 107, 99);
                                         doc.setFont('helvetica', 'bold');
                                         doc.setFontSize(8.5);
-                                        doc.text(`PO: ${t.poNo || 'N/A'}`, pageW - 51, 10.5, { align: 'center' });
+                                        doc.text(`PO: ${t.poNo || 'N/A'}`, pageW - 51, 10.8, { align: 'center' });
 
-                                        if (wRem > 60) doc.setTextColor(52, 211, 153);
-                                        else if (wRem > 0) doc.setTextColor(251, 191, 36);
-                                        else doc.setTextColor(248, 113, 113);
+                                        if (wRem > 60) doc.setTextColor(4, 120, 87);
+                                        else if (wRem > 0) doc.setTextColor(180, 83, 9);
+                                        else doc.setTextColor(185, 28, 28);
                                         doc.setFontSize(8);
-                                        doc.text(warrantyStatusLabel, pageW - 51, 17, { align: 'center' });
+                                        doc.text(warrantyStatusLabel, pageW - 51, 17.2, { align: 'center' });
 
-                                        // ── 2. 4-CARD TELEMETRY KPI STRIP (28.5 - 43.5mm) ──
+                                        // ── 2. 4-CARD TELEMETRY KPI STRIP (28.5 - 44mm) ──
                                         const kpis = [
                                             { lbl: 'DELIVERY DATE', val: t.deliveryDate ? formatDate(t.deliveryDate) : 'Not Set', sub: fyLabel, accent: [11, 107, 99] },
                                             { lbl: 'OEM WARRANTY', val: wRem > 0 ? `${wRem} Days Left` : 'Expired', sub: `Exp: ${wExp ? formatDate(wExp) : 'N/A'}`, accent: wRem > 60 ? [5, 150, 105] : wRem > 0 ? [217, 119, 6] : [100, 116, 139] },
@@ -25351,14 +25353,14 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         ];
                                         const kpiStartX = 10;
                                         const kpiGap = 3.5;
-                                        const kpiW = (212 - kpiGap * 3) / 4; // fits left 212mm (10..222)
+                                        const kpiW = (212 - kpiGap * 3) / 4;
                                         kpis.forEach((k, idx) => {
                                             const x = kpiStartX + idx * (kpiW + kpiGap);
                                             doc.setFillColor(255, 255, 255);
                                             doc.setDrawColor(226, 232, 240);
                                             doc.roundedRect(x, 28.5, kpiW, 15.5, 2, 2, 'FD');
                                             doc.setFillColor(k.accent[0], k.accent[1], k.accent[2]);
-                                            doc.rect(x, 28.5, 1.4, 15.5, 'F');
+                                            doc.rect(x, 28.5, 1.2, 15.5, 'F');
                                             doc.setTextColor(100, 116, 139);
                                             doc.setFont('helvetica', 'bold');
                                             doc.setFontSize(6.5);
@@ -25372,30 +25374,32 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                             doc.text(String(k.sub), x + 4, 42.2);
                                         });
 
-                                        // ── 3. RIGHT-SIDE HI-TECH QR SCANNER PANEL (226 - 287mm, height 28.5 - 196mm) ──
+                                        // ── 3. RIGHT-SIDE CLEAN WHITE QR SCANNER PANEL (226 - 287mm, height 28.5 - 196mm) ──
                                         const qrX = 226;
                                         const qrW = 61;
-                                        doc.setFillColor(15, 23, 42); // Dark tech panel
-                                        doc.setDrawColor(13, 148, 136);
-                                        doc.setLineWidth(0.5);
+                                        doc.setFillColor(255, 255, 255);
+                                        doc.setDrawColor(203, 213, 225);
+                                        doc.setLineWidth(0.35);
                                         doc.roundedRect(qrX, 28.5, qrW, 167.5, 3, 3, 'FD');
                                         doc.setLineWidth(0.2);
 
-                                        // Top badge inside QR panel
-                                        doc.setFillColor(11, 107, 99);
-                                        doc.roundedRect(qrX + 5, 34, qrW - 10, 7, 1.5, 1.5, 'F');
-                                        doc.setTextColor(255, 255, 255);
+                                        // Light teal top badge inside QR panel
+                                        doc.setFillColor(240, 253, 250);
+                                        doc.setDrawColor(153, 246, 228);
+                                        doc.roundedRect(qrX + 5, 34, qrW - 10, 7, 1.5, 1.5, 'FD');
+                                        doc.setTextColor(11, 107, 99);
                                         doc.setFont('helvetica', 'bold');
                                         doc.setFontSize(7.5);
                                         doc.text('DIRECT CLIENT QR ACCESS', qrX + qrW / 2, 38.7, { align: 'center' });
 
-                                        doc.setTextColor(94, 234, 212);
+                                        doc.setTextColor(71, 85, 105);
                                         doc.setFontSize(7.5);
                                         doc.text('SCAN TO OPEN PORTAL', qrX + qrW / 2, 47, { align: 'center' });
 
-                                        // White QR Code Frame
+                                        // Bordered White QR Code Frame
                                         doc.setFillColor(255, 255, 255);
-                                        doc.roundedRect(qrX + 7.5, 51, 46, 46, 2.5, 2.5, 'F');
+                                        doc.setDrawColor(226, 232, 240);
+                                        doc.roundedRect(qrX + 7.5, 51, 46, 46, 2.5, 2.5, 'FD');
                                         if (qrDataUrl) {
                                             doc.addImage(qrDataUrl, 'PNG', qrX + 9.5, 53, 42, 42);
                                         } else {
@@ -25406,12 +25410,12 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         }
 
                                         // QR Telemetry & Instructions
-                                        doc.setTextColor(226, 232, 240);
+                                        doc.setTextColor(15, 23, 42);
                                         doc.setFont('helvetica', 'bold');
                                         doc.setFontSize(8);
                                         doc.text('INSTANT CLIENT LINK', qrX + qrW / 2, 106, { align: 'center' });
 
-                                        doc.setTextColor(148, 163, 184);
+                                        doc.setTextColor(100, 116, 139);
                                         doc.setFont('helvetica', 'normal');
                                         doc.setFontSize(7);
                                         const scanLines = doc.splitTextToSize(
@@ -25421,7 +25425,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         doc.text(scanLines, qrX + qrW / 2, 112, { align: 'center' });
 
                                         // Quick Spec Highlights inside QR Panel
-                                        doc.setDrawColor(51, 65, 85);
+                                        doc.setDrawColor(226, 232, 240);
                                         doc.line(qrX + 6, 130, qrX + qrW - 6, 130);
 
                                         const panelSpecs = [
@@ -25433,11 +25437,11 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         ];
                                         let py = 138;
                                         panelSpecs.forEach(([lbl, val]) => {
-                                            doc.setTextColor(94, 234, 212);
+                                            doc.setTextColor(11, 107, 99);
                                             doc.setFont('helvetica', 'bold');
                                             doc.setFontSize(6.5);
                                             doc.text(lbl, qrX + 6, py);
-                                            doc.setTextColor(255, 255, 255);
+                                            doc.setTextColor(15, 23, 42);
                                             doc.setFont('helvetica', 'normal');
                                             doc.setFontSize(7.5);
                                             const vStr = String(val);
@@ -25445,10 +25449,11 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                             py += 10;
                                         });
 
-                                        // Bottom verified stamp inside QR panel
-                                        doc.setFillColor(20, 83, 45);
-                                        doc.roundedRect(qrX + 6, 186, qrW - 12, 6.5, 1.5, 1.5, 'F');
-                                        doc.setTextColor(134, 239, 172);
+                                        // Light green verified stamp inside QR panel
+                                        doc.setFillColor(236, 253, 245);
+                                        doc.setDrawColor(167, 243, 208);
+                                        doc.roundedRect(qrX + 6, 186, qrW - 12, 6.5, 1.5, 1.5, 'FD');
+                                        doc.setTextColor(4, 120, 87);
                                         doc.setFont('helvetica', 'bold');
                                         doc.setFontSize(6.8);
                                         doc.text('DIGITAL PASSPORT VERIFIED', qrX + qrW / 2, 190.4, { align: 'center' });
@@ -25459,13 +25464,13 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                 startY: startY,
                                                 margin: { left: startX, right: pageW - (startX + width) },
                                                 tableWidth: width,
-                                                head: [[{ content: title, colSpan: 2, styles: { fillColor: [15, 23, 42], textColor: [94, 234, 212], fontStyle: 'bold', fontSize: 7.5, cellPadding: 2.2 } }]],
+                                                head: [[{ content: title, colSpan: 2, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 7.5, cellPadding: 2.2 } }]],
                                                 body: rows,
                                                 theme: 'grid',
-                                                styles: { fontSize: 7.3, cellPadding: 1.85, textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2, overflow: 'linebreak' },
+                                                styles: { fontSize: 7.3, cellPadding: 1.85, fillColor: [255, 255, 255], textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2, overflow: 'linebreak' },
                                                 columnStyles: {
                                                     0: { cellWidth: 34, fontStyle: 'bold', textColor: [71, 85, 105], fillColor: [248, 250, 252] },
-                                                    1: { cellWidth: width - 34 }
+                                                    1: { cellWidth: width - 34, fillColor: [255, 255, 255] }
                                                 }
                                             });
                                             return (doc.lastAutoTable && doc.lastAutoTable.finalY) ? doc.lastAutoTable.finalY : startY + 50;
@@ -25518,7 +25523,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         ], col2X, row2Y, colW);
 
                                         // ── 5. FOOTER STRIP (200 - 207mm) ──
-                                        doc.setDrawColor(203, 213, 225);
+                                        doc.setDrawColor(226, 232, 240);
                                         doc.line(10, 199, pageW - 10, 199);
                                         doc.setFontSize(7.2);
                                         doc.setTextColor(100, 116, 139);
@@ -25546,9 +25551,9 @@ Return ONLY a valid JSON object with the allowed keys found.`;
     <style>
         @page { size: A4 landscape; margin: 8mm; }
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #0f172a; margin: 0; padding: 14px; font-size: 11px; line-height: 1.35; background: #f8fafc; }
-        .header { display: flex; justify-content: space-between; align-items: center; background: #0f172a; color: #fff; padding: 12px 16px; border-radius: 8px; border-bottom: 3px solid #0d9488; margin-bottom: 12px; }
-        .brand-title { font-size: 16px; font-weight: 800; color: #fff; margin: 0; }
-        .brand-sub { font-size: 10px; color: #5eead4; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+        .header { display: flex; justify-content: space-between; align-items: center; background: #fff; color: #0f172a; padding: 12px 16px; border-radius: 8px; border: 1px solid #cbd5e1; border-top: 3px solid #0d9488; margin-bottom: 12px; }
+        .brand-title { font-size: 16px; font-weight: 800; color: #0f172a; margin: 0; }
+        .brand-sub { font-size: 10px; color: #0b6b63; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
         .layout { display: grid; grid-template-columns: 1fr 1fr 200px; gap: 10px; }
         .col-stack { display: flex; flex-direction: column; gap: 10px; }
         .card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; background: #fff; }
@@ -25556,7 +25561,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
         .row { display: flex; justify-content: space-between; margin-bottom: 4px; gap: 8px; }
         .label { color: #64748b; font-weight: 600; font-size: 10px; }
         .val { font-weight: 700; color: #0f172a; text-align: right; font-family: monospace; font-size: 10px; }
-        .qr-panel { background: #0f172a; color: #fff; border: 2px solid #0d9488; border-radius: 10px; padding: 12px; text-align: center; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
+        .qr-panel { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; text-align: center; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
         .qr-box { background: #fff; padding: 8px; border-radius: 8px; display: inline-block; margin: 8px 0; }
         .btn-print { background: #0B6B63; color: white; border: none; padding: 7px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 11px; margin-bottom: 10px; }
         @media print { .no-print { display: none !important; } body { padding: 0; background: #fff; } }
