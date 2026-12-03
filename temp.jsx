@@ -2493,7 +2493,7 @@ const { useState, useEffect, useMemo, useRef, useCallback } = React;
                 timestamp: r.created_at
             };
         };
-        const mapFeedback = r => ({ id: r.id, customerId: r.customer_id, feedbackText: r.feedback_text, feedbackDate: r.feedback_date, personName: r.person_name, contactNumber: r.contact_number, mode: r.mode, rating: r.rating || 5, timestamp: r.created_at });
+        const mapFeedback = r => ({ id: r.id, customerId: r.customer_id, truckId: r.truck_id || r.truckId || null, poNo: r.po_no || r.poNo || null, feedbackText: r.feedback_text, feedbackDate: r.feedback_date, personName: r.person_name, contactNumber: r.contact_number, mode: r.mode, rating: r.rating || 5, timestamp: r.created_at });
 
         // ── Date helpers ──
         const calculateDaysRemaining = expiry => { if (!expiry) return 0; const e = new Date(expiry); e.setHours(23,59,59,999); return Math.ceil((e - new Date()) / 86400000); };
@@ -19992,6 +19992,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
             const [fbCalendarYear, setFbCalendarYear] = useState(() => String(new Date().getFullYear()));
             const [fbSearch, setFbSearch] = useState('');
             const [selectedFbCustomer, setSelectedFbCustomer] = useState(null);
+            const [selectedFbTruck, setSelectedFbTruck] = useState(null);
             const [expandedFbTechId, setExpandedFbTechId] = useState(null);
             const [showCloseModal, setShowCloseModal] = useState(null);
             const [showAssignModal, setShowAssignModal] = useState(null);
@@ -20974,6 +20975,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                             if (error && isMissingColumnError(error)) {
                                 const fallbackPayload = { ...payload };
                                 delete fallbackPayload.rating;
+                        delete fallbackPayload.truck_id;
+                        delete fallbackPayload.po_no;
                                 const retry = await sb.from('feedbacks').insert(fallbackPayload).select().single();
                                 ins = retry.data;
                                 error = retry.error;
@@ -21734,7 +21737,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     if (type==='customers') payload={name:data.name,address:data.address,contact_person:data.contactPerson,phone:data.phone,email:data.email,po_no:data.poNo || null,po_date:data.poDate || null};
                     else if (type==='trucks') payload={customer_id:data.customerId,po_no:data.poNo,po_date:data.poDate || null,oc_no:data.ocNo || null,oc_date:data.ocDate || null,cost_center_no:data.costCenterNo || null,plant_location:data.plantLocation || data.address || null,address:data.address || data.plantLocation || null,tender_type:data.tenderType,pump_make:data.pumpMake,pump_lpm:data.pumpLpm || null,pump_sr_no:data.pumpSrNo || null,pto_make:data.ptoMake || null,pto_ratio:data.ptoRatio || null,pto_sr_no:data.ptoSrNo || null,foam_capacity:data.foamCapacity || null,water_capacity:data.waterCapacity || null,chassis_make:data.chassisMake,model_no:data.modelNo,chassis_sr_no:data.chassisNo || data.chassisSrNo || null,engine_sr_no:data.engineNo || data.engineSrNo || null,delivery_date:data.deliveryDate || null,warranty_months:parseInt(data.warrantyMonths)||12,insurance_policy_no:data.insurancePolicyNo || null,insurance_company:data.insuranceCompany || null,insurance_expiry_date:data.insuranceExpiryDate || null,cost_center_status:data.costCenterStatus || 'Not Generated',po_at_glance_generated_at:data.poAtGlanceGeneratedAt || null,submitted_to_accounts_at:data.submittedToAccountsAt || null,cost_center_created_at:data.costCenterCreatedAt || null};
                     else if (type==='complaints') payload={truck_id:data.truckId,category:data.category,description:data.description,date_received:data.dateReceived || null,mode:data.mode||'Mail',reported_by:data.reportedBy};
-                    else if (type==='feedbacks') payload={customer_id:data.customerId,feedback_text:data.feedbackText,feedback_date:data.feedbackDate || null,person_name:data.personName,contact_number:data.contactNumber,mode:data.mode,rating:data.rating||5};
+                    else if (type==='feedbacks') payload={customer_id:data.customerId,truck_id:data.truckId || null,po_no:data.poNo || null,feedback_text:data.feedbackText,feedback_date:data.feedbackDate || null,person_name:data.personName,contact_number:data.contactNumber,mode:data.mode,rating:data.rating||5};
                     
                     // Always update local state & localStorage first so rapid refreshes never lose edits
                     setter(prev => {
@@ -21759,6 +21762,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         delete fallbackPayload.submitted_to_accounts_at;
                         delete fallbackPayload.cost_center_created_at;
                         delete fallbackPayload.rating;
+                        delete fallbackPayload.truck_id;
+                        delete fallbackPayload.po_no;
                         delete fallbackPayload.pto_make;
                         delete fallbackPayload.pto_ratio;
                         delete fallbackPayload.pto_sr_no;
@@ -21772,6 +21777,13 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         console.warn(`Supabase update notice for ${type} (saved locally in offline-first mode):`, error.message);
                     }
                     let mapped = updated ? (type==='customers'?mapCustomer(updated):type==='trucks'?mapTruck(updated):type==='complaints'?mapComplaint(updated):mapFeedback(updated)) : { ...data, id };
+                        if (type==='feedbacks') {
+                            mapped = {
+                                ...mapped,
+                                truckId: data.truckId !== undefined ? data.truckId : mapped.truckId,
+                                poNo: data.poNo !== undefined ? data.poNo : mapped.poNo
+                            };
+                        }
                         if (type==='customers') {
                             mapped = {
                                 ...mapped,
@@ -21834,7 +21846,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     if (type==='customers') payload={name:data.name,address:data.address,contact_person:data.contactPerson,phone:data.phone,email:data.email,po_no:data.poNo || null,po_date:data.poDate || null};
                     else if (type==='trucks') payload={customer_id:data.customerId,po_no:data.poNo,po_date:data.poDate || null,oc_no:data.ocNo || null,oc_date:data.ocDate || null,cost_center_no:data.costCenterNo || null,plant_location:data.plantLocation || data.address || null,address:data.address || data.plantLocation || null,tender_type:data.tenderType,pump_make:data.pumpMake,pump_lpm:data.pumpLpm || null,pump_sr_no:data.pumpSrNo || null,pto_make:data.ptoMake || null,pto_ratio:data.ptoRatio || null,pto_sr_no:data.ptoSrNo || null,foam_capacity:data.foamCapacity || null,water_capacity:data.waterCapacity || null,chassis_make:data.chassisMake,model_no:data.modelNo,chassis_sr_no:data.chassisNo || data.chassisSrNo || null,engine_sr_no:data.engineNo || data.engineSrNo || null,delivery_date:data.deliveryDate || null,warranty_months:parseInt(data.warrantyMonths)||12,insurance_policy_no:data.insurancePolicyNo || null,insurance_company:data.insuranceCompany || null,insurance_expiry_date:data.insuranceExpiryDate || null,cost_center_status:data.costCenterStatus || 'Not Generated',po_at_glance_generated_at:data.poAtGlanceGeneratedAt || null,submitted_to_accounts_at:data.submittedToAccountsAt || null,cost_center_created_at:data.costCenterCreatedAt || null};
                     else if (type==='complaints') payload={truck_id:data.truckId,complaint_id:data.complaintId,category:data.category,description:data.description,date_received:data.dateReceived || null,mode:data.mode||'Mail',reported_by:data.reportedBy,status:data.status||'Open'};
-                    else if (type==='feedbacks') payload={customer_id:data.customerId,feedback_text:data.feedbackText,feedback_date:data.feedbackDate || null,person_name:data.personName,contact_number:data.contactNumber,mode:data.mode,rating:data.rating||5};
+                    else if (type==='feedbacks') payload={customer_id:data.customerId,truck_id:data.truckId || null,po_no:data.poNo || null,feedback_text:data.feedbackText,feedback_date:data.feedbackDate || null,person_name:data.personName,contact_number:data.contactNumber,mode:data.mode,rating:data.rating||5};
                     
                     let { data: inserted, error } = await sb.from(type).insert(payload).select().single();
                     if (error && isMissingColumnError(error)) {
@@ -21853,6 +21865,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         delete fallbackPayload.submitted_to_accounts_at;
                         delete fallbackPayload.cost_center_created_at;
                         delete fallbackPayload.rating;
+                        delete fallbackPayload.truck_id;
+                        delete fallbackPayload.po_no;
                         delete fallbackPayload.pto_make;
                         delete fallbackPayload.pto_ratio;
                         delete fallbackPayload.pto_sr_no;
@@ -21866,6 +21880,13 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         console.warn(`Supabase insert notice for ${type} (saved locally in offline-first mode):`, error.message);
                     }
                     let mapped = inserted ? (type==='customers'?mapCustomer(inserted):type==='trucks'?mapTruck(inserted):type==='complaints'?mapComplaint(inserted):mapFeedback(inserted)) : { ...data, id: 'LOCAL-' + Date.now() };
+                        if (type==='feedbacks') {
+                            mapped = {
+                                ...mapped,
+                                truckId: data.truckId !== undefined ? data.truckId : mapped.truckId,
+                                poNo: data.poNo !== undefined ? data.poNo : mapped.poNo
+                            };
+                        }
                         if (type==='customers') {
                             mapped = {
                                 ...mapped,
@@ -27352,7 +27373,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                             />
                         )}
 
-                        {/* ── FEEDBACK (CALENDAR MONTH VIEW + WARRANTY & TECHNICAL DETAILS + FEEDBACK NOTES) ── */}
+                        {/* ── FEEDBACK (PER-SITE / PER-PO CALENDAR MONTH VIEW + WARRANTY & TECHNICAL DETAILS + FEEDBACK NOTES) ── */}
                         {activeTab==='feedback' && (() => {
                             const yrShort = fbCalendarYear.slice(-2);
                             const monthCols = [
@@ -27370,17 +27391,51 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 { num: '12', label: `Dec ${yrShort}` }
                             ];
                             const q = fbSearch.toLowerCase().trim();
-                            const fbCustomers = customers.filter(c =>
-                                !q ||
-                                (c.name || '').toLowerCase().includes(q) ||
-                                (c.contactPerson || '').toLowerCase().includes(q) ||
-                                (c.address || '').toLowerCase().includes(q)
-                            );
+
+                            // Build per-vehicle/per-site rows so same client with different PO, address, or contact shows every site separately!
+                            const siteRows = [];
+                            const seenCustIds = new Set();
+                            trucks.forEach(t => {
+                                const cust = customers.find(c => c.id === t.customerId);
+                                const isFirstForCust = cust && !seenCustIds.has(cust.id);
+                                if (cust) seenCustIds.add(cust.id);
+                                const subMatch = (deliverySubmissions || []).find(s => (s.poNo || '').trim().toUpperCase() === (t.poNo || '').trim().toUpperCase());
+                                const plantSiteAddr = t.plantLocation || t.address || subMatch?.address || cust?.address || 'Site on file';
+                                const siteOfficer = subMatch?.contactPerson || t.contactPerson || cust?.contactPerson || 'N/A';
+                                const sitePhone = subMatch?.phone || t.phone || cust?.phone || 'N/A';
+                                siteRows.push({ key: t.id, truck: t, cust, plantSiteAddr, siteOfficer, sitePhone, isFirstForCust });
+                            });
+                            customers.forEach(cust => {
+                                if (!seenCustIds.has(cust.id)) {
+                                    siteRows.push({
+                                        key: 'CUST-' + cust.id,
+                                        truck: null,
+                                        cust,
+                                        plantSiteAddr: cust.address || 'Site on file',
+                                        siteOfficer: cust.contactPerson || 'N/A',
+                                        sitePhone: cust.phone || 'N/A',
+                                        isFirstForCust: true
+                                    });
+                                }
+                            });
+
+                            const filteredSiteRows = siteRows.filter(row => {
+                                if (!q) return true;
+                                return (row.cust?.name || '').toLowerCase().includes(q) ||
+                                    (row.truck?.poNo || '').toLowerCase().includes(q) ||
+                                    (row.truck?.tenderType || '').toLowerCase().includes(q) ||
+                                    (row.plantSiteAddr || '').toLowerCase().includes(q) ||
+                                    (row.siteOfficer || '').toLowerCase().includes(q) ||
+                                    (row.sitePhone || '').toLowerCase().includes(q);
+                            });
+
                             const allSortedFeedbacks = [...feedbacks].sort((a, b) => new Date(b.feedbackDate || 0) - new Date(a.feedbackDate || 0));
                             const filteredFeedList = allSortedFeedbacks.filter(fb => {
                                 if (!q) return true;
                                 const cust = customers.find(c => c.id === fb.customerId);
+                                const trk = fb.truckId ? trucks.find(t => t.id === fb.truckId) : null;
                                 return (cust?.name || '').toLowerCase().includes(q) ||
+                                    (fb.poNo || trk?.poNo || '').toLowerCase().includes(q) ||
                                     (fb.feedbackText || '').toLowerCase().includes(q) ||
                                     (fb.personName || '').toLowerCase().includes(q);
                             });
@@ -27397,12 +27452,12 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     {/* 1. Top Toolbar: Search, Year Switcher & Legend */}
                                     <div className="bg-white rounded-xl border border-slate-200/90 p-3 sm:p-3.5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                         <div className="flex items-center gap-2.5 flex-wrap">
-                                            <div className="relative w-56 sm:w-64">
+                                            <div className="relative w-60 sm:w-72">
                                                 <input
                                                     type="text"
                                                     value={fbSearch}
                                                     onChange={e => setFbSearch(e.target.value)}
-                                                    placeholder="Search client or feedback..."
+                                                    placeholder="Search client, PO, site location, contact..."
                                                     className="w-full h-8.5 pl-8 pr-7 border border-slate-200 rounded-lg text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-[#0B6B63] focus:ring-1 focus:ring-[#0B6B63] bg-white"
                                                 />
                                                 <div className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
@@ -27438,6 +27493,9 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         </div>
 
                                         <div className="flex items-center gap-3 text-[11px] text-slate-500 flex-wrap">
+                                            <span className="font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200/80">
+                                                {filteredSiteRows.length} Sites / Units
+                                            </span>
                                             <span className="inline-flex items-center gap-1">
                                                 <span className="w-2.5 h-2.5 rounded-sm bg-emerald-100 border border-emerald-400 inline-block"></span>
                                                 Feedback Logged
@@ -27446,67 +27504,71 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                 <span className="w-2.5 h-2.5 rounded-sm bg-amber-100 border border-amber-400 inline-block"></span>
                                                 Warranty Expiry Month
                                             </span>
-                                            <span className="text-slate-400 hidden md:inline">Click any client for Warranty &amp; Technical Details</span>
                                         </div>
                                     </div>
 
-                                    {/* 2. Calendar Month-View Matrix (Left: Small Non-Bold Customer Name | Top: Months with Year Digit) */}
+                                    {/* 2. Calendar Month-View Matrix (Per-Site / Per-PO Rows) */}
                                     <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
                                         <div className="overflow-x-auto">
-                                            <table className="w-full text-left border-collapse min-w-[980px]">
+                                            <table className="w-full text-left border-collapse min-w-[1040px]">
                                                 <thead>
                                                     <tr className="bg-[#F8FAFC] border-b border-slate-200 text-[11px] font-semibold text-slate-600">
-                                                        <th className="px-3.5 py-2.5 sticky left-0 z-10 bg-[#F8FAFC] border-r border-slate-200 min-w-[240px] max-w-[270px]">
-                                                            Client &amp; Warranty Status
+                                                        <th className="px-3.5 py-2.5 sticky left-0 z-10 bg-[#F8FAFC] border-r border-slate-200 min-w-[270px] max-w-[300px]">
+                                                            Client / Site Location / PO &amp; Warranty
                                                         </th>
                                                         {monthCols.map(m => (
                                                             <th key={m.num} className="px-1.5 py-2.5 text-center font-mono text-[10.5px] font-semibold text-slate-600 border-r border-slate-100 last:border-r-0 min-w-[58px]">
                                                                 {m.label}
                                                             </th>
                                                         ))}
-                                                        <th className="px-3 py-2.5 text-right min-w-[115px]">Details</th>
+                                                        <th className="px-3 py-2.5 text-right min-w-[95px]">Details</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody className="divide-y divide-slate-100">
-                                                    {fbCustomers.map(cust => {
-                                                        const custTrucks = trucks.filter(t => t.customerId === cust.id);
-                                                        const custFbs = feedbacks.filter(f => f.customerId === cust.id);
+                                                    {filteredSiteRows.map(row => {
+                                                        const { truck: t, cust, plantSiteAddr, siteOfficer, sitePhone, isFirstForCust } = row;
+                                                        const wExp = t ? calculateWarrantyExpiry(t.deliveryDate, t.warrantyMonths) : null;
+                                                        const wRem = t ? calculateDaysRemaining(wExp) : 0;
+                                                        const expYm = wExp ? String(wExp).slice(0, 7) : null;
+                                                        const expDateTxt = wExp ? formatDate(wExp) : 'No Date';
 
-                                                        // Compute warranty expiry dates for all trucks of this client
-                                                        const truckExpiries = custTrucks.map(t => {
-                                                            const wExp = calculateWarrantyExpiry(t.deliveryDate, t.warrantyMonths);
-                                                            const wRem = calculateDaysRemaining(wExp);
-                                                            const expYm = wExp ? String(wExp).slice(0, 7) : null;
-                                                            return { truck: t, wExp, wRem, expYm };
+                                                        // Feedbacks matching this specific vehicle/PO (or legacy customer-level on primary unit)
+                                                        const rowFbs = feedbacks.filter(f => {
+                                                            if (t) {
+                                                                if (f.truckId) return f.truckId === t.id;
+                                                                if (f.poNo && t.poNo) return f.poNo.trim().toUpperCase() === t.poNo.trim().toUpperCase();
+                                                                return cust && f.customerId === cust.id && isFirstForCust;
+                                                            }
+                                                            return cust && f.customerId === cust.id;
                                                         });
 
-                                                        // Pick primary warranty status for left column summary
-                                                        const activeSorted = [...truckExpiries].sort((a, b) => b.wRem - a.wRem);
-                                                        const primaryExp = activeSorted[0];
-                                                        const expDateTxt = primaryExp?.wExp ? formatDate(primaryExp.wExp) : 'No Date';
-
                                                         return (
-                                                            <tr key={cust.id} className="hover:bg-slate-50/70 transition-colors group">
-                                                                {/* Left Side: Customer Name in small NOT bold + Warranty Expiry summary */}
+                                                            <tr key={row.key} className="hover:bg-slate-50/70 transition-colors group">
+                                                                {/* Left Side: Customer Name in small NOT bold + PO, Plant Location, Contact & Expiry */}
                                                                 <td
                                                                     onClick={() => {
-                                                                        setSelectedFbCustomer(cust);
-                                                                        setExpandedFbTechId(custTrucks[0]?.id || null);
+                                                                        if (cust) {
+                                                                            setSelectedFbCustomer(cust);
+                                                                            setSelectedFbTruck(t || null);
+                                                                            setExpandedFbTechId(t?.id || null);
+                                                                        }
                                                                     }}
                                                                     className="px-3.5 py-2 sticky left-0 z-10 bg-white group-hover:bg-slate-50 border-r border-slate-200 cursor-pointer"
                                                                 >
-                                                                    <p className="text-[11.5px] font-normal text-slate-700 truncate max-w-[245px]" title={cust.name}>
-                                                                        {cust.name}
+                                                                    <p className="text-[11.5px] font-normal text-slate-700 truncate max-w-[275px]" title={cust?.name}>
+                                                                        {cust?.name || 'Unknown Client'}
                                                                     </p>
-                                                                    <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-400">
+                                                                    <p className="text-[10px] text-slate-500 truncate max-w-[275px] mt-0.5" title={`${t?.poNo || 'N/A'} · ${plantSiteAddr}`}>
+                                                                        <span className="font-mono text-[#0B6B63]">PO: {t?.poNo || 'N/A'}</span> · {plantSiteAddr}
+                                                                    </p>
+                                                                    <div className="flex items-center gap-1.5 mt-0.5 text-[9.5px] text-slate-400">
                                                                         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                                                            !primaryExp ? 'bg-slate-300' :
-                                                                            primaryExp.wRem > 60 ? 'bg-emerald-500' :
-                                                                            primaryExp.wRem > 0 ? 'bg-amber-500' : 'bg-slate-400'
+                                                                            !t ? 'bg-slate-300' :
+                                                                            wRem > 60 ? 'bg-emerald-500' :
+                                                                            wRem > 0 ? 'bg-amber-500' : 'bg-slate-400'
                                                                         }`}></span>
-                                                                        <span className="truncate">
-                                                                            {custTrucks.length} Unit{custTrucks.length !== 1 ? 's' : ''} · Exp: {expDateTxt}
-                                                                            {primaryExp && primaryExp.wRem > 0 ? ` (${primaryExp.wRem}d)` : primaryExp ? ' (Exp)' : ''}
+                                                                        <span className="truncate max-w-[260px]" title={`${siteOfficer} (${sitePhone})`}>
+                                                                            {siteOfficer} · {sitePhone} · Exp: {expDateTxt}{t ? (wRem > 0 ? ` (${wRem}d)` : ' (Exp)') : ''}
                                                                         </span>
                                                                     </div>
                                                                 </td>
@@ -27514,8 +27576,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                 {/* 12 Calendar Month Cells */}
                                                                 {monthCols.map(m => {
                                                                     const ym = `${fbCalendarYear}-${m.num}`;
-                                                                    const monthFbs = custFbs.filter(f => (f.feedbackDate || '').slice(0, 7) === ym);
-                                                                    const isExpMonth = truckExpiries.some(te => te.expYm === ym);
+                                                                    const monthFbs = rowFbs.filter(f => (f.feedbackDate || '').slice(0, 7) === ym);
+                                                                    const isExpMonth = expYm === ym;
                                                                     const avgMonthRating = monthFbs.length > 0
                                                                         ? (monthFbs.reduce((s, f) => s + (f.rating || 5), 0) / monthFbs.length).toFixed(1)
                                                                         : null;
@@ -27524,25 +27586,27 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                         <td
                                                                             key={m.num}
                                                                             onClick={() => {
+                                                                                if (!cust) return;
                                                                                 if (monthFbs.length > 0) {
                                                                                     setSelectedFbCustomer(cust);
-                                                                                    setExpandedFbTechId(custTrucks[0]?.id || null);
+                                                                                    setSelectedFbTruck(t || null);
+                                                                                    setExpandedFbTechId(t?.id || null);
                                                                                 } else {
                                                                                     setNewFb(prev => ({
                                                                                         ...prev,
                                                                                         feedbackDate: `${ym}-15`,
-                                                                                        personName: cust.contactPerson || '',
-                                                                                        contactNumber: cust.phone || ''
+                                                                                        personName: siteOfficer !== 'N/A' ? siteOfficer : (cust.contactPerson || ''),
+                                                                                        contactNumber: sitePhone !== 'N/A' ? sitePhone : (cust.phone || '')
                                                                                     }));
-                                                                                    setShowFeedbackModal(cust);
+                                                                                    setShowFeedbackModal({ ...cust, _truckId: t?.id || null, _poNo: t?.poNo || null, _siteAddress: plantSiteAddr });
                                                                                 }
                                                                             }}
                                                                             title={
                                                                                 monthFbs.length > 0
                                                                                     ? `${monthFbs.length} review(s) in ${m.label} (Avg ${avgMonthRating}★) — Click to view`
                                                                                     : isExpMonth
-                                                                                    ? `Warranty expires in ${m.label} — Click to log feedback`
-                                                                                    : `Click to add feedback for ${m.label}`
+                                                                                    ? `Warranty expires in ${m.label} — Click to log site feedback`
+                                                                                    : `Click to add site feedback for ${m.label}`
                                                                             }
                                                                             className={`px-1 py-2 text-center border-r border-slate-100 last:border-r-0 cursor-pointer transition-colors ${
                                                                                 isExpMonth && monthFbs.length === 0 ? 'bg-amber-50/70' : ''
@@ -27569,8 +27633,11 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => {
-                                                                            setSelectedFbCustomer(cust);
-                                                                            setExpandedFbTechId(custTrucks[0]?.id || null);
+                                                                            if (cust) {
+                                                                                setSelectedFbCustomer(cust);
+                                                                                setSelectedFbTruck(t || null);
+                                                                                setExpandedFbTechId(t?.id || null);
+                                                                            }
                                                                         }}
                                                                         className="h-7 px-2.5 rounded-lg border border-teal-200 bg-teal-50/70 hover:bg-teal-100 text-[#0B6B63] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
                                                                     >
@@ -27583,9 +27650,9 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                     })}
                                                 </tbody>
                                             </table>
-                                            {fbCustomers.length === 0 && (
+                                            {filteredSiteRows.length === 0 && (
                                                 <div className="py-12 text-center text-slate-400 text-xs">
-                                                    No matching clients found.
+                                                    No matching sites or clients found.
                                                 </div>
                                             )}
                                         </div>
@@ -27600,10 +27667,10 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                 </div>
                                                 <div>
                                                     <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                                                        Feedback Notes &amp; Customer Reviews ({filteredFeedList.length})
+                                                        Feedback Notes &amp; Site Reviews ({filteredFeedList.length})
                                                     </h3>
                                                     <p className="text-[11px] text-slate-400">
-                                                        All logged customer feedback notes across the fleet
+                                                        Multi-site customer feedback notes linked by PO &amp; Plant Location
                                                     </p>
                                                 </div>
                                             </div>
@@ -27613,24 +27680,33 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                                                 {filteredFeedList.map(fb => {
                                                     const cust = customers.find(c => c.id === fb.customerId);
+                                                    const trk = fb.truckId ? trucks.find(t => t.id === fb.truckId) : (fb.poNo ? trucks.find(t => (t.poNo || '').trim().toUpperCase() === fb.poNo.trim().toUpperCase()) : null);
+                                                    const siteLoc = trk?.plantLocation || trk?.address || cust?.address || '';
                                                     return (
                                                         <div key={fb.id} className="p-3 bg-slate-50/70 rounded-xl border border-slate-200/80 hover:border-teal-300 transition-colors flex flex-col justify-between gap-2 group">
                                                             <div className="space-y-1.5">
                                                                 <div className="flex items-start justify-between gap-2">
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => {
-                                                                            if (cust) {
-                                                                                setSelectedFbCustomer(cust);
-                                                                                const firstT = trucks.find(t => t.customerId === cust.id);
-                                                                                setExpandedFbTechId(firstT?.id || null);
-                                                                            }
-                                                                        }}
-                                                                        className="text-left text-xs font-semibold text-[#0B6B63] hover:underline truncate cursor-pointer"
-                                                                        title={cust?.name}
-                                                                    >
-                                                                        {cust?.name || 'Client'}
-                                                                    </button>
+                                                                    <div className="min-w-0">
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => {
+                                                                                if (cust) {
+                                                                                    setSelectedFbCustomer(cust);
+                                                                                    setSelectedFbTruck(trk || null);
+                                                                                    setExpandedFbTechId(trk?.id || null);
+                                                                                }
+                                                                            }}
+                                                                            className="text-left text-xs font-semibold text-[#0B6B63] hover:underline truncate block max-w-[240px] cursor-pointer"
+                                                                            title={cust?.name}
+                                                                        >
+                                                                            {cust?.name || 'Client'}
+                                                                        </button>
+                                                                        {(fb.poNo || trk?.poNo) && (
+                                                                            <p className="text-[10px] font-mono text-slate-500 truncate">
+                                                                                PO: {fb.poNo || trk?.poNo}{siteLoc ? ` · ${siteLoc}` : ''}
+                                                                            </p>
+                                                                        )}
+                                                                    </div>
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => setDeleteStep({ type: 'feedback', data: fb, step: 1 })}
@@ -27664,16 +27740,30 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                             </div>
                                         ) : (
                                             <div className="py-8 text-center text-slate-400 text-xs">
-                                                No feedback notes logged yet. Click any month cell or client row above to add a review.
+                                                No feedback notes logged yet. Click any month cell or site row above to add a review.
                                             </div>
                                         )}
                                     </div>
 
-                                    {/* 4. Client Warranty, Technical Details (Make/Model) & Feedback Note Modal */}
+                                    {/* 4. Site / Client Warranty, Technical Details (Make/Model) & Feedback Note Modal */}
                                     {selectedFbCustomer && typeof document !== 'undefined' && document.body && ReactDOM.createPortal((() => {
                                         const c = selectedFbCustomer;
-                                        const cTrucks = trucks.filter(t => t.customerId === c.id);
-                                        const cFeedbacks = feedbacks.filter(f => f.customerId === c.id).sort((a, b) => new Date(b.feedbackDate || 0) - new Date(a.feedbackDate || 0));
+                                        const focusTruck = selectedFbTruck;
+                                        const cTrucks = focusTruck
+                                            ? [focusTruck, ...trucks.filter(t => t.customerId === c.id && t.id !== focusTruck.id)]
+                                            : trucks.filter(t => t.customerId === c.id);
+                                        const subFocus = focusTruck ? (deliverySubmissions || []).find(s => (s.poNo || '').trim().toUpperCase() === (focusTruck.poNo || '').trim().toUpperCase()) : null;
+                                        const focusAddr = focusTruck ? (focusTruck.plantLocation || focusTruck.address || subFocus?.address || c.address || 'Site on file') : (c.address || 'Site on file');
+                                        const focusOfficer = (subFocus?.contactPerson || focusTruck?.contactPerson || c.contactPerson || 'N/A');
+                                        const focusPhone = (subFocus?.phone || focusTruck?.phone || c.phone || 'N/A');
+
+                                        const cFeedbacks = feedbacks.filter(f => {
+                                            if (focusTruck) {
+                                                if (f.truckId) return f.truckId === focusTruck.id;
+                                                if (f.poNo && focusTruck.poNo) return f.poNo.trim().toUpperCase() === focusTruck.poNo.trim().toUpperCase();
+                                            }
+                                            return f.customerId === c.id;
+                                        }).sort((a, b) => new Date(b.feedbackDate || 0) - new Date(a.feedbackDate || 0));
 
                                         return (
                                             <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs">
@@ -27681,13 +27771,17 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                     {/* Modal Header */}
                                                     <div className="px-5 py-3.5 bg-[#F8FAFC] border-b border-slate-200 flex items-center justify-between">
                                                         <div className="min-w-0">
-                                                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#0B6B63]">Client Warranty, Technical Specs &amp; Feedback</p>
+                                                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#0B6B63]">
+                                                                Site Warranty, Technical Specs &amp; Feedback {focusTruck?.poNo ? `· PO: ${focusTruck.poNo}` : ''}
+                                                            </p>
                                                             <h3 className="text-sm font-bold text-slate-900 truncate">{c.name}</h3>
-                                                            <p className="text-[11px] text-slate-500 truncate">{c.contactPerson || 'N/A'} · {c.phone || 'N/A'} · {c.email || 'N/A'}</p>
+                                                            <p className="text-[11px] text-slate-500 truncate">
+                                                                📍 {focusAddr} · {focusOfficer} ({focusPhone})
+                                                            </p>
                                                         </div>
                                                         <button
                                                             type="button"
-                                                            onClick={() => setSelectedFbCustomer(null)}
+                                                            onClick={() => { setSelectedFbCustomer(null); setSelectedFbTruck(null); }}
                                                             className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center cursor-pointer shrink-0"
                                                         >
                                                             <Icon name="x" size={18}/>
@@ -27706,8 +27800,10 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                 const wExp = calculateWarrantyExpiry(t.deliveryDate, t.warrantyMonths);
                                                                 const wRem = calculateDaysRemaining(wExp);
                                                                 const isTechOpen = expandedFbTechId === t.id;
+                                                                const tSub = (deliverySubmissions || []).find(s => (s.poNo || '').trim().toUpperCase() === (t.poNo || '').trim().toUpperCase());
+                                                                const tSite = t.plantLocation || t.address || tSub?.address || c.address || 'Site on file';
                                                                 return (
-                                                                    <div key={t.id} className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50/50">
+                                                                    <div key={t.id} className={`rounded-xl border overflow-hidden ${focusTruck?.id === t.id ? 'border-teal-400 bg-teal-50/20' : 'border-slate-200 bg-slate-50/50'}`}>
                                                                         <div className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white">
                                                                             <div className="space-y-0.5 min-w-0">
                                                                                 <div className="flex items-center gap-2 flex-wrap">
@@ -27720,6 +27816,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                                         {wRem > 0 ? `${wRem} Days Left` : 'Warranty Expired'}
                                                                                     </span>
                                                                                 </div>
+                                                                                <p className="text-[10.5px] text-slate-500 truncate">📍 {tSite}</p>
                                                                                 <p className="text-[11px] text-slate-500">
                                                                                     Delivered: <span className="font-mono text-slate-700">{t.deliveryDate ? formatDate(t.deliveryDate) : 'N/A'}</span> ·
                                                                                     Warranty Expiry: <span className="font-mono font-semibold text-slate-800">{wExp ? formatDate(wExp) : 'N/A'}</span> ({t.warrantyMonths || 12}m)
@@ -27735,7 +27832,6 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                             </button>
                                                                         </div>
 
-                                                                        {/* Expandable Technical Details: Make, Model, Pump, PTO, VIN, Engine */}
                                                                         {isTechOpen && (
                                                                             <div className="p-3 bg-slate-50 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-[11px]">
                                                                                 <div>
@@ -27771,7 +27867,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                             )}
                                                         </div>
 
-                                                        {/* SECTION B: FEEDBACK NOTE SECTION (BELOW TECHNICAL DETAILS) */}
+                                                        {/* SECTION B: SITE FEEDBACK NOTE SECTION (BELOW TECHNICAL DETAILS) */}
                                                         <div className="space-y-3 pt-2 border-t border-slate-200">
                                                             <div className="flex items-center justify-between">
                                                                 <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
@@ -27785,15 +27881,15 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                             feedbackText: '',
                                                                             feedbackDate: new Date().toISOString().split('T')[0],
                                                                             mode: 'Telephonic',
-                                                                            personName: c.contactPerson || '',
-                                                                            contactNumber: c.phone || '',
+                                                                            personName: focusOfficer !== 'N/A' ? focusOfficer : (c.contactPerson || ''),
+                                                                            contactNumber: focusPhone !== 'N/A' ? focusPhone : (c.phone || ''),
                                                                             rating: 5
                                                                         });
-                                                                        setShowFeedbackModal(c);
+                                                                        setShowFeedbackModal({ ...c, _truckId: focusTruck?.id || null, _poNo: focusTruck?.poNo || null, _siteAddress: focusAddr });
                                                                     }}
                                                                     className="h-7.5 px-3 rounded-lg bg-[#0B6B63] hover:bg-[#09544E] text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer shadow-2xs"
                                                                 >
-                                                                    <span>+ Add Feedback Note</span>
+                                                                    <span>+ Add Site Feedback Note</span>
                                                                 </button>
                                                             </div>
 
@@ -27804,6 +27900,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                             <div className="flex items-center justify-between">
                                                                                 <div className="flex items-center gap-2">
                                                                                     <span className="text-[10px] font-mono text-slate-500">{formatDate(fb.feedbackDate)}</span>
+                                                                                    {fb.poNo && <span className="text-[10px] font-mono text-[#0B6B63]">PO: {fb.poNo}</span>}
                                                                                     <div className="flex">
                                                                                         {Array.from({ length: 5 }).map((_, i) => (
                                                                                             <span key={i} className={i < (fb.rating || 5) ? 'text-amber-400' : 'text-slate-200'} style={{ fontSize: '11px' }}>★</span>
@@ -27818,7 +27915,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                     ))}
                                                                 </div>
                                                             ) : (
-                                                                <p className="text-xs text-slate-400 italic py-2">No feedback notes logged for this client yet.</p>
+                                                                <p className="text-xs text-slate-400 italic py-2">No feedback notes logged for this site yet.</p>
                                                             )}
                                                         </div>
                                                     </div>
@@ -28313,8 +28410,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
 
 
                     {showFeedbackModal && (
-                        <Modal title={`Log Feedback: ${showFeedbackModal.name}`} onClose={()=>setShowFeedbackModal(null)}>
-                            <form onSubmit={e=>{e.preventDefault();saveRecord('feedbacks',{...newFb,customerId:showFeedbackModal.id},setFeedbacks,setShowFeedbackModal,()=>setNewFb({feedbackText:'',feedbackDate:new Date().toISOString().split('T')[0],mode:'Telephonic',personName:'',contactNumber:'',rating:5}));}} className="space-y-4">
+                        <Modal title={showFeedbackModal._poNo ? `Log Site Feedback: ${showFeedbackModal.name} (PO: ${showFeedbackModal._poNo})` : `Log Feedback: ${showFeedbackModal.name}`} onClose={()=>setShowFeedbackModal(null)}>
+                            <form onSubmit={e=>{e.preventDefault();saveRecord('feedbacks',{...newFb,customerId:showFeedbackModal.id,truckId:showFeedbackModal._truckId||null,poNo:showFeedbackModal._poNo||null},setFeedbacks,setShowFeedbackModal,()=>setNewFb({feedbackText:'',feedbackDate:new Date().toISOString().split('T')[0],mode:'Telephonic',personName:'',contactNumber:'',rating:5}));}} className="space-y-4">
                                 <div className="space-y-1.5">
                                     <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-widest block">Rating</label>
                                     <StarRating value={newFb.rating||5} onChange={v=>setNewFb({...newFb,rating:v})}/>
