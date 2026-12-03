@@ -20914,9 +20914,9 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         }
                     }
 
-                    // Merge local cache info so local offline updates are never wiped out by DB
+                    // Merge local cache info so local offline/schema-fallback updates are never wiped out by DB
                     dbTrks = dbTrks.map(dt => {
-                        const localMatch = localTrks.find(lt => lt.id === dt.id || (lt.poNo && dt.poNo && lt.poNo.trim().toUpperCase() === dt.poNo.trim().toUpperCase()));
+                        const localMatch = localTrks.find(lt => lt.id === dt.id) || localTrks.find(lt => lt.poNo && dt.poNo && lt.poNo.trim().toUpperCase() === dt.poNo.trim().toUpperCase());
                         if (localMatch) {
                             return {
                                 ...dt,
@@ -20930,10 +20930,22 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 ocNo: localMatch.ocNo || dt.ocNo || null,
                                 ocDate: localMatch.ocDate || dt.ocDate || null,
                                 poDate: localMatch.poDate || dt.poDate || null,
-                                insurancePolicyNo: dt.insurancePolicyNo || localMatch.insurancePolicyNo,
-                                insuranceCompany: dt.insuranceCompany || localMatch.insuranceCompany,
-                                insuranceExpiryDate: dt.insuranceExpiryDate || localMatch.insuranceExpiryDate,
-                                pumpSrNo: dt.pumpSrNo || localMatch.pumpSrNo,
+                                ptoMake: localMatch.ptoMake || dt.ptoMake || null,
+                                ptoRatio: localMatch.ptoRatio || dt.ptoRatio || null,
+                                ptoSrNo: localMatch.ptoSrNo || dt.ptoSrNo || null,
+                                uhpPumpMake: localMatch.uhpPumpMake || dt.uhpPumpMake || null,
+                                uhpPumpLpm: localMatch.uhpPumpLpm || dt.uhpPumpLpm || null,
+                                uhpPumpSrNo: localMatch.uhpPumpSrNo || dt.uhpPumpSrNo || null,
+                                dcpCapacity: localMatch.dcpCapacity || dt.dcpCapacity || null,
+                                dcpHptDueDate: localMatch.dcpHptDueDate || dt.dcpHptDueDate || null,
+                                dcpSrNo: localMatch.dcpSrNo || dt.dcpSrNo || null,
+                                chassisNo: localMatch.chassisNo || dt.chassisNo || null,
+                                chassisSrNo: localMatch.chassisSrNo || dt.chassisSrNo || null,
+                                engineNo: localMatch.engineNo || dt.engineNo || null,
+                                insurancePolicyNo: localMatch.insurancePolicyNo || dt.insurancePolicyNo || null,
+                                insuranceCompany: localMatch.insuranceCompany || dt.insuranceCompany || null,
+                                insuranceExpiryDate: localMatch.insuranceExpiryDate || dt.insuranceExpiryDate || null,
+                                pumpSrNo: localMatch.pumpSrNo || dt.pumpSrNo || null,
                                 poGlanceLd: localMatch.poGlanceLd || dt.poGlanceLd,
                                 poGlanceSd: localMatch.poGlanceSd || dt.poGlanceSd,
                                 poGlanceEmd: localMatch.poGlanceEmd || dt.poGlanceEmd,
@@ -21591,7 +21603,23 @@ Return ONLY a valid JSON object with the allowed keys found.`;
             // ── CRUD helpers ──
             const updateRecord = async (type, id, data, setter, modalSetter, resetData) => {
                 const sb = window.SupabaseClient;
-                if (!sb || !user) { setter(prev=>prev.map(item=>item.id===id?{...item,...data}:item)); if(modalSetter)modalSetter(false); if(resetData)resetData(); return; }
+                const persistLocal = (next) => {
+                    if (type === 'trucks') {
+                        try { localStorage.setItem('ff_trks', JSON.stringify(next)); } catch(e){}
+                    } else if (type === 'customers') {
+                        try { localStorage.setItem('ff_cust', JSON.stringify(next)); } catch(e){}
+                    }
+                };
+                if (!sb || !user) {
+                    setter(prev => {
+                        const next = prev.map(item => item.id === id ? { ...item, ...data } : item);
+                        persistLocal(next);
+                        return next;
+                    });
+                    if(modalSetter)modalSetter(false);
+                    if(resetData)resetData();
+                    return;
+                }
                 try {
                     let payload = {};
                     if (type==='customers') payload={name:data.name,address:data.address,contact_person:data.contactPerson,phone:data.phone,email:data.email,po_no:data.poNo || null,po_date:data.poDate || null};
@@ -21599,8 +21627,12 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     else if (type==='complaints') payload={truck_id:data.truckId,category:data.category,description:data.description,date_received:data.dateReceived || null,mode:data.mode||'Mail',reported_by:data.reportedBy};
                     else if (type==='feedbacks') payload={customer_id:data.customerId,feedback_text:data.feedbackText,feedback_date:data.feedbackDate || null,person_name:data.personName,contact_number:data.contactNumber,mode:data.mode,rating:data.rating||5};
                     
-                    // Always update local state first
-                    setter(prev=>prev.map(item=>item.id===id?{...item, ...data}:item));
+                    // Always update local state & localStorage first so rapid refreshes never lose edits
+                    setter(prev => {
+                        const next = prev.map(item => item.id === id ? { ...item, ...data } : item);
+                        persistLocal(next);
+                        return next;
+                    });
                     let { data: updated, error } = await sb.from(type).update(payload).eq('id',id).select().single();
                     if (error && isMissingColumnError(error)) {
                         console.warn("Retrying update without newer schema columns due to database version mismatch:", error.message);
@@ -27603,22 +27635,22 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 />
                                 <div className="space-y-1">
                                     <Input 
-                                        label="Operating Plant / Site Location (Specific to this PO / Vehicle) *" 
-                                        value={newTrk.plantLocation || newTrk.address || ''} 
+                                        label={editingTruck ? "Operating Plant / Site Location (Specific to this PO / Vehicle)" : "Operating Plant / Site Location (Specific to this PO / Vehicle) *"} 
+                                        value={newTrk.plantLocation || newTrk.address || (editingTruck ? (customers.find(c => c.id === newTrk.customerId)?.address || '') : '')} 
                                         onChange={v => setNewTrk({ ...newTrk, plantLocation: v, address: v })} 
                                         placeholder="e.g. Udyogamandal Complex or Site Plant Address (if different from Client HQ)" 
-                                        required
+                                        required={!editingTruck}
                                     />
                                     <p className="text-[10px] text-slate-400 font-medium">
                                         Enter the specific plant / site delivery address for this vehicle so multi-plant clients display their exact individual site locations.
                                     </p>
                                 </div>
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                    <Input label="PO / WO Number *" value={newTrk.poNo} onChange={v=>setNewTrk({...newTrk,poNo:v})} required/>
-                                    <Input label="PO Date *" type="date" value={newTrk.poDate} onChange={v=>setNewTrk({...newTrk,poDate:v})} required/>
-                                    <Input label="Tender Type *" value={newTrk.tenderType} onChange={v=>setNewTrk({...newTrk,tenderType:v})} required/>
+                                    <Input label="PO / WO Number *" value={newTrk.poNo || ''} onChange={v=>setNewTrk({...newTrk,poNo:v})} required/>
+                                    <Input label={editingTruck ? "PO Date" : "PO Date *"} type="date" value={newTrk.poDate || ''} onChange={v=>setNewTrk({...newTrk,poDate:v})} required={!editingTruck}/>
+                                    <Input label="Tender Type *" value={newTrk.tenderType || ''} onChange={v=>setNewTrk({...newTrk,tenderType:v})} required/>
                                 </div>
-                                <div className="grid grid-cols-2 gap-4"><Input label="Pump Make" value={newTrk.pumpMake} onChange={v=>setNewTrk({...newTrk,pumpMake:v})} required/><Input label="Pump Serial No" value={newTrk.pumpSrNo} onChange={v=>setNewTrk({...newTrk,pumpSrNo:v})}/></div>
+                                <div className="grid grid-cols-2 gap-4"><Input label={editingTruck ? "Pump Make" : "Pump Make *"} value={newTrk.pumpMake || ''} onChange={v=>setNewTrk({...newTrk,pumpMake:v})} required={!editingTruck}/><Input label="Pump Serial No" value={newTrk.pumpSrNo || ''} onChange={v=>setNewTrk({...newTrk,pumpSrNo:v})}/></div>
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                     <Input label="PTO Make" placeholder="e.g. Kozmaksan / Parker / OMSI" value={newTrk.ptoMake || ''} onChange={v=>setNewTrk({...newTrk,ptoMake:v})}/>
                                     <Input label="PTO Ratio" placeholder="e.g. 1:1.2 / 1:1.48" value={newTrk.ptoRatio || ''} onChange={v=>setNewTrk({...newTrk,ptoRatio:v})}/>
@@ -27626,7 +27658,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 </div>
                                 <div className="grid grid-cols-2 gap-4"><Input label="LPM Capacity" value={newTrk.pumpLpm} onChange={v=>setNewTrk({...newTrk,pumpLpm:v})}/><Input label="Chassis Make" value={newTrk.chassisMake} onChange={v=>setNewTrk({...newTrk,chassisMake:v})}/></div>
                                 <div className="grid grid-cols-2 gap-4"><Input label="Water Tank Capacity (Ltrs)" value={newTrk.waterCapacity} onChange={v=>setNewTrk({...newTrk,waterCapacity:v})}/><Input label="Foam Tank Capacity (Ltrs)" value={newTrk.foamCapacity} onChange={v=>setNewTrk({...newTrk,foamCapacity:v})}/></div>
-                                <div className="grid grid-cols-2 gap-4"><Input label="Delivery Date *" type="date" value={newTrk.deliveryDate} onChange={v=>setNewTrk({...newTrk,deliveryDate:v})} required/><Input label="Warranty Months" type="number" value={newTrk.warrantyMonths} onChange={v=>setNewTrk({...newTrk,warrantyMonths:v})}/></div>
+                                <div className="grid grid-cols-2 gap-4"><Input label={editingTruck ? "Delivery Date" : "Delivery Date *"} type="date" value={newTrk.deliveryDate || ''} onChange={v=>setNewTrk({...newTrk,deliveryDate:v})} required={!editingTruck}/><Input label="Warranty Months" type="number" value={newTrk.warrantyMonths || 12} onChange={v=>setNewTrk({...newTrk,warrantyMonths:v})}/></div>
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4"><Input label="Insurance Company" value={newTrk.insuranceCompany} onChange={v=>setNewTrk({...newTrk,insuranceCompany:v})}/><Input label="Policy No" value={newTrk.insurancePolicyNo} onChange={v=>setNewTrk({...newTrk,insurancePolicyNo:v})}/><Input label="Insurance Expiry" type="date" value={newTrk.insuranceExpiryDate} onChange={v=>setNewTrk({...newTrk,insuranceExpiryDate:v})}/></div>
 
                                 {/* ═══ OPTIONAL AUXILIARY EQUIPMENT: UHP PUMP & DCP SYSTEM ═══ */}
