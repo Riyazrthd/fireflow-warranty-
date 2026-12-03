@@ -19990,6 +19990,10 @@ Return ONLY a valid JSON object with the allowed keys found.`;
             const [showComplaintModal, setShowComplaintModal] = useState(false);
             const [showFeedbackModal, setShowFeedbackModal] = useState(null);
             const [fbCalendarYear, setFbCalendarYear] = useState(() => String(new Date().getFullYear()));
+            const [fbReportMonth, setFbReportMonth] = useState(() => {
+                const d = new Date();
+                return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+            });
             const [fbSearch, setFbSearch] = useState('');
             const [selectedFbCustomer, setSelectedFbCustomer] = useState(null);
             const [selectedFbTruck, setSelectedFbTruck] = useState(null);
@@ -27450,6 +27454,202 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 '2025', '2026', '2027'
                             ])).sort();
 
+                            const downloadMonthlyFeedbackPdf = (targetYm) => {
+                                if (!window.jspdf || !window.jspdf.jsPDF) {
+                                    alert('PDF export library is still loading. Please try again in a moment.');
+                                    return;
+                                }
+                                const [yStr, mStr] = (targetYm || currentYm).split('-');
+                                const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+                                const monthName = monthNames[parseInt(mStr, 10) - 1] || mStr;
+                                const monthLabel = `${monthName.toUpperCase()} ${yStr}`;
+                                const safeYm = `${yStr}_${mStr}`;
+
+                                // Collect logged feedbacks & pending sites for targetYm across active-warranty siteRows
+                                const loggedRows = [];
+                                const pendingRows = [];
+                                const modeCounts = { Telephonic: 0, Mail: 0, 'Site Visit': 0, Other: 0 };
+                                let ratingSum = 0;
+
+                                const normStr = s => (s || '').trim().toUpperCase();
+                                siteRows.forEach(row => {
+                                    const { truck: t, cust, plantSiteAddr, siteOfficer, sitePhone, isFirstForCust } = row;
+                                    const wExp = t ? calculateWarrantyExpiry(t.deliveryDate, t.warrantyMonths) : null;
+                                    const wRem = t ? calculateDaysRemaining(wExp) : 0;
+                                    const rowFbs = feedbacks.filter(f => {
+                                        if (t) {
+                                            if (f.truckId) return f.truckId === t.id;
+                                            if (f.poNo && t.poNo) {
+                                                if (normStr(f.poNo) !== normStr(t.poNo)) return false;
+                                                if (f.siteAddress && plantSiteAddr) return normStr(f.siteAddress) === normStr(plantSiteAddr);
+                                                return true;
+                                            }
+                                            if (f.siteAddress && plantSiteAddr) {
+                                                return cust && f.customerId === cust.id && normStr(f.siteAddress) === normStr(plantSiteAddr);
+                                            }
+                                            return cust && f.customerId === cust.id && isFirstForCust;
+                                        }
+                                        return cust && f.customerId === cust.id && !f.truckId && !f.poNo;
+                                    }).filter(f => (f.feedbackDate || '').slice(0, 7) === targetYm);
+
+                                    if (rowFbs.length > 0) {
+                                        rowFbs.forEach(fb => {
+                                            const rVal = parseInt(fb.rating, 10) || 5;
+                                            ratingSum += rVal;
+                                            if (modeCounts[fb.mode] !== undefined) modeCounts[fb.mode] += 1;
+                                            else modeCounts.Other += 1;
+                                            const cleanNote = String(fb.feedbackText || '').replace(/\s*\n+\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+                                            const shortNote = cleanNote.length > 260 ? cleanNote.slice(0, 257) + '...' : cleanNote;
+                                            loggedRows.push([
+                                                String(loggedRows.length + 1),
+                                                cust?.name || 'Client',
+                                                `${t?.poNo || 'N/A'}\n${plantSiteAddr.length > 52 ? plantSiteAddr.slice(0, 49) + '...' : plantSiteAddr}`,
+                                                `${fb.personName || siteOfficer}\n${fb.contactNumber || sitePhone}`,
+                                                `${formatDate(fb.feedbackDate)}${fb.feedbackTime ? ' ' + fb.feedbackTime : ''}`,
+                                                fb.mode || 'Telephonic',
+                                                `${rVal}/5`,
+                                                shortNote
+                                            ]);
+                                        });
+                                    } else {
+                                        const shortAddr = plantSiteAddr.length > 54 ? plantSiteAddr.slice(0, 51) + '...' : plantSiteAddr;
+                                        pendingRows.push([
+                                            String(pendingRows.length + 1),
+                                            cust?.name || 'Client',
+                                            t?.poNo || 'N/A',
+                                            shortAddr,
+                                            `${siteOfficer} (${sitePhone})`,
+                                            `${wExp ? formatDate(wExp) : 'N/A'} (${wRem}d)`
+                                        ]);
+                                    }
+                                });
+
+                                const avgScore = loggedRows.length > 0 ? (ratingSum / loggedRows.length).toFixed(1) : 'N/A';
+                                const doc = new window.jspdf.jsPDF('landscape', 'mm', 'a4');
+                                const pageW = doc.internal.pageSize.getWidth();
+                                const pageH = doc.internal.pageSize.getHeight();
+
+                                // Clean All-White Header
+                                doc.setFillColor(255, 255, 255);
+                                doc.rect(0, 0, pageW, pageH, 'F');
+                                doc.setFillColor(13, 148, 136);
+                                doc.rect(0, 0, pageW, 1.0, 'F');
+
+                                doc.setTextColor(11, 107, 99);
+                                doc.setFont('helvetica', 'bold');
+                                doc.setFontSize(8);
+                                doc.text('INDUS FIRE SAFETY PVT. LTD.  //  MONTHLY CUSTOMER FEEDBACK REPORT', 10, 8);
+
+                                doc.setTextColor(15, 23, 42);
+                                doc.setFontSize(13.5);
+                                doc.text(`FEEDBACK SUMMARY — ${monthLabel}`, 10, 14.5);
+
+                                doc.setTextColor(100, 116, 139);
+                                doc.setFont('helvetica', 'normal');
+                                doc.setFontSize(8);
+                                doc.text(`Active Warranty Fleet: ${siteRows.length} Sites  |  Generated: ${new Date().toLocaleDateString('en-GB')} ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`, pageW - 10, 14.5, { align: 'right' });
+
+                                doc.setDrawColor(203, 213, 225);
+                                doc.line(10, 18, pageW - 10, 18);
+
+                                // 4 Compact KPI Boxes (20 - 33mm)
+                                const kpiCards = [
+                                    { lbl: 'ACTIVE FLEET SITES', val: `${siteRows.length} Units` },
+                                    { lbl: 'LOGGED THIS MONTH', val: `${loggedRows.length} Reviews` },
+                                    { lbl: 'AVG RATING', val: avgScore === 'N/A' ? 'N/A' : `${avgScore} / 5.0` },
+                                    { lbl: 'MODE BREAKDOWN', val: `Tel: ${modeCounts.Telephonic} | Mail: ${modeCounts.Mail} | Site: ${modeCounts['Site Visit']}` }
+                                ];
+                                const kw = (pageW - 20 - 9) / 4;
+                                kpiCards.forEach((k, idx) => {
+                                    const x = 10 + idx * (kw + 3);
+                                    doc.setFillColor(255, 255, 255);
+                                    doc.setDrawColor(226, 232, 240);
+                                    doc.roundedRect(x, 20.5, kw, 12, 1.5, 1.5, 'FD');
+                                    doc.setTextColor(100, 116, 139);
+                                    doc.setFont('helvetica', 'bold');
+                                    doc.setFontSize(6.5);
+                                    doc.text(k.lbl, x + 3, 24.5);
+                                    doc.setTextColor(15, 23, 42);
+                                    doc.setFontSize(8.5);
+                                    doc.text(k.val, x + 3, 30);
+                                });
+
+                                let nextY = 36;
+                                // Table 1: Logged Reviews This Month
+                                doc.setTextColor(11, 107, 99);
+                                doc.setFont('helvetica', 'bold');
+                                doc.setFontSize(8);
+                                doc.text(`1. LOGGED FEEDBACK DETAILS — ${monthLabel} (${loggedRows.length})`, 10, nextY);
+
+                                doc.autoTable({
+                                    startY: nextY + 2,
+                                    margin: { left: 10, right: 10, bottom: 10 },
+                                    rowPageBreak: 'avoid',
+                                    head: [['#', 'Client / Organization', 'PO & Site Location', 'Contact Person', 'Date & Time', 'Mode', 'Rating', 'Feedback Note']],
+                                    body: loggedRows.length > 0 ? loggedRows : [['-', 'No feedback logged for this month yet.', '-', '-', '-', '-', '-', '-']],
+                                    theme: 'grid',
+                                    headStyles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 6.8, cellPadding: 1.4 },
+                                    styles: { fontSize: 6.5, cellPadding: 1.15, fillColor: [255, 255, 255], textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2, overflow: 'linebreak' },
+                                    columnStyles: {
+                                        0: { cellWidth: 7, halign: 'center' },
+                                        1: { cellWidth: 40 },
+                                        2: { cellWidth: 46 },
+                                        3: { cellWidth: 33 },
+                                        4: { cellWidth: 25 },
+                                        5: { cellWidth: 18 },
+                                        6: { cellWidth: 12, halign: 'center' },
+                                        7: { cellWidth: 'auto' }
+                                    }
+                                });
+
+                                nextY = (doc.lastAutoTable ? doc.lastAutoTable.finalY : nextY + 20) + 5;
+
+                                // Table 2: Pending Active-Warranty Sites (compact so whole report stays 1-2 pages)
+                                if (pendingRows.length > 0) {
+                                    if (nextY > pageH - 45) {
+                                        doc.addPage('a4', 'landscape');
+                                        nextY = 12;
+                                    }
+                                    doc.setTextColor(180, 83, 9);
+                                    doc.setFont('helvetica', 'bold');
+                                    doc.setFontSize(8);
+                                    doc.text(`2. PENDING ACTIVE-WARRANTY SITES FOR ${monthLabel} (${pendingRows.length})`, 10, nextY);
+
+                                    doc.autoTable({
+                                        startY: nextY + 2,
+                                        margin: { left: 10, right: 10, bottom: 10 },
+                                        rowPageBreak: 'avoid',
+                                        head: [['#', 'Client / Organization', 'PO Number', 'Site Location', 'Contact Person & Phone', 'Warranty Expiry']],
+                                        body: pendingRows,
+                                        theme: 'grid',
+                                        headStyles: { fillColor: [255, 251, 235], textColor: [180, 83, 9], fontStyle: 'bold', fontSize: 6.6, cellPadding: 1.2 },
+                                        styles: { fontSize: 6.2, cellPadding: 1.0, fillColor: [255, 255, 255], textColor: [51, 65, 85], lineColor: [226, 232, 240], lineWidth: 0.2, overflow: 'linebreak' },
+                                        columnStyles: {
+                                            0: { cellWidth: 7, halign: 'center' },
+                                            1: { cellWidth: 56 },
+                                            2: { cellWidth: 42 },
+                                            3: { cellWidth: 68 },
+                                            4: { cellWidth: 60 },
+                                            5: { cellWidth: 44 }
+                                        }
+                                    });
+                                }
+
+                                // Page numbers footer on every page
+                                const totalPages = doc.internal.getNumberOfPages();
+                                for (let p = 1; p <= totalPages; p++) {
+                                    doc.setPage(p);
+                                    doc.setDrawColor(226, 232, 240);
+                                    doc.line(10, pageH - 9, pageW - 10, pageH - 9);
+                                    doc.setFontSize(7);
+                                    doc.setTextColor(100, 116, 139);
+                                    doc.text('FireFlow Enterprise Warranty Portal  |  Monthly Team Feedback Report', 10, pageH - 5);
+                                    doc.text(`Page ${p} of ${totalPages}`, pageW - 10, pageH - 5, { align: 'right' });
+                                }
+
+                                doc.save(`Feedback_Report_${safeYm}.pdf`);
+                            };
+
                             return (
                                 <div className="space-y-4 fade-up">
                                     {/* 1. Top Toolbar: Search, Year Switcher & Legend */}
@@ -27482,7 +27682,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                     <button
                                                         key={yr}
                                                         type="button"
-                                                        onClick={() => setFbCalendarYear(yr)}
+                                                        onClick={() => { setFbCalendarYear(yr); setFbReportMonth(prev => `${yr}-${prev.split('-')[1] || '12'}`); }}
                                                         className={`px-2.5 h-7 rounded-md text-xs font-semibold transition-all cursor-pointer ${
                                                             fbCalendarYear === yr
                                                                 ? 'bg-[#0B6B63] text-white shadow-2xs'
@@ -27495,10 +27695,32 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center gap-3 text-[11px] text-slate-500 flex-wrap">
+                                        <div className="flex items-center gap-2 text-[11px] text-slate-500 flex-wrap">
                                             <span className="font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200/80">
                                                 {filteredSiteRows.length} Sites / Units
                                             </span>
+                                            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg p-0.5">
+                                                <select
+                                                    value={fbReportMonth}
+                                                    onChange={e => setFbReportMonth(e.target.value)}
+                                                    className="h-7 px-2 bg-white border border-slate-200 rounded-md text-xs font-medium text-slate-700 outline-none cursor-pointer"
+                                                    title="Select month for PDF report"
+                                                >
+                                                    {monthCols.map(m => {
+                                                        const ymVal = `${fbCalendarYear}-${m.num}`;
+                                                        return <option key={ymVal} value={ymVal}>{m.label}</option>;
+                                                    })}
+                                                </select>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => downloadMonthlyFeedbackPdf(fbReportMonth)}
+                                                    className="h-7 px-2.5 rounded-md bg-[#0B6B63] hover:bg-[#09544E] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+                                                    title="Download neat 1-2 page monthly feedback PDF to email your team"
+                                                >
+                                                    <Icon name="download" size={12}/>
+                                                    <span>Month PDF</span>
+                                                </button>
+                                            </div>
                                             <span className="inline-flex items-center gap-1">
                                                 <span className="w-2.5 h-2.5 rounded-sm bg-emerald-100 border border-emerald-400 inline-block"></span>
                                                 Feedback Logged
