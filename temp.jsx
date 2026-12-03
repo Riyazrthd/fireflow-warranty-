@@ -2493,7 +2493,7 @@ const { useState, useEffect, useMemo, useRef, useCallback } = React;
                 timestamp: r.created_at
             };
         };
-        const mapFeedback = r => ({ id: r.id, customerId: r.customer_id, truckId: r.truck_id || r.truckId || null, poNo: r.po_no || r.poNo || null, feedbackText: r.feedback_text, feedbackDate: r.feedback_date, personName: r.person_name, contactNumber: r.contact_number, mode: r.mode, rating: r.rating || 5, timestamp: r.created_at });
+        const mapFeedback = r => ({ id: r.id, customerId: r.customer_id, truckId: r.truck_id || r.truckId || null, poNo: r.po_no || r.poNo || null, siteAddress: r.site_address || r.siteAddress || null, feedbackText: r.feedback_text, feedbackDate: r.feedback_date, personName: r.person_name, contactNumber: r.contact_number, mode: r.mode, rating: r.rating || 5, timestamp: r.created_at });
 
         // ── Date helpers ──
         const calculateDaysRemaining = expiry => { if (!expiry) return 0; const e = new Date(expiry); e.setHours(23,59,59,999); return Math.ceil((e - new Date()) / 86400000); };
@@ -20977,6 +20977,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 delete fallbackPayload.rating;
                         delete fallbackPayload.truck_id;
                         delete fallbackPayload.po_no;
+                        delete fallbackPayload.site_address;
                                 const retry = await sb.from('feedbacks').insert(fallbackPayload).select().single();
                                 ins = retry.data;
                                 error = retry.error;
@@ -21737,7 +21738,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     if (type==='customers') payload={name:data.name,address:data.address,contact_person:data.contactPerson,phone:data.phone,email:data.email,po_no:data.poNo || null,po_date:data.poDate || null};
                     else if (type==='trucks') payload={customer_id:data.customerId,po_no:data.poNo,po_date:data.poDate || null,oc_no:data.ocNo || null,oc_date:data.ocDate || null,cost_center_no:data.costCenterNo || null,plant_location:data.plantLocation || data.address || null,address:data.address || data.plantLocation || null,tender_type:data.tenderType,pump_make:data.pumpMake,pump_lpm:data.pumpLpm || null,pump_sr_no:data.pumpSrNo || null,pto_make:data.ptoMake || null,pto_ratio:data.ptoRatio || null,pto_sr_no:data.ptoSrNo || null,foam_capacity:data.foamCapacity || null,water_capacity:data.waterCapacity || null,chassis_make:data.chassisMake,model_no:data.modelNo,chassis_sr_no:data.chassisNo || data.chassisSrNo || null,engine_sr_no:data.engineNo || data.engineSrNo || null,delivery_date:data.deliveryDate || null,warranty_months:parseInt(data.warrantyMonths)||12,insurance_policy_no:data.insurancePolicyNo || null,insurance_company:data.insuranceCompany || null,insurance_expiry_date:data.insuranceExpiryDate || null,cost_center_status:data.costCenterStatus || 'Not Generated',po_at_glance_generated_at:data.poAtGlanceGeneratedAt || null,submitted_to_accounts_at:data.submittedToAccountsAt || null,cost_center_created_at:data.costCenterCreatedAt || null};
                     else if (type==='complaints') payload={truck_id:data.truckId,category:data.category,description:data.description,date_received:data.dateReceived || null,mode:data.mode||'Mail',reported_by:data.reportedBy};
-                    else if (type==='feedbacks') payload={customer_id:data.customerId,truck_id:data.truckId || null,po_no:data.poNo || null,feedback_text:data.feedbackText,feedback_date:data.feedbackDate || null,person_name:data.personName,contact_number:data.contactNumber,mode:data.mode,rating:data.rating||5};
+                    else if (type==='feedbacks') payload={customer_id:data.customerId,truck_id:data.truckId || null,po_no:data.poNo || null,site_address:data.siteAddress || null,feedback_text:data.feedbackText,feedback_date:data.feedbackDate || null,person_name:data.personName,contact_number:data.contactNumber,mode:data.mode,rating:data.rating||5};
                     
                     // Always update local state & localStorage first so rapid refreshes never lose edits
                     setter(prev => {
@@ -21755,6 +21756,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         delete fallbackPayload.plant_location;
                         delete fallbackPayload.address;
                         delete fallbackPayload.po_no;
+                        delete fallbackPayload.site_address;
                         delete fallbackPayload.po_date;
                         delete fallbackPayload.cost_center_status;
                         delete fallbackPayload.cost_center_no;
@@ -21764,6 +21766,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         delete fallbackPayload.rating;
                         delete fallbackPayload.truck_id;
                         delete fallbackPayload.po_no;
+                        delete fallbackPayload.site_address;
                         delete fallbackPayload.pto_make;
                         delete fallbackPayload.pto_ratio;
                         delete fallbackPayload.pto_sr_no;
@@ -21781,7 +21784,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                             mapped = {
                                 ...mapped,
                                 truckId: data.truckId !== undefined ? data.truckId : mapped.truckId,
-                                poNo: data.poNo !== undefined ? data.poNo : mapped.poNo
+                                poNo: data.poNo !== undefined ? data.poNo : mapped.poNo,
+                                siteAddress: data.siteAddress !== undefined ? data.siteAddress : mapped.siteAddress
                             };
                         }
                         if (type==='customers') {
@@ -21846,7 +21850,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     if (type==='customers') payload={name:data.name,address:data.address,contact_person:data.contactPerson,phone:data.phone,email:data.email,po_no:data.poNo || null,po_date:data.poDate || null};
                     else if (type==='trucks') payload={customer_id:data.customerId,po_no:data.poNo,po_date:data.poDate || null,oc_no:data.ocNo || null,oc_date:data.ocDate || null,cost_center_no:data.costCenterNo || null,plant_location:data.plantLocation || data.address || null,address:data.address || data.plantLocation || null,tender_type:data.tenderType,pump_make:data.pumpMake,pump_lpm:data.pumpLpm || null,pump_sr_no:data.pumpSrNo || null,pto_make:data.ptoMake || null,pto_ratio:data.ptoRatio || null,pto_sr_no:data.ptoSrNo || null,foam_capacity:data.foamCapacity || null,water_capacity:data.waterCapacity || null,chassis_make:data.chassisMake,model_no:data.modelNo,chassis_sr_no:data.chassisNo || data.chassisSrNo || null,engine_sr_no:data.engineNo || data.engineSrNo || null,delivery_date:data.deliveryDate || null,warranty_months:parseInt(data.warrantyMonths)||12,insurance_policy_no:data.insurancePolicyNo || null,insurance_company:data.insuranceCompany || null,insurance_expiry_date:data.insuranceExpiryDate || null,cost_center_status:data.costCenterStatus || 'Not Generated',po_at_glance_generated_at:data.poAtGlanceGeneratedAt || null,submitted_to_accounts_at:data.submittedToAccountsAt || null,cost_center_created_at:data.costCenterCreatedAt || null};
                     else if (type==='complaints') payload={truck_id:data.truckId,complaint_id:data.complaintId,category:data.category,description:data.description,date_received:data.dateReceived || null,mode:data.mode||'Mail',reported_by:data.reportedBy,status:data.status||'Open'};
-                    else if (type==='feedbacks') payload={customer_id:data.customerId,truck_id:data.truckId || null,po_no:data.poNo || null,feedback_text:data.feedbackText,feedback_date:data.feedbackDate || null,person_name:data.personName,contact_number:data.contactNumber,mode:data.mode,rating:data.rating||5};
+                    else if (type==='feedbacks') payload={customer_id:data.customerId,truck_id:data.truckId || null,po_no:data.poNo || null,site_address:data.siteAddress || null,feedback_text:data.feedbackText,feedback_date:data.feedbackDate || null,person_name:data.personName,contact_number:data.contactNumber,mode:data.mode,rating:data.rating||5};
                     
                     let { data: inserted, error } = await sb.from(type).insert(payload).select().single();
                     if (error && isMissingColumnError(error)) {
@@ -21858,6 +21862,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         delete fallbackPayload.plant_location;
                         delete fallbackPayload.address;
                         delete fallbackPayload.po_no;
+                        delete fallbackPayload.site_address;
                         delete fallbackPayload.po_date;
                         delete fallbackPayload.cost_center_status;
                         delete fallbackPayload.cost_center_no;
@@ -21867,6 +21872,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         delete fallbackPayload.rating;
                         delete fallbackPayload.truck_id;
                         delete fallbackPayload.po_no;
+                        delete fallbackPayload.site_address;
                         delete fallbackPayload.pto_make;
                         delete fallbackPayload.pto_ratio;
                         delete fallbackPayload.pto_sr_no;
@@ -21884,7 +21890,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                             mapped = {
                                 ...mapped,
                                 truckId: data.truckId !== undefined ? data.truckId : mapped.truckId,
-                                poNo: data.poNo !== undefined ? data.poNo : mapped.poNo
+                                poNo: data.poNo !== undefined ? data.poNo : mapped.poNo,
+                                siteAddress: data.siteAddress !== undefined ? data.siteAddress : mapped.siteAddress
                             };
                         }
                         if (type==='customers') {
@@ -27532,14 +27539,22 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                         const expYm = wExp ? String(wExp).slice(0, 7) : null;
                                                         const expDateTxt = wExp ? formatDate(wExp) : 'No Date';
 
-                                                        // Feedbacks matching this specific vehicle/PO (or legacy customer-level on primary unit)
+                                                        // Strictly isolate feedback to exact vehicle/PO + same site address (never mix different sites)
+                                                        const normStr = s => (s || '').trim().toUpperCase();
                                                         const rowFbs = feedbacks.filter(f => {
                                                             if (t) {
                                                                 if (f.truckId) return f.truckId === t.id;
-                                                                if (f.poNo && t.poNo) return f.poNo.trim().toUpperCase() === t.poNo.trim().toUpperCase();
+                                                                if (f.poNo && t.poNo) {
+                                                                    if (normStr(f.poNo) !== normStr(t.poNo)) return false;
+                                                                    if (f.siteAddress && plantSiteAddr) return normStr(f.siteAddress) === normStr(plantSiteAddr);
+                                                                    return true;
+                                                                }
+                                                                if (f.siteAddress && plantSiteAddr) {
+                                                                    return cust && f.customerId === cust.id && normStr(f.siteAddress) === normStr(plantSiteAddr);
+                                                                }
                                                                 return cust && f.customerId === cust.id && isFirstForCust;
                                                             }
-                                                            return cust && f.customerId === cust.id;
+                                                            return cust && f.customerId === cust.id && !f.truckId && !f.poNo;
                                                         });
 
                                                         return (
@@ -27757,12 +27772,21 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         const focusOfficer = (subFocus?.contactPerson || focusTruck?.contactPerson || c.contactPerson || 'N/A');
                                         const focusPhone = (subFocus?.phone || focusTruck?.phone || c.phone || 'N/A');
 
+                                        const normFb = s => (s || '').trim().toUpperCase();
                                         const cFeedbacks = feedbacks.filter(f => {
                                             if (focusTruck) {
                                                 if (f.truckId) return f.truckId === focusTruck.id;
-                                                if (f.poNo && focusTruck.poNo) return f.poNo.trim().toUpperCase() === focusTruck.poNo.trim().toUpperCase();
+                                                if (f.poNo && focusTruck.poNo) {
+                                                    if (normFb(f.poNo) !== normFb(focusTruck.poNo)) return false;
+                                                    if (f.siteAddress && focusAddr) return normFb(f.siteAddress) === normFb(focusAddr);
+                                                    return true;
+                                                }
+                                                if (f.siteAddress && focusAddr) {
+                                                    return f.customerId === c.id && normFb(f.siteAddress) === normFb(focusAddr);
+                                                }
+                                                return f.customerId === c.id && cTrucks[0]?.id === focusTruck.id;
                                             }
-                                            return f.customerId === c.id;
+                                            return f.customerId === c.id && !f.truckId && !f.poNo;
                                         }).sort((a, b) => new Date(b.feedbackDate || 0) - new Date(a.feedbackDate || 0));
 
                                         return (
@@ -28411,7 +28435,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
 
                     {showFeedbackModal && (
                         <Modal title={showFeedbackModal._poNo ? `Log Site Feedback: ${showFeedbackModal.name} (PO: ${showFeedbackModal._poNo})` : `Log Feedback: ${showFeedbackModal.name}`} onClose={()=>setShowFeedbackModal(null)}>
-                            <form onSubmit={e=>{e.preventDefault();saveRecord('feedbacks',{...newFb,customerId:showFeedbackModal.id,truckId:showFeedbackModal._truckId||null,poNo:showFeedbackModal._poNo||null},setFeedbacks,setShowFeedbackModal,()=>setNewFb({feedbackText:'',feedbackDate:new Date().toISOString().split('T')[0],mode:'Telephonic',personName:'',contactNumber:'',rating:5}));}} className="space-y-4">
+                            <form onSubmit={e=>{e.preventDefault();saveRecord('feedbacks',{...newFb,customerId:showFeedbackModal.id,truckId:showFeedbackModal._truckId||null,poNo:showFeedbackModal._poNo||null,siteAddress:showFeedbackModal._siteAddress||null},setFeedbacks,setShowFeedbackModal,()=>setNewFb({feedbackText:'',feedbackDate:new Date().toISOString().split('T')[0],mode:'Telephonic',personName:'',contactNumber:'',rating:5}));}} className="space-y-4">
                                 <div className="space-y-1.5">
                                     <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-widest block">Rating</label>
                                     <StarRating value={newFb.rating||5} onChange={v=>setNewFb({...newFb,rating:v})}/>
