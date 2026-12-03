@@ -19989,6 +19989,10 @@ Return ONLY a valid JSON object with the allowed keys found.`;
             const [showTruckModal, setShowTruckModal] = useState(false);
             const [showComplaintModal, setShowComplaintModal] = useState(false);
             const [showFeedbackModal, setShowFeedbackModal] = useState(null);
+            const [fbCalendarYear, setFbCalendarYear] = useState(() => String(new Date().getFullYear()));
+            const [fbSearch, setFbSearch] = useState('');
+            const [selectedFbCustomer, setSelectedFbCustomer] = useState(null);
+            const [expandedFbTechId, setExpandedFbTechId] = useState(null);
             const [showCloseModal, setShowCloseModal] = useState(null);
             const [showAssignModal, setShowAssignModal] = useState(null);
             const [assignData, setAssignData] = useState({ closedBy: '', closedDate: new Date().toISOString().split('T')[0], delayReason: '' });
@@ -27348,39 +27352,483 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                             />
                         )}
 
-                        {/* ── FEEDBACK ── */}
-                        {activeTab==='feedback' && (
-                            <div className="space-y-6">
-                                <div className="flex justify-between items-center"><h2 className="text-lg font-black text-slate-900 uppercase tracking-tight">Customer Reviews</h2></div>
-                                <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs overflow-x-auto">
-                                    <table className="w-full text-left min-w-[800px]">
-                                        <thead className="bg-[#F8FAFC] text-[12px] font-semibold text-[#64748B] border-b border-slate-200"><tr><th className="px-8 py-5">Client / Organization</th><th className="px-6 py-5">Primary Contact</th><th className="px-6 py-5">Feedback History</th><th className="px-8 py-5 text-right">Action</th></tr></thead>
-                                        <tbody className="divide-y divide-slate-50">
-                                            {customers.map(cust=>{
-                                                const cFbs=feedbacks.filter(f=>f.customerId===cust.id).sort((a,b)=>new Date(b.feedbackDate)-new Date(a.feedbackDate));
-                                                const avgRating = cFbs.length>0 ? (cFbs.reduce((s,f)=>s+(f.rating||5),0)/cFbs.length).toFixed(1) : null;
-                                                return <tr key={cust.id} className="hover:bg-slate-50/30 transition-colors">
-                                                    <td className="px-8 py-5"><p className="text-sm font-black text-slate-900 uppercase">{cust.name}</p><p className="text-[10px] text-slate-400 font-bold">{cust.email}</p>{avgRating&&<div className="flex items-center gap-1 mt-1"><span className="text-amber-500">★</span><span className="text-[10px] font-black text-slate-700">{avgRating}</span><span className="text-[9px] text-slate-400">({cFbs.length})</span></div>}</td>
-                                                    <td className="px-6 py-5"><p className="text-[11px] font-black text-slate-700 uppercase">{cust.contactPerson}</p><p className="text-[10px] text-slate-400 font-bold">{cust.phone}</p></td>
-                                                    <td className="px-6 py-5 min-w-[300px]"><div className="max-h-[160px] overflow-y-auto pr-2 space-y-2">{cFbs.length>0?cFbs.map(fb=>(
-                                                        <div key={fb.id} className="p-3 bg-slate-50 rounded-xl border border-slate-100 group relative">
-                                                            <div className="flex justify-between items-start mb-1">
-                                                                <div className="flex items-center gap-2"><span className="text-[9px] font-black text-slate-400">{formatDate(fb.feedbackDate)}</span>{fb.rating&&<div className="flex">{Array.from({length:5}).map((_,i)=><span key={i} className={i<fb.rating?'text-amber-400':'text-slate-200'} style={{fontSize:'9px'}}>★</span>)}</div>}</div>
-                                                                <div className="flex gap-2 items-center"><Badge color={fb.mode==='Customer Portal'?'indigo':fb.mode==='Mail'?'blue':'gray'}>{fb.mode}</Badge><button onClick={()=>setDeleteStep({type:'feedback',data:fb,step:1})} className="text-slate-300 hover:text-rose-600 transition-opacity opacity-0 group-hover:opacity-100"><Icon name="trash-2" size={12}/></button></div>
+                        {/* ── FEEDBACK (CALENDAR MONTH VIEW + WARRANTY & TECHNICAL DETAILS + FEEDBACK NOTES) ── */}
+                        {activeTab==='feedback' && (() => {
+                            const yrShort = fbCalendarYear.slice(-2);
+                            const monthCols = [
+                                { num: '01', label: `Jan ${yrShort}` },
+                                { num: '02', label: `Feb ${yrShort}` },
+                                { num: '03', label: `Mar ${yrShort}` },
+                                { num: '04', label: `Apr ${yrShort}` },
+                                { num: '05', label: `May ${yrShort}` },
+                                { num: '06', label: `Jun ${yrShort}` },
+                                { num: '07', label: `Jul ${yrShort}` },
+                                { num: '08', label: `Aug ${yrShort}` },
+                                { num: '09', label: `Sep ${yrShort}` },
+                                { num: '10', label: `Oct ${yrShort}` },
+                                { num: '11', label: `Nov ${yrShort}` },
+                                { num: '12', label: `Dec ${yrShort}` }
+                            ];
+                            const q = fbSearch.toLowerCase().trim();
+                            const fbCustomers = customers.filter(c =>
+                                !q ||
+                                (c.name || '').toLowerCase().includes(q) ||
+                                (c.contactPerson || '').toLowerCase().includes(q) ||
+                                (c.address || '').toLowerCase().includes(q)
+                            );
+                            const allSortedFeedbacks = [...feedbacks].sort((a, b) => new Date(b.feedbackDate || 0) - new Date(a.feedbackDate || 0));
+                            const filteredFeedList = allSortedFeedbacks.filter(fb => {
+                                if (!q) return true;
+                                const cust = customers.find(c => c.id === fb.customerId);
+                                return (cust?.name || '').toLowerCase().includes(q) ||
+                                    (fb.feedbackText || '').toLowerCase().includes(q) ||
+                                    (fb.personName || '').toLowerCase().includes(q);
+                            });
+
+                            const availableYears = Array.from(new Set([
+                                String(new Date().getFullYear() - 1),
+                                String(new Date().getFullYear()),
+                                String(new Date().getFullYear() + 1),
+                                '2025', '2026', '2027'
+                            ])).sort();
+
+                            return (
+                                <div className="space-y-4 fade-up">
+                                    {/* 1. Top Toolbar: Search, Year Switcher & Legend */}
+                                    <div className="bg-white rounded-xl border border-slate-200/90 p-3 sm:p-3.5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <div className="flex items-center gap-2.5 flex-wrap">
+                                            <div className="relative w-56 sm:w-64">
+                                                <input
+                                                    type="text"
+                                                    value={fbSearch}
+                                                    onChange={e => setFbSearch(e.target.value)}
+                                                    placeholder="Search client or feedback..."
+                                                    className="w-full h-8.5 pl-8 pr-7 border border-slate-200 rounded-lg text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-[#0B6B63] focus:ring-1 focus:ring-[#0B6B63] bg-white"
+                                                />
+                                                <div className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                                                    <Icon name="search" size={13}/>
+                                                </div>
+                                                {fbSearch && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setFbSearch('')}
+                                                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                                                    >
+                                                        <Icon name="x" size={12}/>
+                                                    </button>
+                                                )}
+                                            </div>
+
+                                            <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200/80">
+                                                {availableYears.map(yr => (
+                                                    <button
+                                                        key={yr}
+                                                        type="button"
+                                                        onClick={() => setFbCalendarYear(yr)}
+                                                        className={`px-2.5 h-7 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                                                            fbCalendarYear === yr
+                                                                ? 'bg-[#0B6B63] text-white shadow-2xs'
+                                                                : 'text-slate-600 hover:text-slate-900'
+                                                        }`}
+                                                    >
+                                                        {yr}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-center gap-3 text-[11px] text-slate-500 flex-wrap">
+                                            <span className="inline-flex items-center gap-1">
+                                                <span className="w-2.5 h-2.5 rounded-sm bg-emerald-100 border border-emerald-400 inline-block"></span>
+                                                Feedback Logged
+                                            </span>
+                                            <span className="inline-flex items-center gap-1">
+                                                <span className="w-2.5 h-2.5 rounded-sm bg-amber-100 border border-amber-400 inline-block"></span>
+                                                Warranty Expiry Month
+                                            </span>
+                                            <span className="text-slate-400 hidden md:inline">Click any client for Warranty &amp; Technical Details</span>
+                                        </div>
+                                    </div>
+
+                                    {/* 2. Calendar Month-View Matrix (Left: Small Non-Bold Customer Name | Top: Months with Year Digit) */}
+                                    <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full text-left border-collapse min-w-[980px]">
+                                                <thead>
+                                                    <tr className="bg-[#F8FAFC] border-b border-slate-200 text-[11px] font-semibold text-slate-600">
+                                                        <th className="px-3.5 py-2.5 sticky left-0 z-10 bg-[#F8FAFC] border-r border-slate-200 min-w-[240px] max-w-[270px]">
+                                                            Client &amp; Warranty Status
+                                                        </th>
+                                                        {monthCols.map(m => (
+                                                            <th key={m.num} className="px-1.5 py-2.5 text-center font-mono text-[10.5px] font-semibold text-slate-600 border-r border-slate-100 last:border-r-0 min-w-[58px]">
+                                                                {m.label}
+                                                            </th>
+                                                        ))}
+                                                        <th className="px-3 py-2.5 text-right min-w-[115px]">Details</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-slate-100">
+                                                    {fbCustomers.map(cust => {
+                                                        const custTrucks = trucks.filter(t => t.customerId === cust.id);
+                                                        const custFbs = feedbacks.filter(f => f.customerId === cust.id);
+
+                                                        // Compute warranty expiry dates for all trucks of this client
+                                                        const truckExpiries = custTrucks.map(t => {
+                                                            const wExp = calculateWarrantyExpiry(t.deliveryDate, t.warrantyMonths);
+                                                            const wRem = calculateDaysRemaining(wExp);
+                                                            const expYm = wExp ? String(wExp).slice(0, 7) : null;
+                                                            return { truck: t, wExp, wRem, expYm };
+                                                        });
+
+                                                        // Pick primary warranty status for left column summary
+                                                        const activeSorted = [...truckExpiries].sort((a, b) => b.wRem - a.wRem);
+                                                        const primaryExp = activeSorted[0];
+                                                        const expDateTxt = primaryExp?.wExp ? formatDate(primaryExp.wExp) : 'No Date';
+
+                                                        return (
+                                                            <tr key={cust.id} className="hover:bg-slate-50/70 transition-colors group">
+                                                                {/* Left Side: Customer Name in small NOT bold + Warranty Expiry summary */}
+                                                                <td
+                                                                    onClick={() => {
+                                                                        setSelectedFbCustomer(cust);
+                                                                        setExpandedFbTechId(custTrucks[0]?.id || null);
+                                                                    }}
+                                                                    className="px-3.5 py-2 sticky left-0 z-10 bg-white group-hover:bg-slate-50 border-r border-slate-200 cursor-pointer"
+                                                                >
+                                                                    <p className="text-[11.5px] font-normal text-slate-700 truncate max-w-[245px]" title={cust.name}>
+                                                                        {cust.name}
+                                                                    </p>
+                                                                    <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-400">
+                                                                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                                                            !primaryExp ? 'bg-slate-300' :
+                                                                            primaryExp.wRem > 60 ? 'bg-emerald-500' :
+                                                                            primaryExp.wRem > 0 ? 'bg-amber-500' : 'bg-slate-400'
+                                                                        }`}></span>
+                                                                        <span className="truncate">
+                                                                            {custTrucks.length} Unit{custTrucks.length !== 1 ? 's' : ''} · Exp: {expDateTxt}
+                                                                            {primaryExp && primaryExp.wRem > 0 ? ` (${primaryExp.wRem}d)` : primaryExp ? ' (Exp)' : ''}
+                                                                        </span>
+                                                                    </div>
+                                                                </td>
+
+                                                                {/* 12 Calendar Month Cells */}
+                                                                {monthCols.map(m => {
+                                                                    const ym = `${fbCalendarYear}-${m.num}`;
+                                                                    const monthFbs = custFbs.filter(f => (f.feedbackDate || '').slice(0, 7) === ym);
+                                                                    const isExpMonth = truckExpiries.some(te => te.expYm === ym);
+                                                                    const avgMonthRating = monthFbs.length > 0
+                                                                        ? (monthFbs.reduce((s, f) => s + (f.rating || 5), 0) / monthFbs.length).toFixed(1)
+                                                                        : null;
+
+                                                                    return (
+                                                                        <td
+                                                                            key={m.num}
+                                                                            onClick={() => {
+                                                                                if (monthFbs.length > 0) {
+                                                                                    setSelectedFbCustomer(cust);
+                                                                                    setExpandedFbTechId(custTrucks[0]?.id || null);
+                                                                                } else {
+                                                                                    setNewFb(prev => ({
+                                                                                        ...prev,
+                                                                                        feedbackDate: `${ym}-15`,
+                                                                                        personName: cust.contactPerson || '',
+                                                                                        contactNumber: cust.phone || ''
+                                                                                    }));
+                                                                                    setShowFeedbackModal(cust);
+                                                                                }
+                                                                            }}
+                                                                            title={
+                                                                                monthFbs.length > 0
+                                                                                    ? `${monthFbs.length} review(s) in ${m.label} (Avg ${avgMonthRating}★) — Click to view`
+                                                                                    : isExpMonth
+                                                                                    ? `Warranty expires in ${m.label} — Click to log feedback`
+                                                                                    : `Click to add feedback for ${m.label}`
+                                                                            }
+                                                                            className={`px-1 py-2 text-center border-r border-slate-100 last:border-r-0 cursor-pointer transition-colors ${
+                                                                                isExpMonth && monthFbs.length === 0 ? 'bg-amber-50/70' : ''
+                                                                            } hover:bg-teal-50/60`}
+                                                                        >
+                                                                            {monthFbs.length > 0 ? (
+                                                                                <span className="inline-flex items-center justify-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-300 text-[10px] font-mono font-semibold">
+                                                                                    <span>★</span>
+                                                                                    <span>{avgMonthRating}</span>
+                                                                                </span>
+                                                                            ) : isExpMonth ? (
+                                                                                <span className="inline-block px-1 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[9px] font-mono font-semibold">
+                                                                                    EXP
+                                                                                </span>
+                                                                            ) : (
+                                                                                <span className="text-[11px] text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity">+</span>
+                                                                            )}
+                                                                        </td>
+                                                                    );
+                                                                })}
+
+                                                                {/* Action / Technical & Warranty Button */}
+                                                                <td className="px-3 py-2 text-right whitespace-nowrap">
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => {
+                                                                            setSelectedFbCustomer(cust);
+                                                                            setExpandedFbTechId(custTrucks[0]?.id || null);
+                                                                        }}
+                                                                        className="h-7 px-2.5 rounded-lg border border-teal-200 bg-teal-50/70 hover:bg-teal-100 text-[#0B6B63] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                                                                    >
+                                                                        <Icon name="shield-check" size={12}/>
+                                                                        <span>Details</span>
+                                                                    </button>
+                                                                </td>
+                                                            </tr>
+                                                        );
+                                                    })}
+                                                </tbody>
+                                            </table>
+                                            {fbCustomers.length === 0 && (
+                                                <div className="py-12 text-center text-slate-400 text-xs">
+                                                    No matching clients found.
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {/* 3. Below Calendar: Detailed Feedback Notes & Reviews Section */}
+                                    <div className="bg-white rounded-xl border border-slate-200/90 p-4 shadow-2xs space-y-3">
+                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                                            <div className="flex items-center gap-2">
+                                                <div className="w-7.5 h-7.5 rounded-lg bg-amber-50 text-amber-600 border border-amber-200/80 flex items-center justify-center shrink-0">
+                                                    <Icon name="message-square" size={14}/>
+                                                </div>
+                                                <div>
+                                                    <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                                                        Feedback Notes &amp; Customer Reviews ({filteredFeedList.length})
+                                                    </h3>
+                                                    <p className="text-[11px] text-slate-400">
+                                                        All logged customer feedback notes across the fleet
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {filteredFeedList.length > 0 ? (
+                                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                                {filteredFeedList.map(fb => {
+                                                    const cust = customers.find(c => c.id === fb.customerId);
+                                                    return (
+                                                        <div key={fb.id} className="p-3 bg-slate-50/70 rounded-xl border border-slate-200/80 hover:border-teal-300 transition-colors flex flex-col justify-between gap-2 group">
+                                                            <div className="space-y-1.5">
+                                                                <div className="flex items-start justify-between gap-2">
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => {
+                                                                            if (cust) {
+                                                                                setSelectedFbCustomer(cust);
+                                                                                const firstT = trucks.find(t => t.customerId === cust.id);
+                                                                                setExpandedFbTechId(firstT?.id || null);
+                                                                            }
+                                                                        }}
+                                                                        className="text-left text-xs font-semibold text-[#0B6B63] hover:underline truncate cursor-pointer"
+                                                                        title={cust?.name}
+                                                                    >
+                                                                        {cust?.name || 'Client'}
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setDeleteStep({ type: 'feedback', data: fb, step: 1 })}
+                                                                        className="text-slate-300 hover:text-rose-600 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
+                                                                        title="Delete Feedback"
+                                                                    >
+                                                                        <Icon name="trash-2" size={12}/>
+                                                                    </button>
+                                                                </div>
+                                                                <div className="flex items-center justify-between gap-2">
+                                                                    <div className="flex items-center gap-0.5">
+                                                                        {Array.from({ length: 5 }).map((_, i) => (
+                                                                            <span key={i} className={i < (fb.rating || 5) ? 'text-amber-400' : 'text-slate-200'} style={{ fontSize: '11px' }}>★</span>
+                                                                        ))}
+                                                                    </div>
+                                                                    <div className="flex items-center gap-1.5">
+                                                                        <Badge color={fb.mode === 'Customer Portal' ? 'indigo' : fb.mode === 'Mail' ? 'blue' : 'gray'}>{fb.mode}</Badge>
+                                                                        <span className="text-[10px] font-mono text-slate-400">{formatDate(fb.feedbackDate)}</span>
+                                                                    </div>
+                                                                </div>
+                                                                <p className="text-xs text-slate-700 bg-white p-2 rounded-lg border border-slate-100 leading-relaxed">
+                                                                    "{fb.feedbackText}"
+                                                                </p>
                                                             </div>
-                                                            <p className="text-[10px] font-bold text-slate-600">"{fb.feedbackText}"</p>
-                                                            <p className="text-[9px] font-black text-slate-800 uppercase mt-1">— {fb.personName} ({fb.contactNumber})</p>
+                                                            <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1">
+                                                                <span className="truncate font-medium">— {fb.personName || 'Officer'} ({fb.contactNumber || 'N/A'})</span>
+                                                            </div>
                                                         </div>
-                                                    )):<p className="text-[10px] font-bold text-slate-300 uppercase italic">No reviews logged</p>}</div></td>
-                                                    <td className="px-8 py-5 text-right"><button onClick={()=>setShowFeedbackModal(cust)} className="bg-indigo-600 text-white px-5 py-2 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-700 shadow-lg shadow-indigo-500/20">Add Review</button></td>
-                                                </tr>;
-                                            })}
-                                        </tbody>
-                                    </table>
-                                    {customers.length===0 && <div className="py-16 text-center opacity-30"><Icon name="star" size={32} className="mx-auto mb-3"/><p className="text-[11px] font-black uppercase">No registered customers</p></div>}
+                                                    );
+                                                })}
+                                            </div>
+                                        ) : (
+                                            <div className="py-8 text-center text-slate-400 text-xs">
+                                                No feedback notes logged yet. Click any month cell or client row above to add a review.
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* 4. Client Warranty, Technical Details (Make/Model) & Feedback Note Modal */}
+                                    {selectedFbCustomer && typeof document !== 'undefined' && document.body && ReactDOM.createPortal((() => {
+                                        const c = selectedFbCustomer;
+                                        const cTrucks = trucks.filter(t => t.customerId === c.id);
+                                        const cFeedbacks = feedbacks.filter(f => f.customerId === c.id).sort((a, b) => new Date(b.feedbackDate || 0) - new Date(a.feedbackDate || 0));
+
+                                        return (
+                                            <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs">
+                                                <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+                                                    {/* Modal Header */}
+                                                    <div className="px-5 py-3.5 bg-[#F8FAFC] border-b border-slate-200 flex items-center justify-between">
+                                                        <div className="min-w-0">
+                                                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#0B6B63]">Client Warranty, Technical Specs &amp; Feedback</p>
+                                                            <h3 className="text-sm font-bold text-slate-900 truncate">{c.name}</h3>
+                                                            <p className="text-[11px] text-slate-500 truncate">{c.contactPerson || 'N/A'} · {c.phone || 'N/A'} · {c.email || 'N/A'}</p>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setSelectedFbCustomer(null)}
+                                                            className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center cursor-pointer shrink-0"
+                                                        >
+                                                            <Icon name="x" size={18}/>
+                                                        </button>
+                                                    </div>
+
+                                                    {/* Modal Body */}
+                                                    <div className="flex-1 overflow-y-auto p-5 space-y-5">
+                                                        {/* SECTION A: WARRANTY DETAILS & EXPIRY + EXPANDABLE TECHNICAL DETAILS */}
+                                                        <div className="space-y-2.5">
+                                                            <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                                                                <Icon name="shield-check" size={13} className="text-[#0B6B63]"/>
+                                                                <span>1. Warranty Details &amp; Expiry ({cTrucks.length} Vehicle{cTrucks.length !== 1 ? 's' : ''})</span>
+                                                            </h4>
+                                                            {cTrucks.length > 0 ? cTrucks.map(t => {
+                                                                const wExp = calculateWarrantyExpiry(t.deliveryDate, t.warrantyMonths);
+                                                                const wRem = calculateDaysRemaining(wExp);
+                                                                const isTechOpen = expandedFbTechId === t.id;
+                                                                return (
+                                                                    <div key={t.id} className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50/50">
+                                                                        <div className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white">
+                                                                            <div className="space-y-0.5 min-w-0">
+                                                                                <div className="flex items-center gap-2 flex-wrap">
+                                                                                    <span className="font-mono text-xs font-bold text-[#0B6B63]">PO: {t.poNo || 'N/A'}</span>
+                                                                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                                                                        wRem > 60 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                                                                                        wRem > 0 ? 'bg-amber-50 text-amber-800 border-amber-200' :
+                                                                                        'bg-slate-100 text-slate-600 border-slate-200'
+                                                                                    }`}>
+                                                                                        {wRem > 0 ? `${wRem} Days Left` : 'Warranty Expired'}
+                                                                                    </span>
+                                                                                </div>
+                                                                                <p className="text-[11px] text-slate-500">
+                                                                                    Delivered: <span className="font-mono text-slate-700">{t.deliveryDate ? formatDate(t.deliveryDate) : 'N/A'}</span> ·
+                                                                                    Warranty Expiry: <span className="font-mono font-semibold text-slate-800">{wExp ? formatDate(wExp) : 'N/A'}</span> ({t.warrantyMonths || 12}m)
+                                                                                </p>
+                                                                            </div>
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => setExpandedFbTechId(isTechOpen ? null : t.id)}
+                                                                                className="h-7.5 px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-teal-50 hover:border-teal-300 text-slate-700 hover:text-[#0B6B63] text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                                                                            >
+                                                                                <Icon name="settings" size={12}/>
+                                                                                <span>{isTechOpen ? 'Hide Technical Details' : 'Technical Details (Make & Model)'}</span>
+                                                                            </button>
+                                                                        </div>
+
+                                                                        {/* Expandable Technical Details: Make, Model, Pump, PTO, VIN, Engine */}
+                                                                        {isTechOpen && (
+                                                                            <div className="p-3 bg-slate-50 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-[11px]">
+                                                                                <div>
+                                                                                    <span className="text-[10px] text-slate-400 block">Apparatus / Tender</span>
+                                                                                    <span className="font-semibold text-slate-800">{t.tenderType || 'Fire Tender'}</span>
+                                                                                </div>
+                                                                                <div>
+                                                                                    <span className="text-[10px] text-slate-400 block">Chassis Make &amp; Model</span>
+                                                                                    <span className="font-semibold text-slate-800">{t.chassisMake || 'N/A'} {t.modelNo ? `(${t.modelNo})` : ''}</span>
+                                                                                </div>
+                                                                                <div>
+                                                                                    <span className="text-[10px] text-slate-400 block">Pump Make &amp; Flow</span>
+                                                                                    <span className="font-semibold text-slate-800">{t.pumpMake || 'N/A'} {t.pumpLpm ? `(${t.pumpLpm} LPM)` : ''}</span>
+                                                                                </div>
+                                                                                <div>
+                                                                                    <span className="text-[10px] text-slate-400 block">Pump Serial No</span>
+                                                                                    <span className="font-mono font-semibold text-slate-800">{t.pumpSrNo || 'N/A'}</span>
+                                                                                </div>
+                                                                                <div>
+                                                                                    <span className="text-[10px] text-slate-400 block">PTO Make / Ratio / Sr</span>
+                                                                                    <span className="font-semibold text-slate-800">{t.ptoMake || 'N/A'}{t.ptoRatio ? ` (${t.ptoRatio})` : ''}{t.ptoSrNo ? ` · ${t.ptoSrNo}` : ''}</span>
+                                                                                </div>
+                                                                                <div>
+                                                                                    <span className="text-[10px] text-slate-400 block">Chassis VIN / Engine No</span>
+                                                                                    <span className="font-mono font-semibold text-slate-800">{t.chassisNo || t.chassisSrNo || 'N/A'} / {t.engineNo || t.engineSrNo || 'N/A'}</span>
+                                                                                </div>
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
+                                                                );
+                                                            }) : (
+                                                                <p className="text-xs text-slate-400 italic">No vehicles linked to this client.</p>
+                                                            )}
+                                                        </div>
+
+                                                        {/* SECTION B: FEEDBACK NOTE SECTION (BELOW TECHNICAL DETAILS) */}
+                                                        <div className="space-y-3 pt-2 border-t border-slate-200">
+                                                            <div className="flex items-center justify-between">
+                                                                <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                                                                    <Icon name="message-square" size={13} className="text-amber-500"/>
+                                                                    <span>2. Feedback Note Section ({cFeedbacks.length} Logged)</span>
+                                                                </h4>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        setNewFb({
+                                                                            feedbackText: '',
+                                                                            feedbackDate: new Date().toISOString().split('T')[0],
+                                                                            mode: 'Telephonic',
+                                                                            personName: c.contactPerson || '',
+                                                                            contactNumber: c.phone || '',
+                                                                            rating: 5
+                                                                        });
+                                                                        setShowFeedbackModal(c);
+                                                                    }}
+                                                                    className="h-7.5 px-3 rounded-lg bg-[#0B6B63] hover:bg-[#09544E] text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer shadow-2xs"
+                                                                >
+                                                                    <span>+ Add Feedback Note</span>
+                                                                </button>
+                                                            </div>
+
+                                                            {cFeedbacks.length > 0 ? (
+                                                                <div className="space-y-2">
+                                                                    {cFeedbacks.map(fb => (
+                                                                        <div key={fb.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1">
+                                                                            <div className="flex items-center justify-between">
+                                                                                <div className="flex items-center gap-2">
+                                                                                    <span className="text-[10px] font-mono text-slate-500">{formatDate(fb.feedbackDate)}</span>
+                                                                                    <div className="flex">
+                                                                                        {Array.from({ length: 5 }).map((_, i) => (
+                                                                                            <span key={i} className={i < (fb.rating || 5) ? 'text-amber-400' : 'text-slate-200'} style={{ fontSize: '11px' }}>★</span>
+                                                                                        ))}
+                                                                                    </div>
+                                                                                </div>
+                                                                                <Badge color={fb.mode === 'Customer Portal' ? 'indigo' : fb.mode === 'Mail' ? 'blue' : 'gray'}>{fb.mode}</Badge>
+                                                                            </div>
+                                                                            <p className="text-xs text-slate-800 font-medium">"{fb.feedbackText}"</p>
+                                                                            <p className="text-[10px] text-slate-500">— {fb.personName || 'Officer'} ({fb.contactNumber || 'N/A'})</p>
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                            ) : (
+                                                                <p className="text-xs text-slate-400 italic py-2">No feedback notes logged for this client yet.</p>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        );
+                                    })(), document.body)}
                                 </div>
-                            </div>
-                        )}
+                            );
+                        })()}
                     </main>
 
                     {/* ══ MODALS ══ */}
