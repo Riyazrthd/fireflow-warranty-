@@ -25251,8 +25251,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 URL.revokeObjectURL(url);
                             };
 
-                            // Helper: Direct PDF Download of Vehicle Technical Passport (with print-preview fallback)
-                            const downloadVehiclePdf = (t) => {
+                            // Helper: Direct 1-Page Landscape Hi-Tech PDF Download with Scannable Client QR Code
+                            const downloadVehiclePdf = async (t) => {
                                 const cust = customers.find(c => c.id === t.customerId);
                                 const subMatch = (deliverySubmissions || []).find(s => (s.poNo || '').trim().toUpperCase() === (t.poNo || '').trim().toUpperCase());
                                 const siteAddress = t.plantLocation || t.address || subMatch?.address || cust?.address || 'Site address on file';
@@ -25266,89 +25266,264 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 const cert = (commCerts || []).find(c => c.truckId === t.id);
                                 const isTrained = cert && (cert.status === 'Finalized' || cert.status === 'Completed' || cert.isFinalized);
                                 const truckComplaints = complaints.filter(c => c.truckId === t.id);
-                                const warrantyStatusLabel = wRem > 60 ? `${wRem} Days Remaining (Active OEM)` : wRem > 0 ? `${wRem} Days Remaining (Near Expiry)` : 'Warranty Expired';
+                                const warrantyStatusLabel = wRem > 60 ? `${wRem} DAYS ACTIVE OEM` : wRem > 0 ? `${wRem} DAYS NEAR EXPIRY` : 'WARRANTY EXPIRED';
+                                const fyLabel = getFinancialYear(t.deliveryDate);
                                 const safePo = (t.poNo || 'Asset_Passport').replace(/[^a-zA-Z0-9_-]+/g, '_');
+                                const qrUrl = getQrData(t);
+                                const qrImgUrl = getQrImageUrl(t);
+
+                                // Preload QR PNG as base64 DataURL (with 2.5s timeout so offline mode never hangs)
+                                let qrDataUrl = null;
+                                try {
+                                    const controller = new AbortController();
+                                    const timer = setTimeout(() => controller.abort(), 2500);
+                                    const resp = await fetch(qrImgUrl, { signal: controller.signal, mode: 'cors' });
+                                    clearTimeout(timer);
+                                    if (resp.ok) {
+                                        const blob = await resp.blob();
+                                        qrDataUrl = await new Promise((resolve) => {
+                                            const reader = new FileReader();
+                                            reader.onloadend = () => resolve(reader.result);
+                                            reader.onerror = () => resolve(null);
+                                            reader.readAsDataURL(blob);
+                                        });
+                                    }
+                                } catch (qrErr) {
+                                    console.warn('QR preload note (continuing without embedded QR image):', qrErr);
+                                }
 
                                 if (window.jspdf && window.jspdf.jsPDF) {
                                     try {
-                                        const doc = new window.jspdf.jsPDF('portrait', 'mm', 'a4');
+                                        const doc = new window.jspdf.jsPDF('landscape', 'mm', 'a4'); // 297 x 210 mm
                                         const pageW = doc.internal.pageSize.getWidth();
+                                        const pageH = doc.internal.pageSize.getHeight();
 
-                                        // Header Banner
+                                        // Subtle light-slate page background
+                                        doc.setFillColor(248, 250, 252);
+                                        doc.rect(0, 0, pageW, pageH, 'F');
+
+                                        // ── 1. HI-TECH DARK SLATE & TEAL HEADER BANNER (0 - 25mm) ──
+                                        doc.setFillColor(15, 23, 42); // Slate 900
+                                        doc.rect(0, 0, pageW, 25, 'F');
+                                        doc.setFillColor(13, 148, 136); // Teal 600 accent bar
+                                        doc.rect(0, 24, pageW, 1.2, 'F');
+
+                                        // Left brand & client identity
                                         doc.setFillColor(11, 107, 99);
-                                        doc.rect(0, 0, pageW, 24, 'F');
+                                        doc.roundedRect(10, 4.5, 4.5, 15.5, 1, 1, 'F');
+                                        doc.setTextColor(94, 234, 212); // Teal 300
+                                        doc.setFont('helvetica', 'bold');
+                                        doc.setFontSize(8);
+                                        doc.text('INDUS FIRE SAFETY PVT. LTD.  //  FIREFLOW TECHNICAL PASSPORT', 17.5, 8.5);
+
                                         doc.setTextColor(255, 255, 255);
                                         doc.setFont('helvetica', 'bold');
-                                        doc.setFontSize(15);
-                                        doc.text('INDUS FIRE SAFETY - FIREFLOW', 14, 11);
-                                        doc.setFont('helvetica', 'normal');
-                                        doc.setFontSize(9.5);
-                                        doc.text('Vehicle Technical Passport  |  Official Asset Datasheet', 14, 17.5);
+                                        doc.setFontSize(13.5);
+                                        const clientTitle = (cust?.name || 'Valued Client').toUpperCase();
+                                        doc.text(clientTitle.length > 58 ? clientTitle.slice(0, 56) + '...' : clientTitle, 17.5, 15);
 
-                                        doc.setFont('helvetica', 'bold');
-                                        doc.setFontSize(9.5);
-                                        doc.text(`PO: ${t.poNo || 'N/A'}`, pageW - 14, 11, { align: 'right' });
+                                        doc.setTextColor(148, 163, 184);
                                         doc.setFont('helvetica', 'normal');
                                         doc.setFontSize(8.5);
-                                        doc.text(warrantyStatusLabel, pageW - 14, 17.5, { align: 'right' });
+                                        doc.text(`${t.tenderType || 'Fire Tender'}  |  ${t.chassisMake || 'Standard Chassis'}${t.modelNo ? ' (' + t.modelNo + ')' : ''}  |  ${fyLabel}`, 17.5, 20.5);
 
-                                        const sectionRows = [
-                                            [{ content: '1. CLIENT & OPERATIONAL LOCATION', colSpan: 2, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold' } }],
+                                        // Right PO & Status Badges
+                                        doc.setFillColor(30, 41, 59);
+                                        doc.setDrawColor(51, 65, 85);
+                                        doc.roundedRect(pageW - 92, 4.5, 82, 16, 2, 2, 'FD');
+                                        doc.setTextColor(94, 234, 212);
+                                        doc.setFont('helvetica', 'bold');
+                                        doc.setFontSize(8.5);
+                                        doc.text(`PO: ${t.poNo || 'N/A'}`, pageW - 51, 10.5, { align: 'center' });
+
+                                        if (wRem > 60) doc.setTextColor(52, 211, 153);
+                                        else if (wRem > 0) doc.setTextColor(251, 191, 36);
+                                        else doc.setTextColor(248, 113, 113);
+                                        doc.setFontSize(8);
+                                        doc.text(warrantyStatusLabel, pageW - 51, 17, { align: 'center' });
+
+                                        // ── 2. 4-CARD TELEMETRY KPI STRIP (28.5 - 43.5mm) ──
+                                        const kpis = [
+                                            { lbl: 'DELIVERY DATE', val: t.deliveryDate ? formatDate(t.deliveryDate) : 'Not Set', sub: fyLabel, accent: [11, 107, 99] },
+                                            { lbl: 'OEM WARRANTY', val: wRem > 0 ? `${wRem} Days Left` : 'Expired', sub: `Exp: ${wExp ? formatDate(wExp) : 'N/A'}`, accent: wRem > 60 ? [5, 150, 105] : wRem > 0 ? [217, 119, 6] : [100, 116, 139] },
+                                            { lbl: 'INSURANCE POLICY', val: iRem > 0 ? `${iRem} Days Left` : 'Expired / N/A', sub: (t.insuranceCompany || 'No Policy Linked').slice(0, 26), accent: iRem > 0 ? [37, 99, 235] : [100, 116, 139] },
+                                            { lbl: 'TRAINING & TICKETS', val: isTrained ? 'Certified' : 'Pending', sub: `${truckComplaints.length} Service Tickets`, accent: isTrained ? [124, 58, 237] : [217, 119, 6] }
+                                        ];
+                                        const kpiStartX = 10;
+                                        const kpiGap = 3.5;
+                                        const kpiW = (212 - kpiGap * 3) / 4; // fits left 212mm (10..222)
+                                        kpis.forEach((k, idx) => {
+                                            const x = kpiStartX + idx * (kpiW + kpiGap);
+                                            doc.setFillColor(255, 255, 255);
+                                            doc.setDrawColor(226, 232, 240);
+                                            doc.roundedRect(x, 28.5, kpiW, 15.5, 2, 2, 'FD');
+                                            doc.setFillColor(k.accent[0], k.accent[1], k.accent[2]);
+                                            doc.rect(x, 28.5, 1.4, 15.5, 'F');
+                                            doc.setTextColor(100, 116, 139);
+                                            doc.setFont('helvetica', 'bold');
+                                            doc.setFontSize(6.5);
+                                            doc.text(k.lbl, x + 4, 33);
+                                            doc.setTextColor(15, 23, 42);
+                                            doc.setFontSize(9.5);
+                                            doc.text(String(k.val), x + 4, 38.2);
+                                            doc.setTextColor(100, 116, 139);
+                                            doc.setFont('helvetica', 'normal');
+                                            doc.setFontSize(6.8);
+                                            doc.text(String(k.sub), x + 4, 42.2);
+                                        });
+
+                                        // ── 3. RIGHT-SIDE HI-TECH QR SCANNER PANEL (226 - 287mm, height 28.5 - 196mm) ──
+                                        const qrX = 226;
+                                        const qrW = 61;
+                                        doc.setFillColor(15, 23, 42); // Dark tech panel
+                                        doc.setDrawColor(13, 148, 136);
+                                        doc.setLineWidth(0.5);
+                                        doc.roundedRect(qrX, 28.5, qrW, 167.5, 3, 3, 'FD');
+                                        doc.setLineWidth(0.2);
+
+                                        // Top badge inside QR panel
+                                        doc.setFillColor(11, 107, 99);
+                                        doc.roundedRect(qrX + 5, 34, qrW - 10, 7, 1.5, 1.5, 'F');
+                                        doc.setTextColor(255, 255, 255);
+                                        doc.setFont('helvetica', 'bold');
+                                        doc.setFontSize(7.5);
+                                        doc.text('DIRECT CLIENT QR ACCESS', qrX + qrW / 2, 38.7, { align: 'center' });
+
+                                        doc.setTextColor(94, 234, 212);
+                                        doc.setFontSize(7.5);
+                                        doc.text('SCAN TO OPEN PORTAL', qrX + qrW / 2, 47, { align: 'center' });
+
+                                        // White QR Code Frame
+                                        doc.setFillColor(255, 255, 255);
+                                        doc.roundedRect(qrX + 7.5, 51, 46, 46, 2.5, 2.5, 'F');
+                                        if (qrDataUrl) {
+                                            doc.addImage(qrDataUrl, 'PNG', qrX + 9.5, 53, 42, 42);
+                                        } else {
+                                            doc.setTextColor(15, 23, 42);
+                                            doc.setFontSize(7);
+                                            doc.text('QR READY ONLINE', qrX + qrW / 2, 73, { align: 'center' });
+                                            doc.text(t.poNo || 'PO', qrX + qrW / 2, 78, { align: 'center' });
+                                        }
+
+                                        // QR Telemetry & Instructions
+                                        doc.setTextColor(226, 232, 240);
+                                        doc.setFont('helvetica', 'bold');
+                                        doc.setFontSize(8);
+                                        doc.text('INSTANT CLIENT LINK', qrX + qrW / 2, 106, { align: 'center' });
+
+                                        doc.setTextColor(148, 163, 184);
+                                        doc.setFont('helvetica', 'normal');
+                                        doc.setFontSize(7);
+                                        const scanLines = doc.splitTextToSize(
+                                            'Point any mobile camera or QR scanner at this code to open this client & vehicle directly in FireFlow.',
+                                            qrW - 10
+                                        );
+                                        doc.text(scanLines, qrX + qrW / 2, 112, { align: 'center' });
+
+                                        // Quick Spec Highlights inside QR Panel
+                                        doc.setDrawColor(51, 65, 85);
+                                        doc.line(qrX + 6, 130, qrX + qrW - 6, 130);
+
+                                        const panelSpecs = [
+                                            ['PO REF', t.poNo || 'N/A'],
+                                            ['PUMP', `${t.pumpMake || 'N/A'} ${t.pumpLpm ? t.pumpLpm + ' LPM' : ''}`.trim()],
+                                            ['PUMP SR', t.pumpSrNo || 'N/A'],
+                                            ['PTO', t.ptoMake ? `${t.ptoMake} (${t.ptoRatio || '-'})` : 'N/A'],
+                                            ['TANKS', `W: ${t.waterCapacity || 0}L / F: ${t.foamCapacity || 0}L`]
+                                        ];
+                                        let py = 138;
+                                        panelSpecs.forEach(([lbl, val]) => {
+                                            doc.setTextColor(94, 234, 212);
+                                            doc.setFont('helvetica', 'bold');
+                                            doc.setFontSize(6.5);
+                                            doc.text(lbl, qrX + 6, py);
+                                            doc.setTextColor(255, 255, 255);
+                                            doc.setFont('helvetica', 'normal');
+                                            doc.setFontSize(7.5);
+                                            const vStr = String(val);
+                                            doc.text(vStr.length > 26 ? vStr.slice(0, 24) + '..' : vStr, qrX + 6, py + 3.8);
+                                            py += 10;
+                                        });
+
+                                        // Bottom verified stamp inside QR panel
+                                        doc.setFillColor(20, 83, 45);
+                                        doc.roundedRect(qrX + 6, 186, qrW - 12, 6.5, 1.5, 1.5, 'F');
+                                        doc.setTextColor(134, 239, 172);
+                                        doc.setFont('helvetica', 'bold');
+                                        doc.setFontSize(6.8);
+                                        doc.text('DIGITAL PASSPORT VERIFIED', qrX + qrW / 2, 190.4, { align: 'center' });
+
+                                        // ── 4. MAIN 2x2 TECHNICAL & COMMERCIAL TABLES (Left 10..222mm, y=47..196mm) ──
+                                        const drawSectionTable = (title, rows, startX, startY, width) => {
+                                            doc.autoTable({
+                                                startY: startY,
+                                                margin: { left: startX, right: pageW - (startX + width) },
+                                                tableWidth: width,
+                                                head: [[{ content: title, colSpan: 2, styles: { fillColor: [15, 23, 42], textColor: [94, 234, 212], fontStyle: 'bold', fontSize: 7.5, cellPadding: 2.2 } }]],
+                                                body: rows,
+                                                theme: 'grid',
+                                                styles: { fontSize: 7.3, cellPadding: 1.85, textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2, overflow: 'linebreak' },
+                                                columnStyles: {
+                                                    0: { cellWidth: 34, fontStyle: 'bold', textColor: [71, 85, 105], fillColor: [248, 250, 252] },
+                                                    1: { cellWidth: width - 34 }
+                                                }
+                                            });
+                                            return (doc.lastAutoTable && doc.lastAutoTable.finalY) ? doc.lastAutoTable.finalY : startY + 50;
+                                        };
+
+                                        const colW = 104;
+                                        const col1X = 10;
+                                        const col2X = 118;
+
+                                        const y1End = drawSectionTable('01 // CLIENT & OPERATIONAL LOCATION', [
                                             ['Parent Company', cust?.name || 'N/A'],
                                             ['Unit / Plant Site', siteAddress],
                                             ['Site Officer', siteOfficer],
-                                            ['Site Contact (Phone / Email)', siteContact],
-                                            ['Cost Center Code', t.costCenterNo || 'Pending Creation'],
-                                            ['Cost Center Status', t.costCenterStatus || 'Not Generated'],
+                                            ['Contact', siteContact],
+                                            ['Cost Center', t.costCenterNo || 'Pending Creation'],
+                                            ['CC Status', t.costCenterStatus || 'Not Generated']
+                                        ], col1X, 47, colW);
 
-                                            [{ content: '2. COMMERCIAL & PROCUREMENT ORDERS', colSpan: 2, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold' } }],
-                                            ['Purchase Order (PO)', t.poNo || 'N/A'],
+                                        const y2End = drawSectionTable('02 // PROCUREMENT & COMMERCIAL', [
+                                            ['PO Number', t.poNo || 'N/A'],
                                             ['PO Date', t.poDate ? formatDate(t.poDate) : 'Not Set'],
-                                            ['Order Confirmation (OC)', t.ocNo || 'N/A'],
+                                            ['OC Number', t.ocNo || 'N/A'],
                                             ['OC Date', t.ocDate ? formatDate(t.ocDate) : 'Not Set'],
-                                            ['Commissioning / Delivery Date', t.deliveryDate ? formatDate(t.deliveryDate) : 'Not Set'],
+                                            ['Delivery Date', t.deliveryDate ? formatDate(t.deliveryDate) : 'Not Set'],
+                                            ['Financial Year', fyLabel]
+                                        ], col2X, 47, colW);
 
-                                            [{ content: '3. VEHICLE & ENGINEERING SPECIFICATIONS', colSpan: 2, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold' } }],
-                                            ['Apparatus / Tender Type', t.tenderType || 'Fire Tender'],
-                                            ['Chassis Make & Model', `${t.chassisMake || 'N/A'}${t.modelNo ? ' (' + t.modelNo + ')' : ''}`],
-                                            ['Chassis Number / VIN', t.chassisNo || t.chassisSrNo || 'N/A'],
-                                            ['Engine Number', t.engineNo || 'N/A'],
-                                            ['Pump OEM & Output', `${t.pumpMake || 'N/A'} - ${t.pumpLpm ? `${t.pumpLpm} LPM` : 'Standard'}`],
+                                        const row2Y = Math.max(y1End, y2End) + 4;
+
+                                        drawSectionTable('03 // VEHICLE & PUMP ENGINEERING', [
+                                            ['Tender Type', t.tenderType || 'Fire Tender'],
+                                            ['Chassis & Model', `${t.chassisMake || 'N/A'}${t.modelNo ? ' - ' + t.modelNo : ''}`],
+                                            ['VIN / Engine No', `${t.chassisNo || t.chassisSrNo || 'N/A'} / ${t.engineNo || 'N/A'}`],
+                                            ['Pump Make & LPM', `${t.pumpMake || 'N/A'} (${t.pumpLpm ? t.pumpLpm + ' LPM' : 'Std'})`],
                                             ['Pump Serial No', t.pumpSrNo || 'N/A'],
-                                            ['PTO Make & Ratio', `${t.ptoMake || 'N/A'}${t.ptoRatio ? ` (${t.ptoRatio})` : ''}`],
+                                            ['PTO Make / Ratio', `${t.ptoMake || 'N/A'}${t.ptoRatio ? ' (' + t.ptoRatio + ')' : ''}`],
                                             ['PTO Serial No', t.ptoSrNo || 'N/A'],
-                                            ['Water Tank Capacity', t.waterCapacity ? `${t.waterCapacity} Liters` : '0 L'],
-                                            ['Foam Tank Capacity', t.foamCapacity ? `${t.foamCapacity} Liters` : '0 L'],
+                                            ['Tank Capacities', `Water: ${t.waterCapacity || 0} L  |  Foam: ${t.foamCapacity || 0} L`]
+                                        ], col1X, row2Y, colW);
 
-                                            [{ content: '4. WARRANTY, INSURANCE & HANDOVER', colSpan: 2, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold' } }],
-                                            ['OEM Warranty Duration', `${t.warrantyMonths || 12} Months`],
-                                            ['Warranty Expiry Date', wExp ? formatDate(wExp) : 'N/A'],
+                                        drawSectionTable('04 // WARRANTY, INSURANCE & AUDIT', [
+                                            ['Warranty Term', `${t.warrantyMonths || 12} Months`],
+                                            ['Warranty Expiry', wExp ? formatDate(wExp) : 'N/A'],
                                             ['Warranty Status', wRem > 0 ? `${wRem} Days Remaining` : 'Expired'],
-                                            ['Insurance Company', t.insuranceCompany || 'No Policy Linked'],
+                                            ['Insurance Co.', t.insuranceCompany || 'No Policy Linked'],
                                             ['Policy Number', t.insurancePolicyNo || 'N/A'],
-                                            ['Policy Expiry Date', t.insuranceExpiryDate ? formatDate(t.insuranceExpiryDate) : 'N/A'],
-                                            ['Insurance Status', iRem > 0 ? `${iRem} Days Remaining` : 'Expired'],
-                                            ['Driver Training Status', isTrained ? 'Certified Handover Complete' : 'Pending Certification'],
-                                            ['Linked Service Tickets', `${truckComplaints.length} Tickets Registered`]
-                                        ];
+                                            ['Policy Expiry', t.insuranceExpiryDate ? formatDate(t.insuranceExpiryDate) : 'N/A'],
+                                            ['Handover Training', isTrained ? 'Certified Complete' : 'Pending Certification'],
+                                            ['Service Tickets', `${truckComplaints.length} Tickets on File`]
+                                        ], col2X, row2Y, colW);
 
-                                        doc.autoTable({
-                                            startY: 30,
-                                            body: sectionRows,
-                                            theme: 'grid',
-                                            styles: { fontSize: 8.5, cellPadding: 2.3, textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2 },
-                                            columnStyles: {
-                                                0: { cellWidth: 62, fontStyle: 'bold', textColor: [71, 85, 105] },
-                                                1: { cellWidth: 'auto' }
-                                            },
-                                            margin: { left: 14, right: 14 }
-                                        });
-
-                                        const finalY = (doc.lastAutoTable && doc.lastAutoTable.finalY) ? doc.lastAutoTable.finalY + 8 : 275;
-                                        doc.setFontSize(8);
-                                        doc.setTextColor(148, 163, 184);
-                                        doc.text('FireFlow Technical Warranty Portal - Official Vehicle Asset Record', 14, Math.min(finalY, 286));
-                                        doc.text(`Generated: ${new Date().toLocaleDateString('en-GB')} ${new Date().toLocaleTimeString()}`, pageW - 14, Math.min(finalY, 286), { align: 'right' });
+                                        // ── 5. FOOTER STRIP (200 - 207mm) ──
+                                        doc.setDrawColor(203, 213, 225);
+                                        doc.line(10, 199, pageW - 10, 199);
+                                        doc.setFontSize(7.2);
+                                        doc.setTextColor(100, 116, 139);
+                                        doc.text('FIREFLOW ENTERPRISE WARRANTY PORTAL  |  INDUS FIRE SAFETY PVT. LTD.  |  DIRECT QR: ' + qrUrl, 10, 204);
+                                        doc.text(`Generated: ${new Date().toLocaleDateString('en-GB')} ${new Date().toLocaleTimeString()}  |  Page 1 of 1`, pageW - 10, 204, { align: 'right' });
 
                                         doc.save(`Vehicle_Passport_${safePo}.pdf`);
                                         return;
@@ -25369,99 +25544,84 @@ Return ONLY a valid JSON object with the allowed keys found.`;
     <meta charset="utf-8">
     <title>Vehicle Details - ${t.poNo || 'Asset Passport'}</title>
     <style>
-        @page { size: A4 portrait; margin: 12mm; }
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #0f172a; margin: 0; padding: 24px; font-size: 12px; line-height: 1.5; background: #fff; }
-        .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0B6B63; padding-bottom: 14px; margin-bottom: 18px; }
-        .brand-title { font-size: 20px; font-weight: 800; color: #0B6B63; margin: 0; letter-spacing: -0.02em; }
-        .brand-sub { font-size: 11px; color: #64748b; margin-top: 2px; font-weight: 500; }
-        .meta-right { text-align: right; }
-        .po-pill { font-family: monospace; font-size: 13px; font-weight: 700; color: #0B6B63; background: #f0fdfa; border: 1px solid #ccfbf1; padding: 3px 10px; border-radius: 6px; display: inline-block; margin-bottom: 5px; }
-        .badge { display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 10.5px; font-weight: 700; font-family: monospace; }
-        .badge-active { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
-        .badge-expiring { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
-        .badge-expired { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
-        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
-        .card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; background: #f8fafc; }
-        .card-title { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #475569; margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
-        .row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
-        .row:last-child { margin-bottom: 0; }
-        .label { color: #64748b; font-weight: 500; font-size: 11px; }
-        .val { font-weight: 700; color: #0f172a; text-align: right; font-family: monospace; font-size: 11.5px; max-width: 65%; word-break: break-word; }
-        .footer { margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 10px; font-size: 10px; color: #94a3b8; display: flex; justify-content: space-between; }
-        .btn-print { background: #0B6B63; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 12px; margin-bottom: 16px; }
-        @media print { .no-print { display: none !important; } body { padding: 0; } }
+        @page { size: A4 landscape; margin: 8mm; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #0f172a; margin: 0; padding: 14px; font-size: 11px; line-height: 1.35; background: #f8fafc; }
+        .header { display: flex; justify-content: space-between; align-items: center; background: #0f172a; color: #fff; padding: 12px 16px; border-radius: 8px; border-bottom: 3px solid #0d9488; margin-bottom: 12px; }
+        .brand-title { font-size: 16px; font-weight: 800; color: #fff; margin: 0; }
+        .brand-sub { font-size: 10px; color: #5eead4; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+        .layout { display: grid; grid-template-columns: 1fr 1fr 200px; gap: 10px; }
+        .col-stack { display: flex; flex-direction: column; gap: 10px; }
+        .card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; background: #fff; }
+        .card-title { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #0b6b63; margin-bottom: 6px; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; }
+        .row { display: flex; justify-content: space-between; margin-bottom: 4px; gap: 8px; }
+        .label { color: #64748b; font-weight: 600; font-size: 10px; }
+        .val { font-weight: 700; color: #0f172a; text-align: right; font-family: monospace; font-size: 10px; }
+        .qr-panel { background: #0f172a; color: #fff; border: 2px solid #0d9488; border-radius: 10px; padding: 12px; text-align: center; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
+        .qr-box { background: #fff; padding: 8px; border-radius: 8px; display: inline-block; margin: 8px 0; }
+        .btn-print { background: #0B6B63; color: white; border: none; padding: 7px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 11px; margin-bottom: 10px; }
+        @media print { .no-print { display: none !important; } body { padding: 0; background: #fff; } }
     </style>
 </head>
 <body>
-    <div class="no-print" style="display: flex; justify-content: flex-end; gap: 8px;">
+    <div class="no-print" style="display: flex; justify-content: flex-end;">
         <button class="btn-print" onclick="window.print()">Print / Save as PDF</button>
     </div>
     <div class="header">
         <div>
-            <h1 class="brand-title">INDUS FIRE SAFETY - FIREFLOW</h1>
-            <div class="brand-sub">Vehicle Technical Passport - Official Technical Datasheet</div>
+            <div class="brand-sub">Indus Fire Safety Pvt. Ltd. // FireFlow Technical Passport</div>
+            <h1 class="brand-title">${cust?.name || 'Valued Client'}</h1>
         </div>
-        <div class="meta-right">
-            <div class="po-pill">PO: ${t.poNo || 'N/A'}</div>
-            <div>
-                ${wRem > 60
-                    ? `<span class="badge badge-active">${wRem}d Active OEM</span>`
-                    : wRem > 0
-                    ? `<span class="badge badge-expiring">${wRem}d Near Expiry</span>`
-                    : `<span class="badge badge-expired">Warranty Expired</span>`}
+        <div style="text-align:right; font-family:monospace;">
+            <div style="color:#5eead4; font-weight:700;">PO: ${t.poNo || 'N/A'}</div>
+            <div style="font-size:10px; color:#cbd5e1;">${warrantyStatusLabel}</div>
+        </div>
+    </div>
+    <div class="layout">
+        <div class="col-stack">
+            <div class="card">
+                <div class="card-title">01 // Client &amp; Operational Location</div>
+                <div class="row"><span class="label">Parent Company:</span><span class="val">${cust?.name || 'N/A'}</span></div>
+                <div class="row"><span class="label">Unit / Plant Site:</span><span class="val">${siteAddress}</span></div>
+                <div class="row"><span class="label">Site Officer:</span><span class="val">${siteOfficer}</span></div>
+                <div class="row"><span class="label">Site Contact:</span><span class="val">${siteContact}</span></div>
+                <div class="row"><span class="label">Cost Center:</span><span class="val">${t.costCenterNo || 'Pending Creation'}</span></div>
+            </div>
+            <div class="card">
+                <div class="card-title">03 // Vehicle &amp; Pump Engineering</div>
+                <div class="row"><span class="label">Tender Type:</span><span class="val">${t.tenderType || 'Fire Tender'}</span></div>
+                <div class="row"><span class="label">Chassis &amp; Model:</span><span class="val">${t.chassisMake || 'N/A'} ${t.modelNo || ''}</span></div>
+                <div class="row"><span class="label">Pump OEM &amp; LPM:</span><span class="val">${t.pumpMake || 'N/A'} (${t.pumpLpm || 'Std'} LPM)</span></div>
+                <div class="row"><span class="label">Pump Serial No:</span><span class="val">${t.pumpSrNo || 'N/A'}</span></div>
+                <div class="row"><span class="label">PTO Make / Ratio:</span><span class="val">${t.ptoMake || 'N/A'}${t.ptoRatio ? ' (' + t.ptoRatio + ')' : ''}</span></div>
+                <div class="row"><span class="label">PTO Serial No:</span><span class="val">${t.ptoSrNo || 'N/A'}</span></div>
+                <div class="row"><span class="label">Tanks (W / F):</span><span class="val">${t.waterCapacity || 0} L / ${t.foamCapacity || 0} L</span></div>
             </div>
         </div>
-    </div>
-    <div class="grid-2">
-        <div class="card">
-            <div class="card-title">1. Client &amp; Operational Location</div>
-            <div class="row"><span class="label">Parent Company:</span><span class="val">${cust?.name || 'N/A'}</span></div>
-            <div class="row"><span class="label">Unit / Plant Site:</span><span class="val">${siteAddress}</span></div>
-            <div class="row"><span class="label">Site Officer:</span><span class="val">${siteOfficer}</span></div>
-            <div class="row"><span class="label">Site Contact:</span><span class="val">${siteContact}</span></div>
-            <div class="row"><span class="label">Cost Center Code:</span><span class="val">${t.costCenterNo || 'Pending Creation'}</span></div>
-            <div class="row"><span class="label">Cost Center Status:</span><span class="val">${t.costCenterStatus || 'Not Generated'}</span></div>
+        <div class="col-stack">
+            <div class="card">
+                <div class="card-title">02 // Procurement &amp; Commercial</div>
+                <div class="row"><span class="label">PO Number:</span><span class="val">${t.poNo || 'N/A'}</span></div>
+                <div class="row"><span class="label">PO Date:</span><span class="val">${t.poDate ? formatDate(t.poDate) : 'Not Set'}</span></div>
+                <div class="row"><span class="label">OC Number:</span><span class="val">${t.ocNo || 'N/A'}</span></div>
+                <div class="row"><span class="label">Delivery Date:</span><span class="val">${t.deliveryDate ? formatDate(t.deliveryDate) : 'Not Set'}</span></div>
+                <div class="row"><span class="label">Financial Year:</span><span class="val">${fyLabel}</span></div>
+            </div>
+            <div class="card">
+                <div class="card-title">04 // Warranty, Insurance &amp; Audit</div>
+                <div class="row"><span class="label">Warranty Term:</span><span class="val">${t.warrantyMonths || 12} Months</span></div>
+                <div class="row"><span class="label">Warranty Expiry:</span><span class="val">${wExp ? formatDate(wExp) : 'N/A'}</span></div>
+                <div class="row"><span class="label">Insurance Co.:</span><span class="val">${t.insuranceCompany || 'No Policy Linked'}</span></div>
+                <div class="row"><span class="label">Policy Number:</span><span class="val">${t.insurancePolicyNo || 'N/A'}</span></div>
+                <div class="row"><span class="label">Training Status:</span><span class="val">${isTrained ? 'Certified Complete' : 'Pending Certification'}</span></div>
+                <div class="row"><span class="label">Service Tickets:</span><span class="val">${truckComplaints.length} Tickets</span></div>
+            </div>
         </div>
-        <div class="card">
-            <div class="card-title">2. Commercial &amp; Procurement Orders</div>
-            <div class="row"><span class="label">Purchase Order (PO):</span><span class="val">${t.poNo || 'N/A'}</span></div>
-            <div class="row"><span class="label">PO Date:</span><span class="val">${t.poDate ? formatDate(t.poDate) : 'Not Set'}</span></div>
-            <div class="row"><span class="label">Order Confirmation (OC):</span><span class="val">${t.ocNo || 'N/A'}</span></div>
-            <div class="row"><span class="label">OC Date:</span><span class="val">${t.ocDate ? formatDate(t.ocDate) : 'Not Set'}</span></div>
-            <div class="row"><span class="label">Delivery Date:</span><span class="val">${t.deliveryDate ? formatDate(t.deliveryDate) : 'Not Set'}</span></div>
+        <div class="qr-panel">
+            <div style="font-size:9px; font-weight:800; color:#5eead4; letter-spacing:0.08em;">SCAN TO OPEN CLIENT</div>
+            <div class="qr-box"><img src="${qrImgUrl}" width="150" height="150" alt="Client QR"/></div>
+            <div style="font-size:9px; color:#cbd5e1;">Scan with mobile camera to open this client &amp; vehicle directly in FireFlow.</div>
+            <div style="font-size:8px; color:#86efac; font-weight:700; margin-top:6px;">PO: ${t.poNo || 'N/A'}</div>
         </div>
-    </div>
-    <div class="grid-2">
-        <div class="card">
-            <div class="card-title">3. Vehicle &amp; Engineering Specifications</div>
-            <div class="row"><span class="label">Apparatus Type:</span><span class="val">${t.tenderType || 'Fire Tender'}</span></div>
-            <div class="row"><span class="label">Chassis Make:</span><span class="val">${t.chassisMake || 'N/A'}</span></div>
-            <div class="row"><span class="label">Chassis Model:</span><span class="val">${t.modelNo || 'N/A'}</span></div>
-            <div class="row"><span class="label">Chassis Number / VIN:</span><span class="val">${t.chassisNo || t.chassisSrNo || 'N/A'}</span></div>
-            <div class="row"><span class="label">Engine Number:</span><span class="val">${t.engineNo || 'N/A'}</span></div>
-            <div class="row"><span class="label">Pump OEM &amp; Output:</span><span class="val">${t.pumpMake || 'N/A'} - ${t.pumpLpm ? `${t.pumpLpm} LPM` : 'Standard'}</span></div>
-            <div class="row"><span class="label">Pump Serial No:</span><span class="val">${t.pumpSrNo || 'N/A'}</span></div>
-            <div class="row"><span class="label">PTO Make &amp; Ratio:</span><span class="val">${t.ptoMake || 'N/A'}${t.ptoRatio ? ` (${t.ptoRatio})` : ''}</span></div>
-            <div class="row"><span class="label">PTO Serial No:</span><span class="val">${t.ptoSrNo || 'N/A'}</span></div>
-            <div class="row"><span class="label">Water Capacity:</span><span class="val">${t.waterCapacity ? `${t.waterCapacity} Liters` : '0 L'}</span></div>
-            <div class="row"><span class="label">Foam Capacity:</span><span class="val">${t.foamCapacity ? `${t.foamCapacity} Liters` : '0 L'}</span></div>
-        </div>
-        <div class="card">
-            <div class="card-title">4. Warranty, Insurance &amp; Handover</div>
-            <div class="row"><span class="label">OEM Warranty Duration:</span><span class="val">${t.warrantyMonths || 12} Months</span></div>
-            <div class="row"><span class="label">Warranty Expiry Date:</span><span class="val">${wExp ? formatDate(wExp) : 'N/A'}</span></div>
-            <div class="row"><span class="label">Warranty Status:</span><span class="val">${wRem > 0 ? `${wRem} Days Remaining` : 'Expired'}</span></div>
-            <div class="row"><span class="label">Insurance Company:</span><span class="val">${t.insuranceCompany || 'No Policy Linked'}</span></div>
-            <div class="row"><span class="label">Policy Number:</span><span class="val">${t.insurancePolicyNo || 'N/A'}</span></div>
-            <div class="row"><span class="label">Policy Expiry Date:</span><span class="val">${t.insuranceExpiryDate ? formatDate(t.insuranceExpiryDate) : 'N/A'}</span></div>
-            <div class="row"><span class="label">Insurance Status:</span><span class="val">${iRem > 0 ? `${iRem} Days Remaining` : 'Expired'}</span></div>
-            <div class="row"><span class="label">Driver Training Status:</span><span class="val">${isTrained ? 'Certified Handover Complete' : 'Pending Certification'}</span></div>
-            <div class="row"><span class="label">Linked Service Tickets:</span><span class="val">${truckComplaints.length} Tickets Registered</span></div>
-        </div>
-    </div>
-    <div class="footer">
-        <div>FireFlow Technical Warranty Portal - Official Vehicle Asset Record</div>
-        <div>Generated: ${new Date().toLocaleDateString('en-GB')} ${new Date().toLocaleTimeString()}</div>
     </div>
 </body>
 </html>`;
