@@ -12881,8 +12881,8 @@ ON CONFLICT (id) DO NOTHING;`;
                 });
             }, [enriched, query, statusFilter]);
 
-            return (
-                <div className="fixed inset-0 z-[120] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onClick={onClose}>
+            const modalContent = (
+                <div className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onClick={onClose}>
                     <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
                         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
                             <div>
@@ -13002,6 +13002,7 @@ ON CONFLICT (id) DO NOTHING;`;
                     </div>
                 </div>
             );
+            return typeof document !== 'undefined' && document.body ? ReactDOM.createPortal(modalContent, document.body) : modalContent;
         };
 
         // ── CUSTOMIZABLE DEFECT CATEGORY MANAGEMENT MODAL ──
@@ -13180,6 +13181,7 @@ ON CONFLICT (id) DO NOTHING;`;
                     </div>
                 </div>
             );
+            return typeof document !== 'undefined' && document.body ? ReactDOM.createPortal(modalContent, document.body) : modalContent;
         };
 
         // ── CAPA ROOT CAUSE ANALYTICS & GRAPHICAL REPORTS (CUSTOMIZABLE BREAKDOWN) ──
