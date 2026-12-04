@@ -12845,6 +12845,165 @@ ON CONFLICT (id) DO NOTHING;`;
             );
         };
 
+        // ── CAPA COMPLAINT LINKING MODAL ──
+        const CapaComplaintLinkModal = ({ complaints = [], customers = [], trucks = [], selectedComplaintIds = [], onToggleComplaint, onClose }) => {
+            const [query, setQuery] = useState('');
+            const [statusFilter, setStatusFilter] = useState('ALL');
+
+            const enriched = useMemo(() => {
+                return (complaints || []).map(c => {
+                    const trk = (trucks || []).find(t => t.id === c.truckId) || null;
+                    const cust = (trk && (customers || []).find(cu => cu.id === trk.customerId))
+                        || (customers || []).find(cu => cu.id === c.customerId)
+                        || null;
+                    const isSelected = (selectedComplaintIds || []).includes(c.id) || (selectedComplaintIds || []).includes(c.complaintId);
+                    return { c, trk, cust, isSelected };
+                });
+            }, [complaints, trucks, customers, selectedComplaintIds]);
+
+            const filtered = useMemo(() => {
+                const q = query.trim().toLowerCase();
+                return enriched.filter(({ c, trk, cust }) => {
+                    if (statusFilter !== 'ALL' && String(c.status || '').toUpperCase() !== statusFilter) return false;
+                    if (!q) return true;
+                    const hay = [
+                        c.complaintId,
+                        c.description,
+                        c.category,
+                        c.status,
+                        cust?.name,
+                        trk?.poNo,
+                        trk?.chassisNo,
+                        trk?.vehicleNumber,
+                        trk?.plantSite
+                    ].filter(Boolean).join(' ').toLowerCase();
+                    return hay.includes(q);
+                });
+            }, [enriched, query, statusFilter]);
+
+            return (
+                <div className="fixed inset-0 z-[120] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onClick={onClose}>
+                    <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+                        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                            <div>
+                                <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 flex items-center gap-2">
+                                    <Icon name="link-2" size={16} className="text-indigo-600" />
+                                    Search &amp; Attach Customer Support Tickets
+                                </h3>
+                                <p className="text-[11px] font-semibold text-slate-500 mt-0.5">
+                                    {(selectedComplaintIds || []).length} ticket(s) attached to this CAPA
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                className="w-8 h-8 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-slate-900 flex items-center justify-center font-black cursor-pointer"
+                            >
+                                &times;
+                            </button>
+                        </div>
+
+                        <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row gap-2.5 bg-white">
+                            <div className="relative flex-1">
+                                <Icon name="search" size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                                <input
+                                    type="text"
+                                    value={query}
+                                    onChange={e => setQuery(e.target.value)}
+                                    autoFocus
+                                    placeholder="Search by Ticket ID, Client, PO No, Chassis, Category, or Symptom..."
+                                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
+                                />
+                            </div>
+                            <select
+                                value={statusFilter}
+                                onChange={e => setStatusFilter(e.target.value)}
+                                className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-slate-50 outline-none focus:ring-2 focus:ring-indigo-500"
+                            >
+                                <option value="ALL">All Statuses ({enriched.length})</option>
+                                <option value="OPEN">Open</option>
+                                <option value="IN PROGRESS">In Progress</option>
+                                <option value="RESOLVED">Resolved</option>
+                                <option value="CLOSED">Closed</option>
+                            </select>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto p-4 space-y-2.5 bg-slate-50/40">
+                            {filtered.length === 0 ? (
+                                <div className="p-8 text-center bg-white rounded-2xl border border-dashed border-slate-200">
+                                    <p className="text-xs font-bold text-slate-500 uppercase">No matching customer complaints found.</p>
+                                </div>
+                            ) : (
+                                filtered.map(({ c, trk, cust, isSelected }) => (
+                                    <div
+                                        key={c.id}
+                                        onClick={() => onToggleComplaint && onToggleComplaint(c.id)}
+                                        className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
+                                            isSelected
+                                                ? 'bg-indigo-50/80 border-indigo-400 shadow-xs'
+                                                : 'bg-white border-slate-200 hover:border-indigo-300 hover:bg-slate-50/60'
+                                        }`}
+                                    >
+                                        <div className="min-w-0 flex-1 space-y-1">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="text-xs font-black text-indigo-700">{c.complaintId || c.id}</span>
+                                                <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-slate-100 text-slate-700">
+                                                    {c.status || 'Open'}
+                                                </span>
+                                                {c.category && (
+                                                    <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-amber-50 text-amber-700">
+                                                        {c.category}
+                                                    </span>
+                                                )}
+                                                {trk?.poNo && (
+                                                    <span className="text-[10px] font-extrabold text-blue-600 uppercase">
+                                                        PO: {trk.poNo}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <p className="text-xs font-black text-slate-900 uppercase truncate">
+                                                {cust?.name || 'Customer Organization'}
+                                            </p>
+                                            <p className="text-[11px] text-slate-600 font-medium line-clamp-2 leading-relaxed">
+                                                {c.description || 'No description provided.'}
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={e => {
+                                                e.stopPropagation();
+                                                onToggleComplaint && onToggleComplaint(c.id);
+                                            }}
+                                            className={`shrink-0 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider cursor-pointer ${
+                                                isSelected
+                                                    ? 'bg-indigo-600 text-white'
+                                                    : 'bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-700'
+                                            }`}
+                                        >
+                                            {isSelected ? 'Attached' : '+ Attach'}
+                                        </button>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+
+                        <div className="px-6 py-3.5 border-t border-slate-100 bg-white flex items-center justify-between">
+                            <span className="text-[11px] font-bold text-slate-500">
+                                Showing {filtered.length} of {enriched.length} support tickets
+                            </span>
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+                            >
+                                Done
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
         // ── CUSTOMIZABLE DEFECT CATEGORY MANAGEMENT MODAL ──
         const CapaCategoryManageModal = ({ categories, onSaveCategories, onClose, capas }) => {
             const [cats, setCats] = useState([...categories]);
