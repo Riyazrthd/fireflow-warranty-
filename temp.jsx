@@ -25968,201 +25968,161 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         </div>
                                     </div>
 
-                                    {/* ── 2. ENTERPRISE OMNI-SEARCH & ACTION TOOLBAR ── */}
-                                    <div className="bg-white p-2.5 sm:p-3 rounded-xl border border-slate-200/90 shadow-2xs space-y-2">
-                                        {/* Row 1: Search, Dropdown Filters & View Switcher */}
-                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                                            {/* Search & Filter Inputs in single non-wrapping line */}
-                                            <div className="flex items-center gap-2 flex-nowrap min-w-0 flex-1">
-                                                {/* Omni Search Box */}
-                                                <div className="relative flex-1 sm:flex-initial sm:w-44 lg:w-48 xl:w-56 shrink min-w-[130px]">
-                                                    <input
-                                                        type="text"
-                                                        value={fleetSearch}
-                                                        onChange={e => setFleetSearch(e.target.value)}
-                                                        placeholder="Search fleet..."
-                                                        className="w-full h-8.5 pl-8 pr-7 border border-slate-200 rounded-lg text-xs font-medium text-slate-800 placeholder-slate-400 outline-none focus:border-[#0B6B63] focus:ring-1 focus:ring-[#0B6B63] transition-all bg-white box-border"
-                                                    />
-                                                    <div className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-                                                        <Icon name="search" size={13}/>
-                                                    </div>
-                                                    {fleetSearch && (
-                                                        <button
-                                                            onClick={() => setFleetSearch('')}
-                                                            title="Clear search"
-                                                            aria-label="Clear search"
-                                                            className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded cursor-pointer"
-                                                        >
-                                                            <Icon name="x" size={12}/>
-                                                        </button>
-                                                    )}
+                                    {/* ── 2. COMPACT SINGLE-ROW SEARCH & ACTION TOOLBAR ── */}
+                                    <div className="bg-white p-2 rounded-xl border border-slate-200/90 shadow-2xs flex flex-wrap xl:flex-nowrap items-center justify-between gap-2">
+                                        {/* Left: Search & Filter Inputs */}
+                                        <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap min-w-0 flex-1">
+                                            {/* Omni Search Box */}
+                                            <div className="relative flex-1 min-w-[140px] max-w-[230px]">
+                                                <input
+                                                    type="text"
+                                                    value={fleetSearch}
+                                                    onChange={e => setFleetSearch(e.target.value)}
+                                                    placeholder="Search fleet..."
+                                                    className="w-full h-8 pl-7 pr-6 border border-slate-200 rounded-lg text-xs font-medium text-slate-800 placeholder-slate-400 outline-none focus:border-[#0B6B63] focus:ring-1 focus:ring-[#0B6B63] transition-all bg-white box-border"
+                                                />
+                                                <div className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                                                    <Icon name="search" size={12.5}/>
                                                 </div>
-
-                                                {/* Customer Dropdown */}
-                                                <select
-                                                    value={fleetCustomerFilter}
-                                                    onChange={e => setFleetCustomerFilter(e.target.value)}
-                                                    className="h-8.5 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium outline-none focus:border-[#0B6B63] cursor-pointer w-32 sm:w-36 truncate shrink-0 box-border"
-                                                >
-                                                    <option value="All">All Clients ({customers.length})</option>
-                                                    {customers.map(c => (
-                                                        <option key={c.id} value={c.id}>{c.name}</option>
-                                                    ))}
-                                                </select>
-
-                                                {/* Tender Type Dropdown */}
-                                                <select
-                                                    value={fleetTypeFilter}
-                                                    onChange={e => setFleetTypeFilter(e.target.value)}
-                                                    className="h-8.5 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium outline-none focus:border-[#0B6B63] cursor-pointer w-32 sm:w-36 truncate shrink-0 box-border"
-                                                >
-                                                    <option value="All">All Tender Types</option>
-                                                    {tenderTypes.map(t => (
-                                                        <option key={t} value={t}>{t}</option>
-                                                    ))}
-                                                </select>
-
-                                                {/* Financial Year Dropdown */}
-                                                <select
-                                                    value={fleetFyFilter}
-                                                    onChange={e => setFleetFyFilter(e.target.value)}
-                                                    className="h-8.5 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium outline-none focus:border-[#0B6B63] cursor-pointer w-32 sm:w-36 truncate shrink-0 box-border"
-                                                >
-                                                    <option value="All">All FY ({trucks.length})</option>
-                                                    {fleetFyStats.map(item => (
-                                                        <option key={item.fy} value={item.fy}>{item.fy} ({item.count})</option>
-                                                    ))}
-                                                </select>
-
-                                                {/* Reset Filters Pill */}
-                                                {activeFilterCount > 0 && (
+                                                {fleetSearch && (
                                                     <button
-                                                        onClick={() => {
-                                                            setFleetSearch('');
-                                                            setFleetWarrantyFilter('All');
-                                                            setFleetCustomerFilter('All');
-                                                            setFleetTypeFilter('All');
-                                                            setFleetCommissionFilter('All');
-                                                            setFleetFyFilter('All');
-                                                        }}
-                                                        className="h-8.5 px-2 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0 box-border"
-                                                        title="Reset all search and filtering criteria"
+                                                        onClick={() => setFleetSearch('')}
+                                                        title="Clear search"
+                                                        aria-label="Clear search"
+                                                        className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded cursor-pointer"
                                                     >
-                                                        <Icon name="x" size={11.5}/>
-                                                        <span>Reset ({activeFilterCount})</span>
+                                                        <Icon name="x" size={11}/>
                                                     </button>
                                                 )}
                                             </div>
 
+                                            {/* Customer Dropdown */}
+                                            <select
+                                                value={fleetCustomerFilter}
+                                                onChange={e => setFleetCustomerFilter(e.target.value)}
+                                                className="h-8 px-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium outline-none focus:border-[#0B6B63] cursor-pointer w-28 sm:w-32 truncate shrink-0 box-border"
+                                            >
+                                                <option value="All">All Clients ({customers.length})</option>
+                                                {customers.map(c => (
+                                                    <option key={c.id} value={c.id}>{c.name}</option>
+                                                ))}
+                                            </select>
+
+                                            {/* Tender Type Dropdown */}
+                                            <select
+                                                value={fleetTypeFilter}
+                                                onChange={e => setFleetTypeFilter(e.target.value)}
+                                                className="h-8 px-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium outline-none focus:border-[#0B6B63] cursor-pointer w-28 sm:w-32 truncate shrink-0 box-border"
+                                            >
+                                                <option value="All">All Types</option>
+                                                {tenderTypes.map(t => (
+                                                    <option key={t} value={t}>{t}</option>
+                                                ))}
+                                            </select>
+
+                                            {/* Financial Year Dropdown */}
+                                            <select
+                                                value={fleetFyFilter}
+                                                onChange={e => setFleetFyFilter(e.target.value)}
+                                                className="h-8 px-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium outline-none focus:border-[#0B6B63] cursor-pointer w-24 sm:w-28 truncate shrink-0 box-border"
+                                            >
+                                                <option value="All">All FY ({trucks.length})</option>
+                                                {fleetFyStats.map(item => (
+                                                    <option key={item.fy} value={item.fy}>{item.fy} ({item.count})</option>
+                                                ))}
+                                            </select>
+
+                                            {/* Reset Filters Pill */}
+                                            {activeFilterCount > 0 && (
+                                                <button
+                                                    onClick={() => {
+                                                        setFleetSearch('');
+                                                        setFleetWarrantyFilter('All');
+                                                        setFleetCustomerFilter('All');
+                                                        setFleetTypeFilter('All');
+                                                        setFleetCommissionFilter('All');
+                                                        setFleetFyFilter('All');
+                                                    }}
+                                                    className="h-8 px-2 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0 box-border"
+                                                    title="Reset all search and filtering criteria"
+                                                >
+                                                    <Icon name="x" size={11}/>
+                                                    <span>Reset ({activeFilterCount})</span>
+                                                </button>
+                                            )}
+                                        </div>
+
+                                        {/* Right: Staged + View Toggle + Export + Add Vehicle */}
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            {deliverySubmissions.filter(s => s.status === 'Pending Approval').length > 0 && (
+                                                <button
+                                                    onClick={() => setShowPendingSubmissionsModal(true)}
+                                                    className="h-8 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 px-2 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                                                >
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                                                    <span>{deliverySubmissions.filter(s => s.status === 'Pending Approval').length} Staged</span>
+                                                </button>
+                                            )}
+
                                             {/* View Mode Toggle (Cards vs Table) */}
-                                            <div className="hidden sm:flex items-center h-8.5 bg-slate-100 p-0.5 rounded-lg border border-slate-200/90 shrink-0 self-end sm:self-auto box-border">
+                                            <div className="hidden sm:flex items-center h-8 bg-slate-100 p-0.5 rounded-lg border border-slate-200/90 shrink-0 box-border">
                                                 <button
                                                     onClick={() => setFleetViewMode('cards')}
-                                                    className={`h-full px-2.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                                                    className={`h-full px-2 rounded-md text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
                                                         fleetViewMode === 'cards'
                                                             ? 'bg-white text-slate-800 shadow-2xs'
                                                             : 'text-slate-500 hover:text-slate-800'
                                                     }`}
                                                     title="Compact Card View"
                                                 >
-                                                    <Icon name="layout-grid" size={12}/>
+                                                    <Icon name="layout-grid" size={11.5}/>
                                                     <span>Cards</span>
                                                 </button>
                                                 <button
                                                     onClick={() => setFleetViewMode('table')}
-                                                    className={`h-full px-2.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                                                    className={`h-full px-2 rounded-md text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
                                                         fleetViewMode === 'table'
                                                             ? 'bg-white text-slate-800 shadow-2xs'
                                                             : 'text-slate-500 hover:text-slate-800'
                                                     }`}
                                                     title="Detailed Table View"
                                                 >
-                                                    <Icon name="table" size={12}/>
+                                                    <Icon name="table" size={11.5}/>
                                                     <span>Table</span>
                                                 </button>
                                             </div>
-                                        </div>
 
-                                        {/* Row 2: Coverage Status Segmented Sub-Cards & Action Buttons */}
-                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                                            {/* Sub-cards / Filter Pills */}
-                                            <div className="flex items-center gap-1.5 flex-nowrap min-w-0">
-                                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mr-0.5 flex items-center gap-1 shrink-0">
-                                                    COVERAGE:
-                                                </span>
-                                                {[
-                                                    { id: 'All', label: 'All Fleet', count: trucks.length },
-                                                    { id: 'Active', label: 'Active OEM', count: fleetKpis.active, dot: 'bg-emerald-500' },
-                                                    { id: 'Expiring', label: 'Expiring', count: fleetKpis.expiring, dot: 'bg-amber-500' },
-                                                    { id: 'Expired', label: 'Expired', count: fleetKpis.expired, dot: 'bg-slate-400' }
-                                                ].map(chip => {
-                                                    const isSelected = fleetWarrantyFilter === chip.id;
-                                                    return (
-                                                        <button
-                                                            key={chip.id}
-                                                            onClick={() => setFleetWarrantyFilter(chip.id)}
-                                                            className={`h-7 px-2 sm:px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
-                                                                isSelected 
-                                                                    ? 'bg-slate-900 text-white shadow-2xs' 
-                                                                    : 'bg-slate-100/90 hover:bg-slate-200/80 text-slate-700'
-                                                            }`}
-                                                        >
-                                                            {chip.dot && <span className={`w-1.5 h-1.5 rounded-full ${chip.dot} shrink-0`}></span>}
-                                                            <span>{chip.label}</span>
-                                                            <span className={`ml-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold leading-none ${
-                                                                isSelected ? 'bg-slate-800 text-slate-200' : 'bg-slate-200/90 text-slate-700'
-                                                            }`}>
-                                                                {chip.count}
-                                                            </span>
-                                                        </button>
-                                                    );
-                                                })}
-                                            </div>
+                                            {/* Export CSV */}
+                                            <button
+                                                onClick={exportFleetToCsv}
+                                                className="h-8 px-2.5 rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold flex items-center gap-1 transition-all cursor-pointer active:scale-98 shrink-0"
+                                                title="Export active filtered fleet dataset to CSV"
+                                            >
+                                                <Icon name="download" size={12} className="text-slate-500"/>
+                                                <span>CSV</span>
+                                            </button>
 
-                                            {/* Actions Cluster (Export CSV + Add Vehicle) */}
-                                            <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
-                                                {deliverySubmissions.filter(s => s.status === 'Pending Approval').length > 0 && (
-                                                    <button
-                                                        onClick={() => setShowPendingSubmissionsModal(true)}
-                                                        className="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
-                                                    >
-                                                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                                                        <span>{deliverySubmissions.filter(s => s.status === 'Pending Approval').length} Staged</span>
-                                                    </button>
-                                                )}
-
-                                                {/* Export CSV (Secondary Outline) */}
-                                                <button
-                                                    onClick={exportFleetToCsv}
-                                                    className="h-8 px-2.5 rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer active:scale-98 shadow-2xs shrink-0"
-                                                    title="Export active filtered fleet dataset to CSV"
-                                                >
-                                                    <Icon name="download" size={12.5} className="text-slate-500"/>
-                                                    <span>Export CSV</span>
-                                                </button>
-
-                                                {/* Add Vehicle (Primary Solid Brand) */}
-                                                <button
-                                                    onClick={() => {
-                                                        setEditingTruck(null);
-                                                        setNewTrk({
-                                                            customerId: '', poNo: '', poDate: '', ocNo: '', ocDate: '',
-                                                            costCenterNo: '', tenderType: '', pumpMake: '', pumpLpm: '', pumpSrNo: '',
-                                                            ptoMake: '', ptoRatio: '', ptoSrNo: '',
-                                                            foamCapacity: '', waterCapacity: '', chassisMake: '', modelNo: '',
-                                                            deliveryDate: '', warrantyMonths: 12, insurancePolicyNo: '', insuranceCompany: '',
-                                                            insuranceExpiryDate: '', costCenterStatus: 'Not Generated', poAtGlanceGeneratedAt: null,
-                                                            submittedToAccountsAt: null, costCenterCreatedAt: null
-                                                        });
-                                                        setShowTruckModal(true);
-                                                    }}
-                                                    className="h-8 px-3 rounded-lg bg-[#0B6B63] hover:bg-[#09544E] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-98 shrink-0"
-                                                    title="Directly add a new commissioned vehicle record"
-                                                >
-                                                    <Icon name="plus" size={13}/>
-                                                    <span>Add Vehicle</span>
-                                                </button>
-                                            </div>
+                                            {/* Add Vehicle */}
+                                            <button
+                                                onClick={() => {
+                                                    setEditingTruck(null);
+                                                    setNewTrk({
+                                                        customerId: '', poNo: '', poDate: '', ocNo: '', ocDate: '',
+                                                        costCenterNo: '', tenderType: '', pumpMake: '', pumpLpm: '', pumpSrNo: '',
+                                                        ptoMake: '', ptoRatio: '', ptoSrNo: '',
+                                                        foamCapacity: '', waterCapacity: '', chassisMake: '', modelNo: '',
+                                                        deliveryDate: '', warrantyMonths: 12, insurancePolicyNo: '', insuranceCompany: '',
+                                                        insuranceExpiryDate: '', costCenterStatus: 'Not Generated', poAtGlanceGeneratedAt: null,
+                                                        submittedToAccountsAt: null, costCenterCreatedAt: null
+                                                    });
+                                                    setShowTruckModal(true);
+                                                }}
+                                                className="h-8 px-2.5 rounded-lg bg-[#0B6B63] hover:bg-[#09544E] text-white text-[11px] font-bold flex items-center gap-1 shadow-xs transition-all cursor-pointer active:scale-98 shrink-0"
+                                                title="Directly add a new commissioned vehicle record"
+                                            >
+                                                <Icon name="plus" size={12.5}/>
+                                                <span>Add Vehicle</span>
+                                            </button>
                                         </div>
                                     </div>
 
