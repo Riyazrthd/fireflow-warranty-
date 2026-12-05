@@ -87,6 +87,32 @@
         .animate-slide-in { animation: slideInFromRight 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
         .fade-up { animation: fadeUp 0.25s ease both; }
         .slide-in-right { animation: slideInRight 0.25s ease both; }
+        @keyframes batterySweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(220%); } }
+        .hitech-battery-fill {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            pointer-events: none;
+            overflow: hidden;
+            transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+            z-index: 0;
+        }
+        .hitech-battery-fill::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-image: repeating-linear-gradient(90deg, transparent 0px, transparent 22px, rgba(255, 255, 255, 0.55) 22px, rgba(255, 255, 255, 0.55) 23px);
+        }
+        .hitech-battery-fill::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 45%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+            animation: batterySweep 3.2s ease-in-out infinite;
+        }
         
         /* Modern Thin Scrollbars (6px width, #CBD5E1 thumb, 999px radius) */
         * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }

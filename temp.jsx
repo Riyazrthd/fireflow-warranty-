@@ -25855,18 +25855,19 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         {/* Card 1: Total Fleet Assets */}
                                         <div 
                                             onClick={() => { setFleetWarrantyFilter('All'); setFleetCommissionFilter('All'); }}
-                                            className={`bg-white px-3 py-2 rounded-lg border transition-all cursor-pointer shadow-2xs group flex flex-col justify-between hover:border-slate-300 ${
+                                            className={`relative overflow-hidden bg-white px-3 py-2 rounded-lg border transition-all cursor-pointer shadow-2xs group flex flex-col justify-between hover:border-slate-300 ${
                                                 fleetWarrantyFilter === 'All' && fleetCommissionFilter === 'All'
-                                                    ? 'border-indigo-400 ring-1 ring-indigo-400/25 bg-indigo-50/10'
+                                                    ? 'border-indigo-400 ring-1 ring-indigo-400/25'
                                                     : 'border-slate-200/80'
                                             }`}
                                             title="View entire registered fleet"
                                         >
-                                            <div className="flex items-center justify-between gap-1">
+                                            <div className="hitech-battery-fill bg-gradient-to-r from-indigo-500/5 via-indigo-500/10 to-indigo-500/15" style={{ width: '100%' }} />
+                                            <div className="relative z-10 flex items-center justify-between gap-1">
                                                 <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider truncate">Fleet Registered</span>
                                                 <Icon name="truck" size={13} className="text-indigo-600 shrink-0"/>
                                             </div>
-                                            <div className="mt-1 flex items-baseline justify-between gap-1">
+                                            <div className="relative z-10 mt-1 flex items-baseline justify-between gap-1">
                                                 <div className="flex items-baseline gap-1">
                                                     <span className="text-lg font-bold font-mono text-slate-900 leading-none">{fleetKpis.total}</span>
                                                     <span className="text-[10px] font-medium text-slate-400">units</span>
@@ -25878,18 +25879,19 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         {/* Card 2: In OEM Warranty */}
                                         <div 
                                             onClick={() => setFleetWarrantyFilter(fleetWarrantyFilter === 'Active' ? 'All' : 'Active')}
-                                            className={`bg-white px-3 py-2 rounded-lg border transition-all cursor-pointer shadow-2xs group flex flex-col justify-between ${
+                                            className={`relative overflow-hidden bg-white px-3 py-2 rounded-lg border transition-all cursor-pointer shadow-2xs group flex flex-col justify-between ${
                                                 fleetWarrantyFilter === 'Active' 
-                                                    ? 'border-emerald-500 ring-1 ring-emerald-500/25 bg-emerald-50/10' 
+                                                    ? 'border-emerald-500 ring-1 ring-emerald-500/25' 
                                                     : 'border-slate-200/80 hover:border-emerald-300'
                                             }`}
                                             title="Click to filter units with active OEM coverage"
                                         >
-                                            <div className="flex items-center justify-between gap-1">
+                                            <div className="hitech-battery-fill bg-gradient-to-r from-emerald-500/5 via-emerald-500/12 to-emerald-500/20 border-r-2 border-emerald-400/50" style={{ width: `${fleetKpis.activeRatio}%` }} />
+                                            <div className="relative z-10 flex items-center justify-between gap-1">
                                                 <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider truncate">In OEM Warranty</span>
                                                 <Icon name="shield-check" size={13} className="text-emerald-600 shrink-0"/>
                                             </div>
-                                            <div className="mt-1 flex items-baseline justify-between gap-1">
+                                            <div className="relative z-10 mt-1 flex items-baseline justify-between gap-1">
                                                 <div className="flex items-baseline gap-1">
                                                     <span className="text-lg font-bold font-mono text-emerald-700 leading-none">{fleetKpis.active}</span>
                                                     <span className="text-[10px] font-bold font-mono text-emerald-600">({fleetKpis.activeRatio}%)</span>
@@ -25901,18 +25903,19 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         {/* Card 3: Near Expiry (<=60d) */}
                                         <div 
                                             onClick={() => setFleetWarrantyFilter(fleetWarrantyFilter === 'Expiring' ? 'All' : 'Expiring')}
-                                            className={`bg-white px-3 py-2 rounded-lg border transition-all cursor-pointer shadow-2xs group flex flex-col justify-between ${
+                                            className={`relative overflow-hidden bg-white px-3 py-2 rounded-lg border transition-all cursor-pointer shadow-2xs group flex flex-col justify-between ${
                                                 fleetWarrantyFilter === 'Expiring' 
-                                                    ? 'border-amber-500 ring-1 ring-amber-500/25 bg-amber-50/10' 
+                                                    ? 'border-amber-500 ring-1 ring-amber-500/25' 
                                                     : 'border-slate-200/80 hover:border-amber-300'
                                             }`}
                                             title="Click to filter units requiring warranty renewal or AMC discussions"
                                         >
-                                            <div className="flex items-center justify-between gap-1">
+                                            <div className="hitech-battery-fill bg-gradient-to-r from-amber-500/5 via-amber-500/12 to-amber-500/20 border-r-2 border-amber-400/50" style={{ width: `${fleetKpis.total ? Math.round((fleetKpis.expiring / fleetKpis.total) * 100) : 0}%` }} />
+                                            <div className="relative z-10 flex items-center justify-between gap-1">
                                                 <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider truncate">Near Expiry (&le;60d)</span>
                                                 <Icon name="alert-triangle" size={13} className="text-amber-600 shrink-0"/>
                                             </div>
-                                            <div className="mt-1 flex items-baseline justify-between gap-1">
+                                            <div className="relative z-10 mt-1 flex items-baseline justify-between gap-1">
                                                 <div className="flex items-baseline gap-1">
                                                     <span className="text-lg font-bold font-mono text-amber-800 leading-none">{fleetKpis.expiring}</span>
                                                     <span className="text-[10px] font-medium text-amber-700">units</span>
@@ -25924,18 +25927,19 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         {/* Card 4: Warranty Expired */}
                                         <div 
                                             onClick={() => setFleetWarrantyFilter(fleetWarrantyFilter === 'Expired' ? 'All' : 'Expired')}
-                                            className={`bg-white px-3 py-2 rounded-lg border transition-all cursor-pointer shadow-2xs group flex flex-col justify-between ${
+                                            className={`relative overflow-hidden bg-white px-3 py-2 rounded-lg border transition-all cursor-pointer shadow-2xs group flex flex-col justify-between ${
                                                 fleetWarrantyFilter === 'Expired' 
-                                                    ? 'border-slate-600 ring-1 ring-slate-500/25 bg-slate-50' 
+                                                    ? 'border-slate-600 ring-1 ring-slate-500/25' 
                                                     : 'border-slate-200/80 hover:border-slate-400'
                                             }`}
                                             title="Click to filter post-warranty fleet units"
                                         >
-                                            <div className="flex items-center justify-between gap-1">
+                                            <div className="hitech-battery-fill bg-gradient-to-r from-slate-400/5 via-slate-400/12 to-rose-400/15 border-r-2 border-slate-400/50" style={{ width: `${fleetKpis.total ? Math.round((fleetKpis.expired / fleetKpis.total) * 100) : 0}%` }} />
+                                            <div className="relative z-10 flex items-center justify-between gap-1">
                                                 <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider truncate">Warranty Expired</span>
                                                 <Icon name="clock" size={13} className="text-slate-500 shrink-0"/>
                                             </div>
-                                            <div className="mt-1 flex items-baseline justify-between gap-1">
+                                            <div className="relative z-10 mt-1 flex items-baseline justify-between gap-1">
                                                 <div className="flex items-baseline gap-1">
                                                     <span className="text-lg font-bold font-mono text-slate-700 leading-none">{fleetKpis.expired}</span>
                                                     <span className="text-[10px] font-medium text-slate-400">units</span>
@@ -25947,18 +25951,19 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         {/* Card 5: Commissioning & Training */}
                                         <div 
                                             onClick={() => setFleetCommissionFilter(fleetCommissionFilter === 'Certified' ? 'All' : 'Certified')}
-                                            className={`bg-white px-3 py-2 rounded-lg border transition-all cursor-pointer shadow-2xs group flex flex-col justify-between col-span-2 sm:col-span-1 ${
+                                            className={`relative overflow-hidden bg-white px-3 py-2 rounded-lg border transition-all cursor-pointer shadow-2xs group flex flex-col justify-between col-span-2 sm:col-span-1 ${
                                                 fleetCommissionFilter === 'Certified' 
-                                                    ? 'border-purple-500 ring-1 ring-purple-500/25 bg-purple-50/10' 
+                                                    ? 'border-purple-500 ring-1 ring-purple-500/25' 
                                                     : 'border-slate-200/80 hover:border-purple-300'
                                             }`}
                                             title="Click to filter units with finalized commissioning & driver training"
                                         >
-                                            <div className="flex items-center justify-between gap-1">
+                                            <div className="hitech-battery-fill bg-gradient-to-r from-purple-500/5 via-purple-500/12 to-purple-500/20 border-r-2 border-purple-400/50" style={{ width: `${fleetKpis.trainingRatio}%` }} />
+                                            <div className="relative z-10 flex items-center justify-between gap-1">
                                                 <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider truncate">Commissioning</span>
                                                 <Icon name="award" size={13} className="text-purple-600 shrink-0"/>
                                             </div>
-                                            <div className="mt-1 flex items-baseline justify-between gap-1">
+                                            <div className="relative z-10 mt-1 flex items-baseline justify-between gap-1">
                                                 <div className="flex items-baseline gap-1">
                                                     <span className="text-lg font-bold font-mono text-purple-700 leading-none">{fleetKpis.trainingDone}</span>
                                                     <span className="text-[10px] font-bold font-mono text-purple-600">({fleetKpis.trainingRatio}%)</span>
@@ -26141,15 +26146,32 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                 const isTrained = cert && (cert.status === 'Finalized' || cert.status === 'Completed' || cert.isFinalized);
                                                 const truckComplaints = complaints.filter(c => c.truckId === t.id);
 
+                                                const startMs = t.deliveryDate ? new Date(t.deliveryDate).getTime() : NaN;
+                                                const expMs = wExp ? new Date(wExp).getTime() : NaN;
+                                                const totalWarrantyDays = (!isNaN(startMs) && !isNaN(expMs) && expMs > startMs)
+                                                    ? Math.max(1, Math.round((expMs - startMs) / 86400000))
+                                                    : Math.max(1, Math.round((Number(t.warrantyMonths) || 12) * 30.4375));
+                                                const warrantyLapsePct = wRem <= 0
+                                                    ? 100
+                                                    : Math.min(100, Math.max(0, Math.round(((totalWarrantyDays - wRem) / totalWarrantyDays) * 100)));
+                                                const batteryFillClass = wRem > 60
+                                                    ? 'bg-gradient-to-r from-emerald-500/[0.04] via-teal-500/[0.08] to-emerald-500/[0.14] border-r-2 border-emerald-400/55'
+                                                    : wRem > 0
+                                                        ? 'bg-gradient-to-r from-amber-500/[0.05] via-orange-400/[0.10] to-amber-500/[0.16] border-r-2 border-amber-400/65'
+                                                        : 'bg-gradient-to-r from-slate-400/[0.05] via-slate-400/[0.08] to-rose-400/[0.11] border-r-2 border-rose-300/60';
+
                                                 return (
                                                     <div 
                                                         key={t.id}
                                                         onClick={() => setSelectedVehicleDetail(t)}
-                                                        className="bg-white rounded-xl border border-slate-200/90 p-3 sm:p-3.5 shadow-2xs hover:border-[#0B6B63] hover:shadow-md transition-all cursor-pointer group flex flex-col justify-between space-y-2 relative"
-                                                        title="Click to expand full vehicle technical passport and download details"
+                                                        className="relative overflow-hidden bg-white rounded-xl border border-slate-200/90 p-3 sm:p-3.5 shadow-2xs hover:border-[#0B6B63] hover:shadow-md transition-all cursor-pointer group flex flex-col justify-between space-y-2"
+                                                        title={`Warranty Lapsed: ${warrantyLapsePct}% — Click to expand full vehicle technical passport`}
                                                     >
+                                                        {/* Hi-Tech Battery-Style Warranty Lapse Background Fill */}
+                                                        <div className={`hitech-battery-fill ${batteryFillClass}`} style={{ width: `${warrantyLapsePct}%` }} />
+
                                                         {/* Row 1: Company Name & PO Badge */}
-                                                        <div className="flex items-center justify-between gap-3 min-w-0">
+                                                        <div className="relative z-10 flex items-center justify-between gap-3 min-w-0">
                                                             <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                                                 <div className="w-7 h-7 rounded-lg bg-teal-50 text-[#0B6B63] border border-teal-100/90 flex items-center justify-center font-bold text-[11px] shrink-0 font-mono">
                                                                     {initials}
@@ -26177,7 +26199,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                             const sitePhone = subMatch?.phone || t.phone || custObj?.phone || '';
                                                             if (!siteAddress && !siteOfficer) return null;
                                                             return (
-                                                                <div className="flex items-center gap-2 text-[11px] text-slate-600 bg-slate-50/80 px-2 py-1 rounded-md border border-slate-100/90 min-w-0 flex-wrap">
+                                                                <div className="relative z-10 flex items-center gap-2 text-[11px] text-slate-600 bg-white/75 px-2 py-1 rounded-md border border-slate-200/70 min-w-0 flex-wrap">
                                                                     {siteAddress && (
                                                                         <span className="flex items-center gap-1 min-w-0 truncate" title={siteAddress}>
                                                                             <Icon name="map-pin" size={11} className="text-[#0B6B63] shrink-0"/>
@@ -26197,7 +26219,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                         })()}
 
                                                         {/* Row 2: Tender Type & Engineering Specs */}
-                                                        <div className="flex items-center justify-between gap-2 min-w-0 text-xs">
+                                                        <div className="relative z-10 flex items-center justify-between gap-2 min-w-0 text-xs">
                                                             <div className="flex items-center gap-2 min-w-0 truncate">
                                                                 <span className="font-extrabold text-slate-800 uppercase tracking-wide shrink-0">
                                                                     {t.tenderType || 'Fire Tender'}
@@ -26216,7 +26238,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                         </div>
 
                                                         {/* Row 3: Warranty, Insurance, Expiry, Actions & Chevron */}
-                                                        <div className="flex items-center justify-between gap-2 pt-1 text-[11px] border-t border-slate-100/80">
+                                                        <div className="relative z-10 flex items-center justify-between gap-2 pt-1 text-[11px] border-t border-slate-200/60">
                                                             <div className="flex items-center gap-2 flex-wrap min-w-0">
                                                                 {/* Warranty Badge */}
                                                                 {wRem > 60 ? (
@@ -26248,9 +26270,18 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                     <span className="text-slate-400 font-mono text-[10.5px]">No Insurance</span>
                                                                 )}
 
-                                                                {/* Expiry Date */}
+                                                                {/* Expiry Date & Hi-Tech Lapse % */}
                                                                 <span className="text-slate-400 font-mono text-[10.5px]">
                                                                     Exp: {wExp ? formatDate(wExp) : 'N/A'}
+                                                                </span>
+                                                                <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                                                                    wRem > 60
+                                                                        ? 'bg-emerald-50/80 text-emerald-700 border-emerald-200/70'
+                                                                        : wRem > 0
+                                                                            ? 'bg-amber-50/80 text-amber-800 border-amber-200/70'
+                                                                            : 'bg-rose-50/80 text-rose-700 border-rose-200/70'
+                                                                }`} title={`${warrantyLapsePct}% of warranty period elapsed`}>
+                                                                    <span>{warrantyLapsePct}% Lapsed</span>
                                                                 </span>
                                                             </div>
 
