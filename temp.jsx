@@ -34,24 +34,24 @@
         }) => (
             <div 
                 onClick={onClick}
-                className={`bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs hover:border-slate-300 hover:bg-slate-50/50 transition-all duration-150 flex flex-col justify-between select-none ${
+                className={`bg-white px-2.5 py-2 rounded-lg border border-slate-200/90 shadow-2xs hover:border-slate-300 hover:bg-slate-50/50 transition-all duration-150 flex flex-col justify-between select-none ${
                     onClick ? 'cursor-pointer active:scale-[0.99]' : ''
                 } ${active ? 'ring-1 ring-teal-500 border-teal-600 bg-teal-50/20' : ''}`}
             >
-                <div className="flex items-center justify-between gap-1.5 mb-1.5">
-                    <span className="text-[11.5px] font-medium text-slate-500 truncate" title={label}>
+                <div className="flex items-center justify-between gap-1 mb-0.5">
+                    <span className="text-[10.5px] font-normal text-slate-500 truncate" title={label}>
                         {label}
                     </span>
                     <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`}></span>
                 </div>
-                <div className="my-0.5">
-                    <span className={`text-xl sm:text-[22px] font-semibold tracking-tight ${valueColor}`}>
+                <div>
+                    <span className={`text-[18px] font-normal tracking-tight leading-snug ${valueColor}`}>
                         {value}
                     </span>
                 </div>
                 {subText && (
-                    <div className="mt-1 pt-1.5 border-t border-slate-100/80">
-                        <span className={`text-[11px] font-normal truncate block ${subColor}`}>
+                    <div className="mt-1 pt-1 border-t border-slate-100/80">
+                        <span className={`text-[10.5px] font-normal truncate block ${subColor}`}>
                             {subText}
                         </span>
                     </div>
@@ -24702,9 +24702,9 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     const csat = feedbacks.length > 0 ? (feedbacks.reduce((acc, f) => acc + f.rating, 0) / feedbacks.length).toFixed(1) : '4.8';
 
                                     return (
-                                        <div className="space-y-2.5">
+                                        <div className="space-y-2">
                                             {/* Row 1: Operations & Queue KPIs */}
-                                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
                                                 <KpiCard
                                                     label="ACTIVE FLEET"
                                                     value={trucks.length}
@@ -24762,7 +24762,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                             </div>
 
                                             {/* Row 2: Resolution & Financials/Quality Performance */}
-                                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
                                                 <KpiCard
                                                     label="RESOLVED"
                                                     value={resolvedCount}
