@@ -27845,18 +27845,23 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                             }`}
                                                                         >
                                                                             {monthFbs.length > 0 ? (
-                                                                                <span className="inline-flex items-center justify-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-300 text-[10px] font-mono font-semibold">
-                                                                                    <span>★</span>
-                                                                                    <span>{avgMonthRating}</span>
+                                                                                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-300 text-xs font-bold">
+                                                                                    ✓
                                                                                 </span>
                                                                             ) : isExpMonth ? (
                                                                                 <span className="inline-block px-1 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[9px] font-mono font-semibold">
                                                                                     EXP
                                                                                 </span>
                                                                             ) : isCurrentMonth ? (
-                                                                                <span className="text-[11px] font-semibold text-[#0B6B63] opacity-70 group-hover:opacity-100 transition-opacity">+</span>
-                                                                            ) : (
+                                                                                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-rose-50/70 text-rose-500 border border-rose-200/80 text-[11px] font-bold">
+                                                                                    ✕
+                                                                                </span>
+                                                                            ) : isFutureMonth ? (
                                                                                 <span className="text-[10px] text-slate-300">—</span>
+                                                                            ) : (
+                                                                                <span className="inline-flex items-center justify-center w-5 h-5 text-rose-400/80 text-[11px] font-semibold">
+                                                                                    ✕
+                                                                                </span>
                                                                             )}
                                                                         </td>
                                                                     );
