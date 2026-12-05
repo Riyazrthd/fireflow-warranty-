@@ -14079,105 +14079,54 @@ ON CONFLICT (id) DO NOTHING;`;
                                 {(() => {
                                     const pendingSubs = deliverySubmissions.filter(s => s.status === 'Pending Approval');
                                     if (pendingSubs.length === 0) return null;
+                                    const firstSub = pendingSubs[0];
                                     return (
-                                        <div className="bg-gradient-to-r from-amber-50 via-orange-50/40 to-white border border-amber-300 rounded-2xl p-4 shadow-2xs space-y-3">
-                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-amber-200/70">
-                                                <div className="flex items-center gap-2.5">
-                                                    <span className="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center text-sm font-bold shadow-xs">
-                                                        🔔
+                                        <div className="bg-amber-50/70 border border-amber-200/90 rounded-xl px-3.5 py-2 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+                                                <span className="w-6 h-6 rounded-lg bg-amber-500 text-white flex items-center justify-center text-xs font-bold shrink-0">
+                                                    🔔
+                                                </span>
+                                                <span className="text-xs font-bold text-slate-900 uppercase tracking-tight">
+                                                    Deliveries Awaiting Approval
+                                                </span>
+                                                <span className="bg-amber-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0">
+                                                    {pendingSubs.length} Pending
+                                                </span>
+                                                {firstSub && (
+                                                    <span className="text-[11px] text-slate-600 font-medium truncate max-w-[420px]">
+                                                        <span className="font-bold text-slate-800 uppercase">{firstSub.customerName || firstSub.customer_name}</span>
+                                                        {' · '}
+                                                        <span className="font-mono text-indigo-700 font-semibold">PO: {firstSub.poNo || firstSub.po_no}</span>
+                                                        {pendingSubs.length > 1 ? ` (+${pendingSubs.length - 1} more)` : ''}
                                                     </span>
-                                                    <div>
-                                                        <div className="flex items-center gap-2 flex-wrap">
-                                                            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-tight">
-                                                                New Vehicle Deliveries Awaiting Approval
-                                                            </h2>
-                                                            <span className="bg-amber-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider animate-pulse">
-                                                                {pendingSubs.length} Action Required
-                                                            </span>
-                                                        </div>
-                                                        <p className="text-[11px] text-slate-500 font-normal mt-0.5">
-                                                            Submitted via Dispatch Entry. Review, edit any specifications, and approve to save into the live system.
-                                                        </p>
-                                                    </div>
-                                                </div>
+                                                )}
+                                            </div>
+                                            <div className="flex items-center gap-1.5 shrink-0">
+                                                {pendingSubs.length === 1 && firstSub && (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setEditingSubmission(firstSub)}
+                                                            className="h-7 px-2.5 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                                                        >
+                                                            <span>✏️</span> Review &amp; Edit
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleApproveSubmission(firstSub)}
+                                                            className="h-7 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-semibold flex items-center gap-1 shadow-2xs transition-colors cursor-pointer"
+                                                        >
+                                                            <span>✓</span> Approve
+                                                        </button>
+                                                    </>
+                                                )}
                                                 <button
                                                     type="button"
                                                     onClick={() => setShowPendingSubmissionsModal(true)}
-                                                    className="h-8 px-3 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold rounded-lg shadow-2xs flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto"
+                                                    className="h-7 px-2.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
                                                 >
-                                                    <span>📋 View Queue ({pendingSubs.length})</span>
+                                                    <span>📋 Queue ({pendingSubs.length})</span>
                                                 </button>
-                                            </div>
-
-                                            {/* Cards Grid */}
-                                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
-                                                {pendingSubs.map((sub, idx) => (
-                                                    <div key={sub.id || idx} className="bg-white border border-slate-200/90 rounded-xl p-3 shadow-2xs hover:border-amber-400 transition-all space-y-2.5 flex flex-col justify-between">
-                                                        <div className="space-y-1.5">
-                                                            <div className="flex items-start justify-between gap-2">
-                                                                <span className="font-bold text-xs text-slate-900 uppercase tracking-tight line-clamp-1" title={sub.customerName || sub.customer_name}>
-                                                                    {sub.customerName || sub.customer_name}
-                                                                </span>
-                                                                <span className="text-[10px] font-mono font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-1.5 py-0.2 rounded shrink-0">
-                                                                    PO: {sub.poNo || sub.po_no}
-                                                                </span>
-                                                            </div>
-
-                                                            <div className="text-[11px] text-slate-600 space-y-0.5 bg-slate-50/80 p-2 rounded-lg border border-slate-100">
-                                                                <div className="flex justify-between">
-                                                                    <span className="text-slate-400 font-normal">Tender Type:</span>
-                                                                    <span className="font-medium text-slate-800 uppercase">{sub.tenderType || 'Fire Tender'}</span>
-                                                                </div>
-                                                                <div className="flex justify-between">
-                                                                    <span className="text-slate-400 font-normal">Pump Specs:</span>
-                                                                    <span className="font-medium text-slate-800">{sub.pumpMake || '—'} {sub.pumpSrNo ? `(${sub.pumpSrNo})` : ''} · {sub.pumpLpm || '—'} LPM</span>
-                                                                </div>
-                                                                <div className="flex justify-between">
-                                                                    <span className="text-slate-400 font-normal">PTO Specs:</span>
-                                                                    <span className="font-medium text-slate-800">{sub.ptoMake || '—'} {sub.ptoRatio ? `(${sub.ptoRatio})` : ''}</span>
-                                                                </div>
-                                                                <div className="flex justify-between">
-                                                                    <span className="text-slate-400 font-normal">Capacities:</span>
-                                                                    <span className="font-medium text-slate-800">{sub.waterCapacity || 0}W / {sub.foamCapacity || 0}F</span>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-
-                                                        {/* Action Buttons */}
-                                                        <div className="flex items-center gap-1.5 pt-1 border-t border-slate-100">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setEditingSubmission(sub)}
-                                                                className="flex-1 h-7 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-md text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
-                                                                title="Edit all fields and review"
-                                                            >
-                                                                <span>✏️</span> Review &amp; Edit
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleApproveSubmission(sub)}
-                                                                className="flex-1 h-7 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-[11px] font-semibold flex items-center justify-center gap-1 shadow-2xs transition-colors cursor-pointer"
-                                                                title="Approve and save to live system"
-                                                            >
-                                                                <span>✓</span> Approve
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => {
-                                                                    if (confirm(`Reject and delete submission for "${sub.customerName || sub.customer_name}"?`)) {
-                                                                        const updated = deliverySubmissions.filter(s => s.id !== sub.id);
-                                                                        setDeliverySubmissions(updated);
-                                                                        try { localStorage.setItem('ff_delivery_submissions', JSON.stringify(updated)); } catch(e){}
-                                                                    }
-                                                                }}
-                                                                className="h-7 w-7 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md flex items-center justify-center transition-colors cursor-pointer text-xs"
-                                                                title="Reject and delete"
-                                                            >
-                                                                ✕
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                ))}
                                             </div>
                                         </div>
                                     );
@@ -24647,105 +24596,54 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 {(() => {
                                     const pendingSubs = deliverySubmissions.filter(s => s.status === 'Pending Approval');
                                     if (pendingSubs.length === 0) return null;
+                                    const firstSub = pendingSubs[0];
                                     return (
-                                        <div className="bg-gradient-to-r from-amber-50 via-orange-50/40 to-white border border-amber-300 rounded-2xl p-4 shadow-2xs space-y-3">
-                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-amber-200/70">
-                                                <div className="flex items-center gap-2.5">
-                                                    <span className="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center text-sm font-bold shadow-xs">
-                                                        🔔
+                                        <div className="bg-amber-50/70 border border-amber-200/90 rounded-xl px-3.5 py-2 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+                                                <span className="w-6 h-6 rounded-lg bg-amber-500 text-white flex items-center justify-center text-xs font-bold shrink-0">
+                                                    🔔
+                                                </span>
+                                                <span className="text-xs font-bold text-slate-900 uppercase tracking-tight">
+                                                    Deliveries Awaiting Approval
+                                                </span>
+                                                <span className="bg-amber-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0">
+                                                    {pendingSubs.length} Pending
+                                                </span>
+                                                {firstSub && (
+                                                    <span className="text-[11px] text-slate-600 font-medium truncate max-w-[420px]">
+                                                        <span className="font-bold text-slate-800 uppercase">{firstSub.customerName || firstSub.customer_name}</span>
+                                                        {' · '}
+                                                        <span className="font-mono text-indigo-700 font-semibold">PO: {firstSub.poNo || firstSub.po_no}</span>
+                                                        {pendingSubs.length > 1 ? ` (+${pendingSubs.length - 1} more)` : ''}
                                                     </span>
-                                                    <div>
-                                                        <div className="flex items-center gap-2 flex-wrap">
-                                                            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-tight">
-                                                                New Vehicle Deliveries Awaiting Approval
-                                                            </h2>
-                                                            <span className="bg-amber-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider animate-pulse">
-                                                                {pendingSubs.length} Action Required
-                                                            </span>
-                                                        </div>
-                                                        <p className="text-[11px] text-slate-500 font-normal mt-0.5">
-                                                            Submitted via Dispatch Entry. Review, edit any specifications, and approve to save into the live system.
-                                                        </p>
-                                                    </div>
-                                                </div>
+                                                )}
+                                            </div>
+                                            <div className="flex items-center gap-1.5 shrink-0">
+                                                {pendingSubs.length === 1 && firstSub && (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setEditingSubmission(firstSub)}
+                                                            className="h-7 px-2.5 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                                                        >
+                                                            <span>✏️</span> Review &amp; Edit
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleApproveSubmission(firstSub)}
+                                                            className="h-7 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-semibold flex items-center gap-1 shadow-2xs transition-colors cursor-pointer"
+                                                        >
+                                                            <span>✓</span> Approve
+                                                        </button>
+                                                    </>
+                                                )}
                                                 <button
                                                     type="button"
                                                     onClick={() => setShowPendingSubmissionsModal(true)}
-                                                    className="h-8 px-3 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold rounded-lg shadow-2xs flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto"
+                                                    className="h-7 px-2.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
                                                 >
-                                                    <span>📋 View Queue ({pendingSubs.length})</span>
+                                                    <span>📋 Queue ({pendingSubs.length})</span>
                                                 </button>
-                                            </div>
-
-                                            {/* Cards Grid */}
-                                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
-                                                {pendingSubs.map((sub, idx) => (
-                                                    <div key={sub.id || idx} className="bg-white border border-slate-200/90 rounded-xl p-3 shadow-2xs hover:border-amber-400 transition-all space-y-2.5 flex flex-col justify-between">
-                                                        <div className="space-y-1.5">
-                                                            <div className="flex items-start justify-between gap-2">
-                                                                <span className="font-bold text-xs text-slate-900 uppercase tracking-tight line-clamp-1" title={sub.customerName || sub.customer_name}>
-                                                                    {sub.customerName || sub.customer_name}
-                                                                </span>
-                                                                <span className="text-[10px] font-mono font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-1.5 py-0.2 rounded shrink-0">
-                                                                    PO: {sub.poNo || sub.po_no}
-                                                                </span>
-                                                            </div>
-
-                                                            <div className="text-[11px] text-slate-600 space-y-0.5 bg-slate-50/80 p-2 rounded-lg border border-slate-100">
-                                                                <div className="flex justify-between">
-                                                                    <span className="text-slate-400 font-normal">Tender Type:</span>
-                                                                    <span className="font-medium text-slate-800 uppercase">{sub.tenderType || 'Fire Tender'}</span>
-                                                                </div>
-                                                                <div className="flex justify-between">
-                                                                    <span className="text-slate-400 font-normal">Pump Specs:</span>
-                                                                    <span className="font-medium text-slate-800">{sub.pumpMake || '—'} {sub.pumpSrNo ? `(${sub.pumpSrNo})` : ''} · {sub.pumpLpm || '—'} LPM</span>
-                                                                </div>
-                                                                <div className="flex justify-between">
-                                                                    <span className="text-slate-400 font-normal">PTO Specs:</span>
-                                                                    <span className="font-medium text-slate-800">{sub.ptoMake || '—'} {sub.ptoRatio ? `(${sub.ptoRatio})` : ''}</span>
-                                                                </div>
-                                                                <div className="flex justify-between">
-                                                                    <span className="text-slate-400 font-normal">Capacities:</span>
-                                                                    <span className="font-medium text-slate-800">{sub.waterCapacity || 0}W / {sub.foamCapacity || 0}F</span>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-
-                                                        {/* Action Buttons */}
-                                                        <div className="flex items-center gap-1.5 pt-1 border-t border-slate-100">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setEditingSubmission(sub)}
-                                                                className="flex-1 h-7 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-md text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
-                                                                title="Edit all fields and review"
-                                                            >
-                                                                <span>✏️</span> Review &amp; Edit
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleApproveSubmission(sub)}
-                                                                className="flex-1 h-7 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-[11px] font-semibold flex items-center justify-center gap-1 shadow-2xs transition-colors cursor-pointer"
-                                                                title="Approve and save to live system"
-                                                            >
-                                                                <span>✓</span> Approve
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => {
-                                                                    if (confirm(`Reject and delete submission for "${sub.customerName || sub.customer_name}"?`)) {
-                                                                        const updated = deliverySubmissions.filter(s => s.id !== sub.id);
-                                                                        setDeliverySubmissions(updated);
-                                                                        try { localStorage.setItem('ff_delivery_submissions', JSON.stringify(updated)); } catch(e){}
-                                                                    }
-                                                                }}
-                                                                className="h-7 w-7 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md flex items-center justify-center transition-colors cursor-pointer text-xs"
-                                                                title="Reject and delete"
-                                                            >
-                                                                ✕
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                ))}
                                             </div>
                                         </div>
                                     );
