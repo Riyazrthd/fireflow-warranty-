@@ -25968,51 +25968,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         </div>
                                     </div>
 
-                                    {/* ── 1B. FINANCIAL YEAR DELIVERY BREAKDOWN (1 APR – 31 MAR) ── */}
-                                    <div className="bg-white px-3 py-2.5 rounded-xl border border-slate-200/90 shadow-2xs flex flex-wrap items-center gap-1.5">
-                                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mr-1 flex items-center gap-1 shrink-0">
-                                            <Icon name="calendar" size={12} className="text-[#0B6B63]"/>
-                                            <span>FY DELIVERIES (1 APR–31 MAR):</span>
-                                        </span>
-                                        <button
-                                            type="button"
-                                            onClick={() => setFleetFyFilter('All')}
-                                            className={`h-7 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
-                                                fleetFyFilter === 'All'
-                                                    ? 'bg-[#0B6B63] text-white shadow-2xs'
-                                                    : 'bg-slate-100/90 hover:bg-slate-200/80 text-slate-700'
-                                            }`}
-                                        >
-                                            <span>All Years</span>
-                                            <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold leading-none ${
-                                                fleetFyFilter === 'All' ? 'bg-teal-800 text-teal-100' : 'bg-slate-200/90 text-slate-700'
-                                            }`}>{trucks.length}</span>
-                                        </button>
-                                        {fleetFyStats.map(item => {
-                                            const isSelected = fleetFyFilter === item.fy;
-                                            return (
-                                                <button
-                                                    key={item.fy}
-                                                    type="button"
-                                                    onClick={() => setFleetFyFilter(isSelected ? 'All' : item.fy)}
-                                                    title={item.rangeLabel}
-                                                    className={`h-7 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
-                                                        isSelected
-                                                            ? 'bg-[#0B6B63] text-white shadow-2xs'
-                                                            : 'bg-teal-50/70 hover:bg-teal-100/80 text-teal-900 border border-teal-200/60'
-                                                    }`}
-                                                >
-                                                    <span>{item.fy}</span>
-                                                    <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold leading-none ${
-                                                        isSelected ? 'bg-teal-800 text-teal-100' : 'bg-white text-[#0B6B63] border border-teal-200/60'
-                                                    }`}>{item.count}</span>
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-
                                     {/* ── 2. ENTERPRISE OMNI-SEARCH & ACTION TOOLBAR ── */}
-                                    <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200/90 shadow-2xs space-y-2.5">
+                                    <div className="bg-white p-2.5 sm:p-3 rounded-xl border border-slate-200/90 shadow-2xs space-y-2">
                                         {/* Row 1: Search, Dropdown Filters & View Switcher */}
                                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                                             {/* Search & Filter Inputs in single non-wrapping line */}
@@ -26071,7 +26028,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                     onChange={e => setFleetFyFilter(e.target.value)}
                                                     className="h-8.5 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium outline-none focus:border-[#0B6B63] cursor-pointer w-32 sm:w-36 truncate shrink-0 box-border"
                                                 >
-                                                    <option value="All">All Financial Years</option>
+                                                    <option value="All">All FY ({trucks.length})</option>
                                                     {fleetFyStats.map(item => (
                                                         <option key={item.fy} value={item.fy}>{item.fy} ({item.count})</option>
                                                     ))}
@@ -26127,7 +26084,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         </div>
 
                                         {/* Row 2: Coverage Status Segmented Sub-Cards & Action Buttons */}
-                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
+                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100">
                                             {/* Sub-cards / Filter Pills */}
                                             <div className="flex items-center gap-1.5 flex-nowrap min-w-0">
                                                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mr-0.5 flex items-center gap-1 shrink-0">
