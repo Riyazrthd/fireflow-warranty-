@@ -14031,17 +14031,7 @@ ON CONFLICT (id) DO NOTHING;`;
 
                     {/* Main Area */}
                     <main className="flex-1 p-4 md:p-6 overflow-y-auto h-screen">
-                        <header className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div>
-                                <h1 className="text-2xl font-black text-slate-900 tracking-tight font-heading">
-                                    {activeTab==='qr-requests'?'QR Code Requests & Approvals':activeTab==='trucks'?'Fleet Management':activeTab==='po-glance'?'PO At Glance & Cost Center Hub':activeTab==='complaints'?'Customer Complaints':activeTab==='capa'?'CAPA Quality & RCA Hub':activeTab==='feedback'?'Feedback Reviews':activeTab==='360'?'360° System Audit & Executive Intelligence':activeTab}
-                                </h1>
-                                {activeTab === 'trucks' && (
-                                    <p className="text-xs text-slate-500 font-medium mt-0.5">
-                                        Vehicle deployment, warranty coverage &amp; commissioning control
-                                    </p>
-                                )}
-                            </div>
+                        <header className="mb-3 flex items-center justify-end gap-2">
                             <div className="flex items-center gap-2 shrink-0">
                                 {deliverySubmissions.filter(s => s.status === 'Pending Approval').length > 0 && (
                                     <button
@@ -24546,17 +24536,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     </aside>
 
                     <main className="flex-1 p-4 md:p-6 overflow-y-auto h-screen">
-                        <header className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div>
-                                <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight font-heading">
-                                    {activeTab==='qr-requests'?'QR Code Requests & Approvals':activeTab==='trucks'?'Fleet Management':activeTab==='po-glance'?'PO At Glance & Cost Center Hub':activeTab==='complaints'?'Customer Complaints':activeTab==='capa'?'CAPA Quality & RCA Hub':activeTab==='feedback'?'Feedback Reviews':activeTab==='360'?'360° System Intelligence & Audit':activeTab}
-                                </h1>
-                                {activeTab === 'trucks' && (
-                                    <p className="text-xs text-slate-500 font-medium mt-0.5">
-                                        Vehicle deployment, warranty coverage &amp; commissioning control
-                                    </p>
-                                )}
-                            </div>
+                        <header className="mb-3 flex items-center justify-end gap-2">
                             <div className="flex items-center gap-2 shrink-0">
                                 {/* COMPACT ATTRACTIVE 360° BUTTON */}
                                 <button 
