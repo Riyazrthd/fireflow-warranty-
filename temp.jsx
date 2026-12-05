@@ -20920,7 +20920,23 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     let dbCust = custRes.data ? custRes.data.map(mapCustomer) : [];
                     let dbTrks = trkRes.data ? trkRes.data.map(mapTruck) : [];
                     let dbCmps = compRes.data ? compRes.data.map(mapComplaint) : [];
-                    let dbFb = fbRes.data ? fbRes.data.map(mapFeedback) : [];
+                    let dbFb = fbRes.data ? fbRes.data.map(r => {
+                        const m = mapFeedback(r);
+                        try {
+                            const metaMap = JSON.parse(localStorage.getItem('ff_fb_site_meta') || '{}');
+                            const meta = metaMap[m.id];
+                            if (meta) {
+                                return {
+                                    ...m,
+                                    truckId: m.truckId || meta.truckId || null,
+                                    poNo: m.poNo || meta.poNo || null,
+                                    siteAddress: m.siteAddress || meta.siteAddress || null,
+                                    feedbackTime: m.feedbackTime || meta.feedbackTime || ''
+                                };
+                            }
+                        } catch(e) {}
+                        return m;
+                    }) : [];
 
                     // ── Sync Customers ──
                     const localOnlyCust = localCust.filter(lc => String(lc.id).startsWith('LOCAL-'));
@@ -21902,6 +21918,16 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 siteAddress: data.siteAddress !== undefined ? data.siteAddress : mapped.siteAddress,
                                 feedbackTime: data.feedbackTime !== undefined ? data.feedbackTime : mapped.feedbackTime
                             };
+                            try {
+                                const metaMap = JSON.parse(localStorage.getItem('ff_fb_site_meta') || '{}');
+                                metaMap[mapped.id] = {
+                                    truckId: mapped.truckId || null,
+                                    poNo: mapped.poNo || null,
+                                    siteAddress: mapped.siteAddress || null,
+                                    feedbackTime: mapped.feedbackTime || ''
+                                };
+                                localStorage.setItem('ff_fb_site_meta', JSON.stringify(metaMap));
+                            } catch(e) {}
                         }
                         if (type==='customers') {
                             mapped = {
@@ -22009,6 +22035,16 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 siteAddress: data.siteAddress !== undefined ? data.siteAddress : mapped.siteAddress,
                                 feedbackTime: data.feedbackTime !== undefined ? data.feedbackTime : mapped.feedbackTime
                             };
+                            try {
+                                const metaMap = JSON.parse(localStorage.getItem('ff_fb_site_meta') || '{}');
+                                metaMap[mapped.id] = {
+                                    truckId: mapped.truckId || null,
+                                    poNo: mapped.poNo || null,
+                                    siteAddress: mapped.siteAddress || null,
+                                    feedbackTime: mapped.feedbackTime || ''
+                                };
+                                localStorage.setItem('ff_fb_site_meta', JSON.stringify(metaMap));
+                            } catch(e) {}
                         }
                         if (type==='customers') {
                             mapped = {
@@ -27891,7 +27927,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                 {filteredFeedList.map(fb => {
                                                     const cust = customers.find(c => c.id === fb.customerId);
                                                     const trk = fb.truckId ? trucks.find(t => t.id === fb.truckId) : (fb.poNo ? trucks.find(t => (t.poNo || '').trim().toUpperCase() === fb.poNo.trim().toUpperCase()) : null);
-                                                    const siteLoc = trk?.plantLocation || trk?.address || cust?.address || '';
+                                                    const siteLoc = fb.siteAddress || trk?.plantLocation || trk?.address || cust?.address || '';
                                                     return (
                                                         <div key={fb.id} className="p-3 bg-slate-50/70 rounded-xl border border-slate-200/80 hover:border-teal-300 transition-colors flex flex-col justify-between gap-2 group">
                                                             <div className="space-y-1.5">
@@ -27960,7 +27996,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         const c = selectedFbCustomer;
                                         const focusTruck = selectedFbTruck;
                                         const cTrucks = focusTruck
-                                            ? [focusTruck, ...trucks.filter(t => t.customerId === c.id && t.id !== focusTruck.id)]
+                                            ? [focusTruck]
                                             : trucks.filter(t => t.customerId === c.id);
                                         const subFocus = focusTruck ? (deliverySubmissions || []).find(s => (s.poNo || '').trim().toUpperCase() === (focusTruck.poNo || '').trim().toUpperCase()) : null;
                                         const focusAddr = focusTruck ? (focusTruck.plantLocation || focusTruck.address || subFocus?.address || c.address || 'Site on file') : (c.address || 'Site on file');
