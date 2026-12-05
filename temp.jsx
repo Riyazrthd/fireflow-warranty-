@@ -2464,9 +2464,9 @@ const { useState, useEffect, useMemo, useRef, useCallback } = React;
             dcpHptDueDate: r.dcp_hpt_due_date || null,
             dcpSrNo: r.dcp_sr_no || null,
             costCenterCreatedAt: r.cost_center_created_at || null,
-            ocNo: r.oc_no || null,
+            ocNo: r.oc_no ? String(r.oc_no).trim().toUpperCase() : null,
             ocDate: r.oc_date || null,
-            costCenterNo: r.cost_center_no || null,
+            costCenterNo: r.cost_center_no ? String(r.cost_center_no).trim().toUpperCase() : null,
             timestamp: r.created_at
         });
 
@@ -20455,7 +20455,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 const targetStatus = promptTargetStatus || 'Cost Center Created';
                 let updatePayload = { 
                     ...targetTruck, 
-                    costCenterNo: (promptCostCenterNo || '').trim(), 
+                    costCenterNo: (promptCostCenterNo || '').trim().toUpperCase(), 
                     costCenterStatus: targetStatus 
                 };
 
@@ -21866,7 +21866,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 try {
                     let payload = {};
                     if (type==='customers') payload={name:data.name,address:data.address,contact_person:data.contactPerson,phone:data.phone,email:data.email,po_no:data.poNo || null,po_date:data.poDate || null};
-                    else if (type==='trucks') payload={customer_id:data.customerId,po_no:data.poNo,po_date:data.poDate || null,oc_no:data.ocNo || null,oc_date:data.ocDate || null,cost_center_no:data.costCenterNo || null,plant_location:data.plantLocation || data.address || null,address:data.address || data.plantLocation || null,tender_type:data.tenderType,pump_make:data.pumpMake,pump_lpm:data.pumpLpm || null,pump_sr_no:data.pumpSrNo || null,pto_make:data.ptoMake || null,pto_ratio:data.ptoRatio || null,pto_sr_no:data.ptoSrNo || null,foam_capacity:data.foamCapacity || null,water_capacity:data.waterCapacity || null,chassis_make:data.chassisMake,model_no:data.modelNo,chassis_sr_no:data.chassisNo || data.chassisSrNo || null,engine_sr_no:data.engineNo || data.engineSrNo || null,delivery_date:data.deliveryDate || null,warranty_months:parseInt(data.warrantyMonths)||12,insurance_policy_no:data.insurancePolicyNo || null,insurance_company:data.insuranceCompany || null,insurance_expiry_date:data.insuranceExpiryDate || null,cost_center_status:data.costCenterStatus || 'Not Generated',po_at_glance_generated_at:data.poAtGlanceGeneratedAt || null,submitted_to_accounts_at:data.submittedToAccountsAt || null,cost_center_created_at:data.costCenterCreatedAt || null};
+                    else if (type==='trucks') payload={customer_id:data.customerId,po_no:data.poNo,po_date:data.poDate || null,oc_no:data.ocNo ? String(data.ocNo).trim().toUpperCase() : null,oc_date:data.ocDate || null,cost_center_no:data.costCenterNo ? String(data.costCenterNo).trim().toUpperCase() : null,plant_location:data.plantLocation || data.address || null,address:data.address || data.plantLocation || null,tender_type:data.tenderType,pump_make:data.pumpMake,pump_lpm:data.pumpLpm || null,pump_sr_no:data.pumpSrNo || null,pto_make:data.ptoMake || null,pto_ratio:data.ptoRatio || null,pto_sr_no:data.ptoSrNo || null,foam_capacity:data.foamCapacity || null,water_capacity:data.waterCapacity || null,chassis_make:data.chassisMake,model_no:data.modelNo,chassis_sr_no:data.chassisNo || data.chassisSrNo || null,engine_sr_no:data.engineNo || data.engineSrNo || null,delivery_date:data.deliveryDate || null,warranty_months:parseInt(data.warrantyMonths)||12,insurance_policy_no:data.insurancePolicyNo || null,insurance_company:data.insuranceCompany || null,insurance_expiry_date:data.insuranceExpiryDate || null,cost_center_status:data.costCenterStatus || 'Not Generated',po_at_glance_generated_at:data.poAtGlanceGeneratedAt || null,submitted_to_accounts_at:data.submittedToAccountsAt || null,cost_center_created_at:data.costCenterCreatedAt || null};
                     else if (type==='complaints') payload={truck_id:data.truckId,category:data.category,description:data.description,date_received:data.dateReceived || null,mode:data.mode||'Mail',reported_by:data.reportedBy};
                     else if (type==='feedbacks') payload={customer_id:data.customerId,truck_id:data.truckId || null,po_no:data.poNo || null,site_address:data.siteAddress || null,feedback_text:data.feedbackText,feedback_date:data.feedbackDate || null,person_name:data.personName,contact_number:data.contactNumber,mode:data.mode,rating:data.rating||5};
                     
@@ -21989,7 +21989,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 try {
                     let payload = {};
                     if (type==='customers') payload={name:data.name,address:data.address,contact_person:data.contactPerson,phone:data.phone,email:data.email,po_no:data.poNo || null,po_date:data.poDate || null};
-                    else if (type==='trucks') payload={customer_id:data.customerId,po_no:data.poNo,po_date:data.poDate || null,oc_no:data.ocNo || null,oc_date:data.ocDate || null,cost_center_no:data.costCenterNo || null,plant_location:data.plantLocation || data.address || null,address:data.address || data.plantLocation || null,tender_type:data.tenderType,pump_make:data.pumpMake,pump_lpm:data.pumpLpm || null,pump_sr_no:data.pumpSrNo || null,pto_make:data.ptoMake || null,pto_ratio:data.ptoRatio || null,pto_sr_no:data.ptoSrNo || null,foam_capacity:data.foamCapacity || null,water_capacity:data.waterCapacity || null,chassis_make:data.chassisMake,model_no:data.modelNo,chassis_sr_no:data.chassisNo || data.chassisSrNo || null,engine_sr_no:data.engineNo || data.engineSrNo || null,delivery_date:data.deliveryDate || null,warranty_months:parseInt(data.warrantyMonths)||12,insurance_policy_no:data.insurancePolicyNo || null,insurance_company:data.insuranceCompany || null,insurance_expiry_date:data.insuranceExpiryDate || null,cost_center_status:data.costCenterStatus || 'Not Generated',po_at_glance_generated_at:data.poAtGlanceGeneratedAt || null,submitted_to_accounts_at:data.submittedToAccountsAt || null,cost_center_created_at:data.costCenterCreatedAt || null};
+                    else if (type==='trucks') payload={customer_id:data.customerId,po_no:data.poNo,po_date:data.poDate || null,oc_no:data.ocNo ? String(data.ocNo).trim().toUpperCase() : null,oc_date:data.ocDate || null,cost_center_no:data.costCenterNo ? String(data.costCenterNo).trim().toUpperCase() : null,plant_location:data.plantLocation || data.address || null,address:data.address || data.plantLocation || null,tender_type:data.tenderType,pump_make:data.pumpMake,pump_lpm:data.pumpLpm || null,pump_sr_no:data.pumpSrNo || null,pto_make:data.ptoMake || null,pto_ratio:data.ptoRatio || null,pto_sr_no:data.ptoSrNo || null,foam_capacity:data.foamCapacity || null,water_capacity:data.waterCapacity || null,chassis_make:data.chassisMake,model_no:data.modelNo,chassis_sr_no:data.chassisNo || data.chassisSrNo || null,engine_sr_no:data.engineNo || data.engineSrNo || null,delivery_date:data.deliveryDate || null,warranty_months:parseInt(data.warrantyMonths)||12,insurance_policy_no:data.insurancePolicyNo || null,insurance_company:data.insuranceCompany || null,insurance_expiry_date:data.insuranceExpiryDate || null,cost_center_status:data.costCenterStatus || 'Not Generated',po_at_glance_generated_at:data.poAtGlanceGeneratedAt || null,submitted_to_accounts_at:data.submittedToAccountsAt || null,cost_center_created_at:data.costCenterCreatedAt || null};
                     else if (type==='complaints') payload={truck_id:data.truckId,complaint_id:data.complaintId,category:data.category,description:data.description,date_received:data.dateReceived || null,mode:data.mode||'Mail',reported_by:data.reportedBy,status:data.status||'Open'};
                     else if (type==='feedbacks') payload={customer_id:data.customerId,truck_id:data.truckId || null,po_no:data.poNo || null,site_address:data.siteAddress || null,feedback_text:data.feedbackText,feedback_date:data.feedbackDate || null,person_name:data.personName,contact_number:data.contactNumber,mode:data.mode,rating:data.rating||5};
                     
@@ -28549,7 +28549,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         type="text" 
                                         placeholder="e.g. CC-2026-089 or Tally CC Code" 
                                         value={promptCostCenterNo} 
-                                        onChange={e => setPromptCostCenterNo(e.target.value)} 
+                                        onChange={e => setPromptCostCenterNo(e.target.value.toUpperCase())}  
                                         autoFocus
                                         required
                                         className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500 uppercase tracking-wide"
