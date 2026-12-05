@@ -24390,44 +24390,40 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         ))}
                     </div>
 
-                    {/* Modern SaaS / ERP Sidebar with Smooth Sliding Navigation Indicator */}
-                    <aside className={`w-full md:${sidebarCollapsed ? 'w-[72px]' : 'w-64'} bg-white text-[#111827] px-3 py-5 flex flex-col border-r border-slate-200 transition-all duration-300 shrink-0 relative select-none`}>
+                    {/* Makoro ERP Inspired Dark Navy/Slate Sidebar */}
+                    <aside className={`w-full md:${sidebarCollapsed ? 'w-[72px]' : 'w-64'} bg-[#0B1120] text-slate-200 px-3 py-4 flex flex-col border-r border-slate-800/90 transition-all duration-300 shrink-0 relative select-none`}>
                         {/* Brand Logo & Portal Header */}
-                        <div className="flex items-center justify-between mb-6 px-2">
-                            <div className="flex items-center gap-3 overflow-hidden">
-                                <img src="./logo.png" alt="Indus Fire Safety Logo" className="w-9 h-9 object-contain shrink-0" />
+                        <div className="flex items-center justify-between mb-5 px-1.5 pb-3.5 border-b border-slate-800/80">
+                            <div className="flex items-center gap-2.5 overflow-hidden">
+                                <div className="w-9 h-9 rounded-xl bg-white/95 p-1 flex items-center justify-center shrink-0 shadow-xs">
+                                    <img src="./logo.png" alt="Indus Fire Safety Logo" className="w-full h-full object-contain" />
+                                </div>
                                 {!sidebarCollapsed && (
                                     <div className="fade-up">
-                                        <span className="font-semibold text-[#111827] text-sm tracking-tight block whitespace-nowrap font-heading">Indus Fire Safety</span>
-                                        <span className="text-[10px] font-medium text-[#64748B] uppercase tracking-wider block whitespace-nowrap">Technical Warranty Portal</span>
+                                        <span className="font-semibold text-white text-[13.5px] tracking-tight block whitespace-nowrap font-heading">Indus Fire Safety</span>
+                                        <span className="text-[9.5px] font-medium text-teal-400/90 uppercase tracking-wider block whitespace-nowrap">Technical Warranty ERP</span>
                                     </div>
                                 )}
                             </div>
-                            <button onClick={toggleSidebar} className="hidden md:flex p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors shrink-0 cursor-pointer" title={sidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}>
+                            <button onClick={toggleSidebar} className="hidden md:flex p-1.5 rounded-lg hover:bg-slate-800/80 text-slate-400 hover:text-white transition-colors shrink-0 cursor-pointer" title={sidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}>
                                 <Icon name={sidebarCollapsed ? "chevrons-right" : "chevrons-left"} size={16}/>
                             </button>
                         </div>
 
-                        {/* Navigation Menu with Sliding Highlight */}
+                        {/* Navigation Menu */}
                         {(() => {
                             const pendingSubsCount = deliverySubmissions.filter(s => s.status === 'Pending Approval').length;
                             const operationsNav = [
                                 { id: 'dashboard', icon: 'home', label: 'Command Center' },
-                                { id: 'qr-requests', icon: 'qr-code', label: 'QR Code Requests', count: pendingSubsCount, badgeColor: 'bg-amber-100 text-amber-900 border border-amber-300 font-bold' },
+                                { id: 'qr-requests', icon: 'qr-code', label: 'QR Code Requests', count: pendingSubsCount, badgeColor: 'bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold' },
                                 { id: 'customers', icon: 'users', label: 'Customers & Assets', count: customers.length },
                                 { id: 'trucks', icon: 'shield-check', label: 'Fleet Inventory', count: trucks.length },
                                 { id: 'po-glance', icon: 'file-text', label: 'PO At Glance' }
                             ];
                             const serviceNav = [
-                                { id: 'complaints', icon: 'alert-circle', label: 'Complaints Desk', count: complaints.filter(c=>c.status==='Open').length, badgeColor: 'bg-rose-50 text-rose-700 border border-rose-200' },
-                                { id: 'capa', icon: 'clipboard-check', label: 'CAPA Quality Hub', count: capas.filter(c=>c.status!=='Closed').length, badgeColor: 'bg-amber-50 text-amber-700 border border-amber-200' },
+                                { id: 'complaints', icon: 'alert-circle', label: 'Complaints Desk', count: complaints.filter(c=>c.status==='Open').length, badgeColor: 'bg-rose-500/15 text-rose-300 border border-rose-500/30 font-semibold' },
+                                { id: 'capa', icon: 'clipboard-check', label: 'CAPA Quality Hub', count: capas.filter(c=>c.status!=='Closed').length, badgeColor: 'bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold' },
                                 { id: 'feedback', icon: 'star', label: 'Reviews & Feedback', count: feedbacks.length }
-                            ];
-
-                            // All nav items in sequential order for smooth sliding translation calculation
-                            const allNavItems = [
-                                ...operationsNav.map((it, idx) => ({ ...it, section: 0, index: idx })),
-                                ...serviceNav.map((it, idx) => ({ ...it, section: 1, index: idx }))
                             ];
 
                             return (
@@ -24435,11 +24431,11 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     {/* SECTION 1: OPERATIONS */}
                                     <div className="relative">
                                         {!sidebarCollapsed && (
-                                            <p className="text-[11px] font-semibold uppercase text-[#94A3B8] tracking-[1.5px] px-3 pb-1.5">
+                                            <p className="text-[10px] font-semibold uppercase text-slate-500 tracking-[1.6px] px-3 pb-1.5">
                                                 OPERATIONS
                                             </p>
                                         )}
-                                        <div className="space-y-1 relative">
+                                        <div className="space-y-0.5 relative">
                                             {operationsNav.map(item => {
                                                 const isActive = activeTab === item.id;
                                                 return (
@@ -24447,21 +24443,21 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                         key={item.id} 
                                                         onClick={() => setActiveTab(item.id)} 
                                                         title={sidebarCollapsed ? item.label : ""}
-                                                        className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} h-11 text-[14px] font-medium nav-item-transition rounded-lg relative cursor-pointer z-10 ${
+                                                        className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center px-0' : 'px-3'} h-10 text-[13px] font-medium tracking-[-0.01em] nav-item-transition rounded-lg relative cursor-pointer z-10 ${
                                                             isActive 
-                                                                ? 'bg-[#F0FDFA] text-[#111827] font-semibold border-l-[3px] border-[#0B6B63] rounded-l-none' 
-                                                                : 'text-[#64748B] hover:text-[#111827] hover:bg-slate-50'
+                                                                ? 'bg-gradient-to-r from-[#0B6B63]/40 to-teal-500/10 text-white font-semibold border-l-[3px] border-teal-400 rounded-l-none' 
+                                                                : 'text-slate-300/90 hover:text-white hover:bg-slate-800/70'
                                                         }`}
                                                     >
-                                                        <Icon name={item.icon} size={18} className={`${isActive ? 'text-[#0B6B63]' : 'text-[#64748B]'} shrink-0 nav-item-transition`}/>
+                                                        <Icon name={item.icon} size={16} className={`${isActive ? 'text-teal-300' : 'text-slate-400'} shrink-0 nav-item-transition`}/>
                                                         {!sidebarCollapsed && <span className="ml-3 truncate">{item.label}</span>}
                                                         {!sidebarCollapsed && item.count > 0 && (
-                                                            <span className="ml-auto text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-[#64748B] border border-slate-200">
+                                                            <span className={`ml-auto text-[10.5px] font-mono font-semibold px-2 py-0.5 rounded-full ${item.badgeColor || 'bg-slate-800/90 text-slate-300 border border-slate-700/80'}`}>
                                                                 {item.count}
                                                             </span>
                                                         )}
                                                         {sidebarCollapsed && item.count > 0 && (
-                                                            <span className="absolute top-2 right-2 w-2 h-2 bg-[#0B6B63] rounded-full"></span>
+                                                            <span className="absolute top-2 right-2 w-2 h-2 bg-teal-400 rounded-full"></span>
                                                         )}
                                                     </button>
                                                 );
@@ -24472,11 +24468,11 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     {/* SECTION 2: SERVICE & QUALITY */}
                                     <div className="relative">
                                         {!sidebarCollapsed && (
-                                            <p className="text-[11px] font-semibold uppercase text-[#94A3B8] tracking-[1.5px] px-3 pb-1.5">
+                                            <p className="text-[10px] font-semibold uppercase text-slate-500 tracking-[1.6px] px-3 pb-1.5">
                                                 SERVICE &amp; QUALITY
                                             </p>
                                         )}
-                                        <div className="space-y-1 relative">
+                                        <div className="space-y-0.5 relative">
                                             {serviceNav.map(item => {
                                                 const isActive = activeTab === item.id;
                                                 return (
@@ -24484,16 +24480,16 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                         key={item.id} 
                                                         onClick={() => setActiveTab(item.id)} 
                                                         title={sidebarCollapsed ? item.label : ""}
-                                                        className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} h-11 text-[14px] font-medium nav-item-transition rounded-lg relative cursor-pointer z-10 ${
+                                                        className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center px-0' : 'px-3'} h-10 text-[13px] font-medium tracking-[-0.01em] nav-item-transition rounded-lg relative cursor-pointer z-10 ${
                                                             isActive 
-                                                                ? 'bg-[#F0FDFA] text-[#111827] font-semibold border-l-[3px] border-[#0B6B63] rounded-l-none' 
-                                                                : 'text-[#64748B] hover:text-[#111827] hover:bg-slate-50'
+                                                                ? 'bg-gradient-to-r from-[#0B6B63]/40 to-teal-500/10 text-white font-semibold border-l-[3px] border-teal-400 rounded-l-none' 
+                                                                : 'text-slate-300/90 hover:text-white hover:bg-slate-800/70'
                                                         }`}
                                                     >
-                                                        <Icon name={item.icon} size={18} className={`${isActive ? 'text-[#0B6B63]' : 'text-[#64748B]'} shrink-0 nav-item-transition`}/>
+                                                        <Icon name={item.icon} size={16} className={`${isActive ? 'text-teal-300' : 'text-slate-400'} shrink-0 nav-item-transition`}/>
                                                         {!sidebarCollapsed && <span className="ml-3 truncate">{item.label}</span>}
                                                         {!sidebarCollapsed && item.count > 0 && (
-                                                            <span className={`ml-auto text-[11px] font-semibold px-2 py-0.5 rounded-full ${item.badgeColor || 'bg-slate-100 text-[#64748B] border border-slate-200'}`}>
+                                                            <span className={`ml-auto text-[10.5px] font-mono font-semibold px-2 py-0.5 rounded-full ${item.badgeColor || 'bg-slate-800/90 text-slate-300 border border-slate-700/80'}`}>
                                                                 {item.count}
                                                             </span>
                                                         )}
@@ -24509,39 +24505,39 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                             );
                         })()}
                         {/* Customer Portal & Master Controls */}
-                        <div className="pt-3 mt-3 border-t border-slate-200 space-y-1.5">
+                        <div className="pt-3 mt-3 border-t border-slate-800/90 space-y-1.5">
                             {!sidebarCollapsed && (
-                                <p className="text-[10px] font-black uppercase text-slate-400 tracking-wider px-3 pb-0.5">
+                                <p className="text-[10px] font-semibold uppercase text-slate-500 tracking-[1.6px] px-3 pb-0.5">
                                     COMMERCIAL &amp; MASTER
                                 </p>
                             )}
                             <button 
                                 onClick={()=>setShowCategoryModal(true)} 
                                 title={sidebarCollapsed ? "Categories & Master" : ""}
-                                className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center' : 'px-3.5'} py-2 text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100/70 rounded-xl transition-all cursor-pointer`}
+                                className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center' : 'px-3'} py-2 text-[12.5px] font-medium text-slate-300 hover:text-white hover:bg-slate-800/70 rounded-lg transition-all cursor-pointer`}
                             >
-                                <Icon name="settings" size={14} className="text-slate-400 shrink-0"/>
+                                <Icon name="settings" size={15} className="text-slate-400 shrink-0"/>
                                 {!sidebarCollapsed && <span className="ml-3 truncate">{accessMode === 'master_admin' ? 'Master Admin Settings' : 'Complaint Categories'}</span>}
                             </button>
                             <button 
                                 onClick={()=>setAccessMode('customer')} 
                                 title={sidebarCollapsed ? "Customer Portal" : ""}
-                                className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center h-9 w-9 mx-auto rounded-xl' : 'px-3.5 py-2.5 rounded-xl'} bg-slate-900 text-white hover:bg-black transition-all cursor-pointer shadow-xs`}
+                                className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center h-9 w-9 mx-auto rounded-lg' : 'px-3 py-2 rounded-lg'} bg-[#0B6B63] text-white hover:bg-[#0d7f76] border border-teal-400/25 transition-all cursor-pointer shadow-xs`}
                             >
-                                <Icon name="users-2" size={14} className="shrink-0"/>
-                                {!sidebarCollapsed && <span className="ml-3 text-xs font-black uppercase tracking-wider">Customer Portal</span>}
+                                <Icon name="users-2" size={15} className="shrink-0 text-teal-200"/>
+                                {!sidebarCollapsed && <span className="ml-3 text-xs font-bold uppercase tracking-wider">Customer Portal</span>}
                             </button>
                             <button 
                                 onClick={()=>{ setAccessMode('customer'); }} 
                                 title={sidebarCollapsed ? "Logout" : ""}
-                                className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center' : 'px-3.5'} py-2 text-[10.5px] font-bold text-slate-500 hover:text-rose-600 transition-colors cursor-pointer`}
+                                className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center' : 'px-3'} py-1.5 text-[11.5px] font-medium text-slate-400 hover:text-rose-400 transition-colors cursor-pointer`}
                             >
-                                <Icon name="log-out" size={13} className="text-slate-400 shrink-0"/>
+                                <Icon name="log-out" size={13} className="text-slate-500 shrink-0"/>
                                 {!sidebarCollapsed && <span className="ml-3">Exit / Logout</span>}
                             </button>
                             {!sidebarCollapsed && (
-                                <div className="pt-2 text-center">
-                                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest block">
+                                <div className="pt-1.5 text-center">
+                                    <span className="text-[9px] font-semibold text-slate-500 uppercase tracking-widest block">
                                         FireFlow V5.0 Enterprise
                                     </span>
                                 </div>
