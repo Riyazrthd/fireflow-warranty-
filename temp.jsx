@@ -22558,7 +22558,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 try {
                     let payload = {};
                     if (type==='customers') payload={name:data.name,address:data.address,contact_person:data.contactPerson,phone:data.phone,email:data.email,po_no:data.poNo || null,po_date:data.poDate || null};
-                    else if (type==='trucks') payload={customer_id:data.customerId,po_no:data.poNo,po_date:data.poDate || null,oc_no:data.ocNo ? String(data.ocNo).trim().toUpperCase() : null,oc_date:data.ocDate || null,cost_center_no:data.costCenterNo ? String(data.costCenterNo).trim().toUpperCase() : null,plant_location:data.plantLocation || data.address || null,address:data.address || data.plantLocation || null,tender_type:data.tenderType,pump_make:data.pumpMake,pump_lpm:data.pumpLpm || null,pump_sr_no:data.pumpSrNo || null,pto_make:data.ptoMake || null,pto_ratio:data.ptoRatio || null,pto_sr_no:data.ptoSrNo || null,foam_capacity:data.foamCapacity || null,water_capacity:data.waterCapacity || null,chassis_make:data.chassisMake,model_no:data.modelNo,chassis_sr_no:data.chassisNo || data.chassisSrNo || null,engine_sr_no:data.engineNo || data.engineSrNo || null,delivery_date:data.deliveryDate || null,warranty_months:parseInt(data.warrantyMonths)||12,insurance_policy_no:data.insurancePolicyNo || null,insurance_company:data.insuranceCompany || null,insurance_expiry_date:data.insuranceExpiryDate || null,cost_center_status:data.costCenterStatus || 'Not Generated',po_at_glance_generated_at:data.poAtGlanceGeneratedAt || null,submitted_to_accounts_at:data.submittedToAccountsAt || null,cost_center_created_at:data.costCenterCreatedAt || null};
+                    else if (type==='trucks') payload={customer_id:data.customerId,po_no:data.poNo,po_date:data.poDate || null,oc_no:data.ocNo ? String(data.ocNo).trim().toUpperCase() : null,oc_date:data.ocDate || null,cost_center_no:data.costCenterNo ? String(data.costCenterNo).trim().toUpperCase() : null,plant_location:data.plantLocation || data.address || null,address:data.address || data.plantLocation || null,tender_type:data.tenderType,pump_make:data.pumpMake,pump_lpm:data.pumpLpm || null,pump_sr_no:data.pumpSrNo || null,pto_make:data.ptoMake || null,pto_ratio:data.ptoRatio || null,pto_sr_no:data.ptoSrNo || null,foam_capacity:data.foamCapacity || null,water_capacity:data.waterCapacity || null,chassis_make:data.chassisMake,model_no:data.modelNo,chassis_sr_no:data.chassisNo || data.chassisSrNo || null,engine_sr_no:data.engineNo || data.engineSrNo || null,delivery_date:data.deliveryDate || null,warranty_months:parseInt(data.warrantyMonths)||12,insurance_policy_no:data.insurancePolicyNo || null,insurance_company:data.insuranceCompany || null,insurance_expiry_date:data.insuranceExpiryDate || null,cost_center_status:data.costCenterStatus || 'Not Generated',po_at_glance_generated_at:data.poAtGlanceGeneratedAt || null,submitted_to_accounts_at:data.submittedToAccountsAt || null,cost_center_created_at:data.costCenterCreatedAt || null,uhp_pump_make:data.uhpPumpMake || null,uhp_pump_lpm:data.uhpPumpLpm || null,uhp_pump_sr_no:data.uhpPumpSrNo || null,dcp_capacity:data.dcpCapacity || null,dcp_hpt_due_date:data.dcpHptDueDate || null,dcp_sr_no:data.dcpSrNo || null};
                     else if (type==='complaints') payload={truck_id:data.truckId,category:data.category,description:data.description,date_received:data.dateReceived || null,mode:data.mode||'Mail',reported_by:data.reportedBy};
                     else if (type==='feedbacks') payload={customer_id:data.customerId,truck_id:data.truckId || null,po_no:data.poNo || null,site_address:data.siteAddress || null,feedback_text:data.feedbackText,feedback_date:data.feedbackDate || null,person_name:data.personName,contact_number:data.contactNumber,mode:data.mode,rating:data.rating||5};
                     
@@ -22585,6 +22585,14 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         delete fallbackPayload.po_at_glance_generated_at;
                         delete fallbackPayload.submitted_to_accounts_at;
                         delete fallbackPayload.cost_center_created_at;
+                        delete fallbackPayload.oc_no;
+                        delete fallbackPayload.oc_date;
+                        delete fallbackPayload.uhp_pump_make;
+                        delete fallbackPayload.uhp_pump_lpm;
+                        delete fallbackPayload.uhp_pump_sr_no;
+                        delete fallbackPayload.dcp_capacity;
+                        delete fallbackPayload.dcp_hpt_due_date;
+                        delete fallbackPayload.dcp_sr_no;
                         delete fallbackPayload.rating;
                         delete fallbackPayload.truck_id;
                         delete fallbackPayload.po_no;
@@ -22639,6 +22647,12 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 costCenterNo: data.costCenterNo !== undefined ? data.costCenterNo : mapped.costCenterNo,
                                 costCenterStatus: data.costCenterStatus !== undefined ? data.costCenterStatus : mapped.costCenterStatus,
                                 costCenterCreatedAt: data.costCenterCreatedAt !== undefined ? data.costCenterCreatedAt : mapped.costCenterCreatedAt,
+                                uhpPumpMake: data.uhpPumpMake !== undefined ? data.uhpPumpMake : mapped.uhpPumpMake,
+                                uhpPumpLpm: data.uhpPumpLpm !== undefined ? data.uhpPumpLpm : mapped.uhpPumpLpm,
+                                uhpPumpSrNo: data.uhpPumpSrNo !== undefined ? data.uhpPumpSrNo : mapped.uhpPumpSrNo,
+                                dcpCapacity: data.dcpCapacity !== undefined ? data.dcpCapacity : mapped.dcpCapacity,
+                                dcpHptDueDate: data.dcpHptDueDate !== undefined ? data.dcpHptDueDate : mapped.dcpHptDueDate,
+                                dcpSrNo: data.dcpSrNo !== undefined ? data.dcpSrNo : mapped.dcpSrNo,
                                 poAtGlanceGeneratedAt: data.poAtGlanceGeneratedAt !== undefined ? data.poAtGlanceGeneratedAt : mapped.poAtGlanceGeneratedAt,
                                 submittedToAccountsAt: data.submittedToAccountsAt !== undefined ? data.submittedToAccountsAt : mapped.submittedToAccountsAt,
                                 insurancePolicyNo: data.insurancePolicyNo !== undefined ? data.insurancePolicyNo : mapped.insurancePolicyNo,
@@ -22681,7 +22695,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 try {
                     let payload = {};
                     if (type==='customers') payload={name:data.name,address:data.address,contact_person:data.contactPerson,phone:data.phone,email:data.email,po_no:data.poNo || null,po_date:data.poDate || null};
-                    else if (type==='trucks') payload={customer_id:data.customerId,po_no:data.poNo,po_date:data.poDate || null,oc_no:data.ocNo ? String(data.ocNo).trim().toUpperCase() : null,oc_date:data.ocDate || null,cost_center_no:data.costCenterNo ? String(data.costCenterNo).trim().toUpperCase() : null,plant_location:data.plantLocation || data.address || null,address:data.address || data.plantLocation || null,tender_type:data.tenderType,pump_make:data.pumpMake,pump_lpm:data.pumpLpm || null,pump_sr_no:data.pumpSrNo || null,pto_make:data.ptoMake || null,pto_ratio:data.ptoRatio || null,pto_sr_no:data.ptoSrNo || null,foam_capacity:data.foamCapacity || null,water_capacity:data.waterCapacity || null,chassis_make:data.chassisMake,model_no:data.modelNo,chassis_sr_no:data.chassisNo || data.chassisSrNo || null,engine_sr_no:data.engineNo || data.engineSrNo || null,delivery_date:data.deliveryDate || null,warranty_months:parseInt(data.warrantyMonths)||12,insurance_policy_no:data.insurancePolicyNo || null,insurance_company:data.insuranceCompany || null,insurance_expiry_date:data.insuranceExpiryDate || null,cost_center_status:data.costCenterStatus || 'Not Generated',po_at_glance_generated_at:data.poAtGlanceGeneratedAt || null,submitted_to_accounts_at:data.submittedToAccountsAt || null,cost_center_created_at:data.costCenterCreatedAt || null};
+                    else if (type==='trucks') payload={customer_id:data.customerId,po_no:data.poNo,po_date:data.poDate || null,oc_no:data.ocNo ? String(data.ocNo).trim().toUpperCase() : null,oc_date:data.ocDate || null,cost_center_no:data.costCenterNo ? String(data.costCenterNo).trim().toUpperCase() : null,plant_location:data.plantLocation || data.address || null,address:data.address || data.plantLocation || null,tender_type:data.tenderType,pump_make:data.pumpMake,pump_lpm:data.pumpLpm || null,pump_sr_no:data.pumpSrNo || null,pto_make:data.ptoMake || null,pto_ratio:data.ptoRatio || null,pto_sr_no:data.ptoSrNo || null,foam_capacity:data.foamCapacity || null,water_capacity:data.waterCapacity || null,chassis_make:data.chassisMake,model_no:data.modelNo,chassis_sr_no:data.chassisNo || data.chassisSrNo || null,engine_sr_no:data.engineNo || data.engineSrNo || null,delivery_date:data.deliveryDate || null,warranty_months:parseInt(data.warrantyMonths)||12,insurance_policy_no:data.insurancePolicyNo || null,insurance_company:data.insuranceCompany || null,insurance_expiry_date:data.insuranceExpiryDate || null,cost_center_status:data.costCenterStatus || 'Not Generated',po_at_glance_generated_at:data.poAtGlanceGeneratedAt || null,submitted_to_accounts_at:data.submittedToAccountsAt || null,cost_center_created_at:data.costCenterCreatedAt || null,uhp_pump_make:data.uhpPumpMake || null,uhp_pump_lpm:data.uhpPumpLpm || null,uhp_pump_sr_no:data.uhpPumpSrNo || null,dcp_capacity:data.dcpCapacity || null,dcp_hpt_due_date:data.dcpHptDueDate || null,dcp_sr_no:data.dcpSrNo || null};
                     else if (type==='complaints') payload={truck_id:data.truckId,complaint_id:data.complaintId,category:data.category,description:data.description,date_received:data.dateReceived || null,mode:data.mode||'Mail',reported_by:data.reportedBy,status:data.status||'Open'};
                     else if (type==='feedbacks') payload={customer_id:data.customerId,truck_id:data.truckId || null,po_no:data.poNo || null,site_address:data.siteAddress || null,feedback_text:data.feedbackText,feedback_date:data.feedbackDate || null,person_name:data.personName,contact_number:data.contactNumber,mode:data.mode,rating:data.rating||5};
                     
@@ -22702,6 +22716,14 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         delete fallbackPayload.po_at_glance_generated_at;
                         delete fallbackPayload.submitted_to_accounts_at;
                         delete fallbackPayload.cost_center_created_at;
+                        delete fallbackPayload.oc_no;
+                        delete fallbackPayload.oc_date;
+                        delete fallbackPayload.uhp_pump_make;
+                        delete fallbackPayload.uhp_pump_lpm;
+                        delete fallbackPayload.uhp_pump_sr_no;
+                        delete fallbackPayload.dcp_capacity;
+                        delete fallbackPayload.dcp_hpt_due_date;
+                        delete fallbackPayload.dcp_sr_no;
                         delete fallbackPayload.rating;
                         delete fallbackPayload.truck_id;
                         delete fallbackPayload.po_no;
@@ -22756,6 +22778,12 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 costCenterNo: data.costCenterNo !== undefined ? data.costCenterNo : mapped.costCenterNo,
                                 costCenterStatus: data.costCenterStatus !== undefined ? data.costCenterStatus : mapped.costCenterStatus,
                                 costCenterCreatedAt: data.costCenterCreatedAt !== undefined ? data.costCenterCreatedAt : mapped.costCenterCreatedAt,
+                                uhpPumpMake: data.uhpPumpMake !== undefined ? data.uhpPumpMake : mapped.uhpPumpMake,
+                                uhpPumpLpm: data.uhpPumpLpm !== undefined ? data.uhpPumpLpm : mapped.uhpPumpLpm,
+                                uhpPumpSrNo: data.uhpPumpSrNo !== undefined ? data.uhpPumpSrNo : mapped.uhpPumpSrNo,
+                                dcpCapacity: data.dcpCapacity !== undefined ? data.dcpCapacity : mapped.dcpCapacity,
+                                dcpHptDueDate: data.dcpHptDueDate !== undefined ? data.dcpHptDueDate : mapped.dcpHptDueDate,
+                                dcpSrNo: data.dcpSrNo !== undefined ? data.dcpSrNo : mapped.dcpSrNo,
                                 poAtGlanceGeneratedAt: data.poAtGlanceGeneratedAt !== undefined ? data.poAtGlanceGeneratedAt : mapped.poAtGlanceGeneratedAt,
                                 submittedToAccountsAt: data.submittedToAccountsAt !== undefined ? data.submittedToAccountsAt : mapped.submittedToAccountsAt,
                                 insurancePolicyNo: data.insurancePolicyNo !== undefined ? data.insurancePolicyNo : mapped.insurancePolicyNo,
