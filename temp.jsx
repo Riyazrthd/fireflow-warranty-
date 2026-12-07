@@ -4106,42 +4106,59 @@ const { useState, useEffect, useMemo, useRef, useCallback } = React;
                 });
 
                 return months.map((m, idx) => {
-                    const val = m.count > 0 ? Math.round(m.totalDays / m.count) : mock[idx]?.value || 0;
-                    return { display: m.display, value: val };
+                    const val = m.count > 0 ? Number((m.totalDays / m.count).toFixed(1)) : mock[idx]?.value || 0;
+                    return { display: m.display, value: val, resolvedCount: m.count };
                 });
             }, [complaints, range]);
 
-            const currentAvg = data.length > 0 ? data[data.length - 1].value : 0;
+            const currentAvg = data.length > 0 ? Math.round(data[data.length - 1].value) : 0;
+            const prevAvg = data.length > 1 ? data[data.length - 2].value : data[0]?.value || 0;
+            const latestVal = data.length > 0 ? data[data.length - 1].value : 0;
+            const diffDays = Number((latestVal - prevAvg).toFixed(1));
+            const trendState = diffDays < -0.5 ? 'improving' : diffDays > 0.5 ? 'worsening' : 'stable';
 
             return (
-                <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col h-[270px] select-none">
-                    {/* Compact Single-Line Header */}
-                    <div className="flex items-center justify-between gap-2 mb-2 pb-2 border-b border-slate-100">
-                        <div className="flex items-center gap-2 min-w-0">
-                            <div className="w-6.5 h-6.5 rounded-md bg-teal-50 text-[#0B6B63] border border-teal-100/80 flex items-center justify-center shrink-0">
-                                <Icon name="clock" size={13}/>
+                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col min-h-[305px] select-none">
+                    {/* Enterprise SaaS Header */}
+                    <div className="flex items-center justify-between gap-3 mb-3 pb-2.5 border-b border-slate-100">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-7.5 h-7.5 rounded-lg bg-teal-50 text-[#0B6B63] border border-teal-100/80 flex items-center justify-center shrink-0">
+                                <Icon name="clock" size={14}/>
                             </div>
                             <div className="min-w-0">
-                                <h3 className="font-semibold text-slate-800 text-xs tracking-tight truncate whitespace-nowrap">
+                                <h3 className="font-semibold text-slate-900 text-[13.5px] tracking-tight font-heading truncate">
                                     Resolution Speed
                                 </h3>
-                                <p className="text-[10px] text-slate-400 truncate whitespace-nowrap">
-                                    Avg days to close
+                                <p className="text-[11px] text-slate-400 truncate">
+                                    Average days to close resolved tickets (Last {range} Months)
                                 </p>
                             </div>
                         </div>
-                        <span className="whitespace-nowrap shrink-0 inline-flex items-center font-mono text-[10.5px] font-semibold px-2 py-0.5 rounded-md bg-teal-50 text-[#0B6B63] border border-teal-100/70">
-                            ~{currentAvg}d avg
-                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                            {data.length > 1 && (
+                                <span className={`inline-flex items-center gap-1 font-mono text-[10px] font-medium px-2 py-0.5 rounded-md border ${
+                                    trendState === 'improving'
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                                        : trendState === 'worsening'
+                                            ? 'bg-amber-50 text-amber-800 border-amber-200/80'
+                                            : 'bg-slate-50 text-slate-600 border-slate-200/80'
+                                }`}>
+                                    <span>{trendState === 'improving' ? '↓ Faster' : trendState === 'worsening' ? '↑ Slower' : '→ Stable'}</span>
+                                </span>
+                            )}
+                            <span className="whitespace-nowrap inline-flex items-center font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-teal-50 text-[#0B6B63] border border-teal-200/70">
+                                ~{currentAvg}d avg
+                            </span>
+                        </div>
                     </div>
 
-                    <div className="flex-1 min-h-0 pt-0.5">
+                    <div className="flex-1 min-h-0 pt-1">
                         <ResponsiveContainer width="100%" height="100%">
-                            <ComposedChart data={data} margin={{ top: 4, right: 6, left: -24, bottom: 0 }}>
+                            <AreaChart data={data} margin={{ top: 8, right: 12, left: -20, bottom: 0 }}>
                                 <defs>
-                                    <linearGradient id="speedTealGradient" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="0%" stopColor="#0B6B63" stopOpacity={0.25}/>
-                                        <stop offset="100%" stopColor="#0B6B63" stopOpacity={0.02}/>
+                                    <linearGradient id="speedTealAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="5%" stopColor="#0B6B63" stopOpacity={0.20}/>
+                                        <stop offset="95%" stopColor="#0B6B63" stopOpacity={0.0}/>
                                     </linearGradient>
                                 </defs>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9"/>
@@ -4149,26 +4166,48 @@ const { useState, useEffect, useMemo, useRef, useCallback } = React;
                                     dataKey="display"
                                     axisLine={false}
                                     tickLine={false}
-                                    tick={{ fontSize: 9.5, fontWeight: 500, fill: '#94a3b8' }}
-                                    dy={4}
+                                    tick={{ fontSize: 10.5, fontWeight: 500, fill: '#64748b' }}
+                                    dy={6}
                                 />
                                 <YAxis
                                     axisLine={false}
                                     tickLine={false}
-                                    tick={{ fontSize: 9.5, fontWeight: 500, fill: '#94a3b8' }}
+                                    tick={{ fontSize: 10, fontWeight: 400, fill: '#94a3b8' }}
+                                    tickFormatter={v => `${v}d`}
                                 />
-                                <Tooltip cursor={{ fill: '#f8fafc', radius: 4 }} content={<AnalyticsTooltip/>}/>
-                                <Bar name="Avg Days" dataKey="value" fill="url(#speedTealGradient)" radius={[3, 3, 0, 0]} barSize={14}/>
-                                <Line
-                                    name="Speed Trend"
+                                <Tooltip
+                                    cursor={{ stroke: '#0B6B63', strokeWidth: 1.2, strokeDasharray: '3 3' }}
+                                    content={({ active, payload, label }) => {
+                                        if (!active || !payload || !payload.length) return null;
+                                        const pt = payload[0].payload;
+                                        return (
+                                            <div className="bg-white/95 backdrop-blur-xs border border-slate-200 rounded-xl shadow-md px-3 py-2 text-[11px] font-mono">
+                                                <div className="font-semibold text-slate-900 border-b border-slate-100 pb-1 mb-1">{label}</div>
+                                                <div className="flex items-center justify-between gap-4">
+                                                    <span className="text-slate-500">Avg Resolution:</span>
+                                                    <span className="font-semibold text-[#0B6B63]">{pt.value} days</span>
+                                                </div>
+                                                {pt.resolvedCount > 0 && (
+                                                    <div className="flex items-center justify-between gap-4 mt-0.5">
+                                                        <span className="text-slate-400">Tickets Closed:</span>
+                                                        <span className="text-slate-700">{pt.resolvedCount}</span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    }}
+                                />
+                                <Area
+                                    name="Avg Days"
                                     type="monotone"
                                     dataKey="value"
                                     stroke="#0B6B63"
-                                    strokeWidth={1.75}
-                                    dot={{ r: 2.5, fill: '#0B6B63', stroke: '#ffffff', strokeWidth: 1.5 }}
-                                    activeDot={{ r: 4, fill: '#0B6B63', stroke: '#ffffff', strokeWidth: 2 }}
+                                    strokeWidth={2.4}
+                                    fill="url(#speedTealAreaGrad)"
+                                    dot={{ r: 3.5, fill: '#ffffff', stroke: '#0B6B63', strokeWidth: 2 }}
+                                    activeDot={{ r: 5.5, fill: '#0B6B63', stroke: '#ffffff', strokeWidth: 2 }}
                                 />
-                            </ComposedChart>
+                            </AreaChart>
                         </ResponsiveContainer>
                     </div>
                 </div>
@@ -4610,48 +4649,71 @@ const { useState, useEffect, useMemo, useRef, useCallback } = React;
             }, [trucks]);
 
             return (
-                <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col h-[270px] select-none">
-                    {/* Compact Single-Line Header */}
-                    <div className="flex items-center justify-between gap-2 mb-2 pb-2 border-b border-slate-100">
-                        <div className="flex items-center gap-2 min-w-0">
-                            <div className="w-6.5 h-6.5 rounded-md bg-teal-50 text-[#0B6B63] border border-teal-100/80 flex items-center justify-center shrink-0">
-                                <Icon name="truck" size={13}/>
+                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col min-h-[305px] select-none">
+                    {/* Enterprise SaaS Header */}
+                    <div className="flex items-center justify-between gap-3 mb-3 pb-2.5 border-b border-slate-100">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-7.5 h-7.5 rounded-lg bg-teal-50 text-[#0B6B63] border border-teal-100/80 flex items-center justify-center shrink-0">
+                                <Icon name="truck" size={14}/>
                             </div>
                             <div className="min-w-0">
-                                <h3 className="font-semibold text-slate-800 text-xs tracking-tight truncate whitespace-nowrap">
+                                <h3 className="font-semibold text-slate-900 text-[13.5px] tracking-tight font-heading truncate">
                                     Fleet Composition
                                 </h3>
-                                <p className="text-[10px] text-slate-400 truncate whitespace-nowrap">
-                                    By tender category
+                                <p className="text-[11px] text-slate-400 truncate">
+                                    Commissioned fleet distribution by tender category
                                 </p>
                             </div>
                         </div>
-                        <span className="whitespace-nowrap shrink-0 inline-flex items-center font-mono text-[10.5px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200/60">
+                        <span className="whitespace-nowrap shrink-0 inline-flex items-center font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-200/70">
                             {totalCount} Units
                         </span>
                     </div>
 
-                    <div className="flex-1 flex flex-col justify-center space-y-1.5 pt-0.5">
-                        {data.map((item) => (
-                            <div key={item.name} className="flex items-center gap-2 group">
-                                <div className="w-24 sm:w-28 shrink-0 truncate">
-                                    <span className="text-[11px] font-medium text-slate-700 group-hover:text-[#0B6B63] transition-colors truncate block" title={item.name}>
-                                        {item.name}
-                                    </span>
+                    <div className="flex-1 flex flex-col justify-between gap-1.5 overflow-y-auto pr-0.5">
+                        {data.map((item, idx) => {
+                            const isTop = idx === 0;
+                            return (
+                                <div
+                                    key={item.name}
+                                    className={`flex items-center gap-3 px-2.5 py-1.5 rounded-lg border transition-all group ${
+                                        isTop
+                                            ? 'bg-teal-50/45 border-teal-200/70 hover:border-teal-300'
+                                            : 'bg-slate-50/50 border-transparent hover:bg-slate-50 hover:border-slate-200/80'
+                                    }`}
+                                >
+                                    <div className="w-36 sm:w-44 shrink-0">
+                                        <div className="flex items-center gap-1.5">
+                                            <span className={`text-[11px] leading-tight break-words ${isTop ? 'font-semibold text-[#0B6B63]' : 'font-medium text-slate-700 group-hover:text-slate-900'}`} title={item.name}>
+                                                {item.name}
+                                            </span>
+                                            {isTop && (
+                                                <span className="text-[8.5px] font-mono uppercase px-1 py-0.2 rounded bg-teal-100/80 text-[#0B6B63] shrink-0">
+                                                    Primary
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden min-w-[60px]">
+                                        <div
+                                            className={`h-full rounded-full transition-all duration-500 ${
+                                                isTop
+                                                    ? 'bg-gradient-to-r from-[#0B6B63] to-emerald-500'
+                                                    : idx === 1
+                                                        ? 'bg-gradient-to-r from-sky-500 to-blue-600'
+                                                        : 'bg-gradient-to-r from-slate-400 to-slate-500'
+                                            }`}
+                                            style={{ width: `${Math.max(4, item.pct)}%` }}
+                                        />
+                                    </div>
+                                    <div className="w-16 text-right shrink-0">
+                                        <span className={`font-mono text-[11px] font-semibold whitespace-nowrap ${isTop ? 'text-[#0B6B63]' : 'text-slate-800'}`}>
+                                            {item.value} <span className="text-[10px] text-slate-400 font-normal">({item.pct}%)</span>
+                                        </span>
+                                    </div>
                                 </div>
-                                <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                                    <div
-                                        className="h-full rounded-full bg-gradient-to-r from-teal-500 to-[#0B6B63] transition-all duration-300"
-                                        style={{ width: `${item.pct}%` }}
-                                    ></div>
-                                </div>
-                                <div className="w-14 text-right shrink-0">
-                                    <span className="font-mono text-[10.5px] font-medium text-slate-500 group-hover:text-slate-800 transition-colors whitespace-nowrap">
-                                        {item.value} <span className="text-[9.5px] text-slate-400 font-normal">({item.pct}%)</span>
-                                    </span>
-                                </div>
-                            </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 </div>
             );
@@ -26069,10 +26131,9 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 {/* Monthly Trend Data Table */}
                                 <ComplaintTrendTable complaints={complaints} range={analyticsRange}/>
 
-                                {/* Row 3 Charts: Speed, Satisfaction Breakdown & Fleet Composition */}
-                                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                                {/* Row 3 Charts: Resolution Speed & Fleet Composition (Customer Satisfaction Removed) */}
+                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                                     <ResolutionSpeedChart complaints={complaints} range={analyticsRange}/>
-                                    <CustomerSatisfactionChart feedbacks={feedbacks}/>
                                     <FleetCompositionChart trucks={trucks}/>
                                 </div>
 
