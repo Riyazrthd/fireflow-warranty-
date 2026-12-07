@@ -24888,202 +24888,6 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     </div>
                                 )}
 
-                                {/* 🔔 PENDING DELIVERY SUBMISSIONS APPROVAL SECTION (IN MASTER ADMIN DASHBOARD) */}
-                                {(() => {
-                                    const pendingSubs = deliverySubmissions.filter(s => s.status === 'Pending Approval');
-                                    if (pendingSubs.length === 0) return null;
-                                    const firstSub = pendingSubs[0];
-                                    return (
-                                        <div className="bg-amber-50/70 border border-amber-200/90 rounded-xl px-3.5 py-2 shadow-2xs flex flex-wrap items-center justify-between gap-2">
-                                            <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-                                                <span className="w-6 h-6 rounded-lg bg-amber-500 text-white flex items-center justify-center text-xs font-bold shrink-0">
-                                                    🔔
-                                                </span>
-                                                <span className="text-xs font-bold text-slate-900 uppercase tracking-tight">
-                                                    Deliveries Awaiting Approval
-                                                </span>
-                                                <span className="bg-amber-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0">
-                                                    {pendingSubs.length} Pending
-                                                </span>
-                                                {firstSub && (
-                                                    <span className="text-[11px] text-slate-600 font-medium truncate max-w-[420px]">
-                                                        <span className="font-bold text-slate-800 uppercase">{firstSub.customerName || firstSub.customer_name}</span>
-                                                        {' · '}
-                                                        <span className="font-mono text-indigo-700 font-semibold">PO: {firstSub.poNo || firstSub.po_no}</span>
-                                                        {pendingSubs.length > 1 ? ` (+${pendingSubs.length - 1} more)` : ''}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <div className="flex items-center gap-1.5 shrink-0">
-                                                {pendingSubs.length === 1 && firstSub && (
-                                                    <>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setEditingSubmission(firstSub)}
-                                                            className="h-7 px-2.5 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
-                                                        >
-                                                            <span>✏️</span> Review &amp; Edit
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleApproveSubmission(firstSub)}
-                                                            className="h-7 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-semibold flex items-center gap-1 shadow-2xs transition-colors cursor-pointer"
-                                                        >
-                                                            <span>✓</span> Approve
-                                                        </button>
-                                                    </>
-                                                )}
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setShowPendingSubmissionsModal(true)}
-                                                    className="h-7 px-2.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
-                                                >
-                                                    <span>📋 Queue ({pendingSubs.length})</span>
-                                                </button>
-                                            </div>
-                                        </div>
-                                    );
-                                })()}
-
-                                {/* ═══ ENTERPRISE COMPACT KPI GRID (Matching Reference) ═══ */}
-                                {(() => {
-                                    const openCount = complaints.filter(c => c.status === 'Open').length;
-                                    const resolvedCount = complaints.filter(c => c.status === 'Resolved').length;
-                                    const unassignedCount = complaints.filter(c => c.status === 'Open' && (!c.closedBy || c.closedBy === 'N/A')).length;
-                                    const inProgressCount = complaints.filter(c => c.status === 'Open' && !!c.closedBy && c.closedBy !== 'N/A').length;
-                                    const overdueCount = complaints.filter(c => {
-                                        if (c.status !== 'Open') return false;
-                                        return calculateLifeCount(c.dateReceived) > 15 || !!c.delayReason;
-                                    }).length;
-                                    const resRate = complaints.length > 0 ? Math.round((resolvedCount / complaints.length) * 100) : 89;
-                                    const avgResTime = complaints.filter(c => c.status === 'Resolved').length > 0 
-                                        ? (complaints.filter(c => c.status === 'Resolved').reduce((acc, c) => {
-                                            const resolvedDate = c.resolvedAt || c.closedDate || c.dateReceived;
-                                            const diff = (new Date(resolvedDate) - new Date(c.dateReceived)) / (1000 * 60 * 60 * 24);
-                                            return acc + Math.max(1, diff);
-                                        }, 0) / complaints.filter(c => c.status === 'Resolved').length).toFixed(1)
-                                        : '27.4';
-                                    const csat = feedbacks.length > 0 ? (feedbacks.reduce((acc, f) => acc + f.rating, 0) / feedbacks.length).toFixed(1) : '4.8';
-
-                                    return (
-                                        <div className="space-y-2">
-                                            {/* Row 1: Operations & Queue KPIs */}
-                                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                                                <KpiCard
-                                                    label="ACTIVE FLEET"
-                                                    value={trucks.length}
-                                                    subText={`+${trucks.length} Active Vehicles`}
-                                                    dotColor="bg-slate-900"
-                                                    valueColor="text-slate-900"
-                                                    subColor="text-emerald-600"
-                                                    onClick={() => setActiveTab('trucks')}
-                                                />
-                                                <KpiCard
-                                                    label="LIVE WARRANTY"
-                                                    value={activeUnits.length}
-                                                    subText="Active Coverage"
-                                                    dotColor="bg-teal-500"
-                                                    valueColor="text-slate-900"
-                                                    subColor="text-slate-500"
-                                                    onClick={() => setActiveTab('trucks')}
-                                                />
-                                                <KpiCard
-                                                    label="EXPIRING 30D"
-                                                    value={expiringSoon.length}
-                                                    subText="Renewal Action"
-                                                    dotColor="bg-amber-500"
-                                                    valueColor="text-slate-900"
-                                                    subColor="text-slate-500"
-                                                    onClick={() => setActiveTab('trucks')}
-                                                />
-                                                <KpiCard
-                                                    label="OVERDUE >15D"
-                                                    value={overdueCount}
-                                                    subText={`${overdueCount} Delayed Tickets`}
-                                                    dotColor="bg-rose-500"
-                                                    valueColor="text-rose-600"
-                                                    subColor="text-rose-600"
-                                                    onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
-                                                />
-                                                <KpiCard
-                                                    label="UNASSIGNED"
-                                                    value={unassignedCount}
-                                                    subText="Needs Manpower"
-                                                    dotColor="bg-purple-500"
-                                                    valueColor="text-slate-900"
-                                                    subColor="text-indigo-600"
-                                                    onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
-                                                />
-                                                <KpiCard
-                                                    label="IN PROGRESS"
-                                                    value={inProgressCount}
-                                                    subText="Active Site Work"
-                                                    dotColor="bg-blue-500"
-                                                    valueColor="text-blue-600"
-                                                    subColor="text-sky-600"
-                                                    onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
-                                                />
-                                            </div>
-
-                                            {/* Row 2: Resolution & Financials/Quality Performance */}
-                                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                                                <KpiCard
-                                                    label="RESOLVED"
-                                                    value={resolvedCount}
-                                                    subText="Completed Fixes"
-                                                    dotColor="bg-emerald-500"
-                                                    valueColor="text-emerald-600"
-                                                    subColor="text-slate-500"
-                                                    onClick={() => { setActiveTab('complaints'); setCompStatus('Resolved'); }}
-                                                />
-                                                <KpiCard
-                                                    label="RESOLUTION RATE"
-                                                    value={`${resRate}%`}
-                                                    subText="SLA Compliance"
-                                                    dotColor="bg-emerald-500"
-                                                    valueColor="text-emerald-600"
-                                                    subColor="text-emerald-700"
-                                                />
-                                                <KpiCard
-                                                    label="AVG RESOLUTION"
-                                                    value={`${avgResTime}d`}
-                                                    subText="Turnaround Time"
-                                                    dotColor="bg-rose-500"
-                                                    valueColor="text-rose-600"
-                                                    subColor="text-slate-500"
-                                                />
-                                                <KpiCard
-                                                    label="CSAT RATING"
-                                                    value={`${csat}★`}
-                                                    subText="Customer Feedback"
-                                                    dotColor="bg-teal-500"
-                                                    valueColor="text-slate-900"
-                                                    subColor="text-slate-500"
-                                                    onClick={() => setActiveTab('feedback')}
-                                                />
-                                                <KpiCard
-                                                    label="CAPA QUALITY"
-                                                    value={capas.length}
-                                                    subText={`${capas.filter(c=>c.status!=='Closed').length} In-Progress`}
-                                                    dotColor="bg-purple-500"
-                                                    valueColor="text-slate-900"
-                                                    subColor="text-indigo-600"
-                                                    onClick={() => setActiveTab('capa')}
-                                                />
-                                                <KpiCard
-                                                    label="CLIENT ACCOUNTS"
-                                                    value={customers.length}
-                                                    subText="Enterprise Portfolios"
-                                                    dotColor="bg-slate-700"
-                                                    valueColor="text-slate-900"
-                                                    subColor="text-slate-500"
-                                                    onClick={() => setActiveTab('customers')}
-                                                />
-                                            </div>
-                                        </div>
-                                    );
-                                })()}
-
                                 {/* ── FINANCIAL YEAR WARRANTY INTELLIGENCE ── */}
                                 {(() => {
                                     // Deduplicate non-deleted vehicles by id and compute real DB-driven FY & warranty telemetry
@@ -25616,6 +25420,202 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                 />
                                             </div>
                                         </section>
+                                    );
+                                })()}
+
+                                {/* 🔔 PENDING DELIVERY SUBMISSIONS APPROVAL SECTION (IN MASTER ADMIN DASHBOARD) */}
+                                {(() => {
+                                    const pendingSubs = deliverySubmissions.filter(s => s.status === 'Pending Approval');
+                                    if (pendingSubs.length === 0) return null;
+                                    const firstSub = pendingSubs[0];
+                                    return (
+                                        <div className="bg-amber-50/70 border border-amber-200/90 rounded-xl px-3.5 py-2 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+                                                <span className="w-6 h-6 rounded-lg bg-amber-500 text-white flex items-center justify-center text-xs font-bold shrink-0">
+                                                    🔔
+                                                </span>
+                                                <span className="text-xs font-bold text-slate-900 uppercase tracking-tight">
+                                                    Deliveries Awaiting Approval
+                                                </span>
+                                                <span className="bg-amber-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0">
+                                                    {pendingSubs.length} Pending
+                                                </span>
+                                                {firstSub && (
+                                                    <span className="text-[11px] text-slate-600 font-medium truncate max-w-[420px]">
+                                                        <span className="font-bold text-slate-800 uppercase">{firstSub.customerName || firstSub.customer_name}</span>
+                                                        {' · '}
+                                                        <span className="font-mono text-indigo-700 font-semibold">PO: {firstSub.poNo || firstSub.po_no}</span>
+                                                        {pendingSubs.length > 1 ? ` (+${pendingSubs.length - 1} more)` : ''}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div className="flex items-center gap-1.5 shrink-0">
+                                                {pendingSubs.length === 1 && firstSub && (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setEditingSubmission(firstSub)}
+                                                            className="h-7 px-2.5 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                                                        >
+                                                            <span>✏️</span> Review &amp; Edit
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleApproveSubmission(firstSub)}
+                                                            className="h-7 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-semibold flex items-center gap-1 shadow-2xs transition-colors cursor-pointer"
+                                                        >
+                                                            <span>✓</span> Approve
+                                                        </button>
+                                                    </>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowPendingSubmissionsModal(true)}
+                                                    className="h-7 px-2.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
+                                                >
+                                                    <span>📋 Queue ({pendingSubs.length})</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    );
+                                })()}
+
+                                {/* ═══ ENTERPRISE COMPACT KPI GRID (Matching Reference) ═══ */}
+                                {(() => {
+                                    const openCount = complaints.filter(c => c.status === 'Open').length;
+                                    const resolvedCount = complaints.filter(c => c.status === 'Resolved').length;
+                                    const unassignedCount = complaints.filter(c => c.status === 'Open' && (!c.closedBy || c.closedBy === 'N/A')).length;
+                                    const inProgressCount = complaints.filter(c => c.status === 'Open' && !!c.closedBy && c.closedBy !== 'N/A').length;
+                                    const overdueCount = complaints.filter(c => {
+                                        if (c.status !== 'Open') return false;
+                                        return calculateLifeCount(c.dateReceived) > 15 || !!c.delayReason;
+                                    }).length;
+                                    const resRate = complaints.length > 0 ? Math.round((resolvedCount / complaints.length) * 100) : 89;
+                                    const avgResTime = complaints.filter(c => c.status === 'Resolved').length > 0 
+                                        ? (complaints.filter(c => c.status === 'Resolved').reduce((acc, c) => {
+                                            const resolvedDate = c.resolvedAt || c.closedDate || c.dateReceived;
+                                            const diff = (new Date(resolvedDate) - new Date(c.dateReceived)) / (1000 * 60 * 60 * 24);
+                                            return acc + Math.max(1, diff);
+                                        }, 0) / complaints.filter(c => c.status === 'Resolved').length).toFixed(1)
+                                        : '27.4';
+                                    const csat = feedbacks.length > 0 ? (feedbacks.reduce((acc, f) => acc + f.rating, 0) / feedbacks.length).toFixed(1) : '4.8';
+
+                                    return (
+                                        <div className="space-y-2">
+                                            {/* Row 1: Operations & Queue KPIs */}
+                                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                                                <KpiCard
+                                                    label="ACTIVE FLEET"
+                                                    value={trucks.length}
+                                                    subText={`+${trucks.length} Active Vehicles`}
+                                                    dotColor="bg-slate-900"
+                                                    valueColor="text-slate-900"
+                                                    subColor="text-emerald-600"
+                                                    onClick={() => setActiveTab('trucks')}
+                                                />
+                                                <KpiCard
+                                                    label="LIVE WARRANTY"
+                                                    value={activeUnits.length}
+                                                    subText="Active Coverage"
+                                                    dotColor="bg-teal-500"
+                                                    valueColor="text-slate-900"
+                                                    subColor="text-slate-500"
+                                                    onClick={() => setActiveTab('trucks')}
+                                                />
+                                                <KpiCard
+                                                    label="EXPIRING 30D"
+                                                    value={expiringSoon.length}
+                                                    subText="Renewal Action"
+                                                    dotColor="bg-amber-500"
+                                                    valueColor="text-slate-900"
+                                                    subColor="text-slate-500"
+                                                    onClick={() => setActiveTab('trucks')}
+                                                />
+                                                <KpiCard
+                                                    label="OVERDUE >15D"
+                                                    value={overdueCount}
+                                                    subText={`${overdueCount} Delayed Tickets`}
+                                                    dotColor="bg-rose-500"
+                                                    valueColor="text-rose-600"
+                                                    subColor="text-rose-600"
+                                                    onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
+                                                />
+                                                <KpiCard
+                                                    label="UNASSIGNED"
+                                                    value={unassignedCount}
+                                                    subText="Needs Manpower"
+                                                    dotColor="bg-purple-500"
+                                                    valueColor="text-slate-900"
+                                                    subColor="text-indigo-600"
+                                                    onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
+                                                />
+                                                <KpiCard
+                                                    label="IN PROGRESS"
+                                                    value={inProgressCount}
+                                                    subText="Active Site Work"
+                                                    dotColor="bg-blue-500"
+                                                    valueColor="text-blue-600"
+                                                    subColor="text-sky-600"
+                                                    onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
+                                                />
+                                            </div>
+
+                                            {/* Row 2: Resolution & Financials/Quality Performance */}
+                                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                                                <KpiCard
+                                                    label="RESOLVED"
+                                                    value={resolvedCount}
+                                                    subText="Completed Fixes"
+                                                    dotColor="bg-emerald-500"
+                                                    valueColor="text-emerald-600"
+                                                    subColor="text-slate-500"
+                                                    onClick={() => { setActiveTab('complaints'); setCompStatus('Resolved'); }}
+                                                />
+                                                <KpiCard
+                                                    label="RESOLUTION RATE"
+                                                    value={`${resRate}%`}
+                                                    subText="SLA Compliance"
+                                                    dotColor="bg-emerald-500"
+                                                    valueColor="text-emerald-600"
+                                                    subColor="text-emerald-700"
+                                                />
+                                                <KpiCard
+                                                    label="AVG RESOLUTION"
+                                                    value={`${avgResTime}d`}
+                                                    subText="Turnaround Time"
+                                                    dotColor="bg-rose-500"
+                                                    valueColor="text-rose-600"
+                                                    subColor="text-slate-500"
+                                                />
+                                                <KpiCard
+                                                    label="CSAT RATING"
+                                                    value={`${csat}★`}
+                                                    subText="Customer Feedback"
+                                                    dotColor="bg-teal-500"
+                                                    valueColor="text-slate-900"
+                                                    subColor="text-slate-500"
+                                                    onClick={() => setActiveTab('feedback')}
+                                                />
+                                                <KpiCard
+                                                    label="CAPA QUALITY"
+                                                    value={capas.length}
+                                                    subText={`${capas.filter(c=>c.status!=='Closed').length} In-Progress`}
+                                                    dotColor="bg-purple-500"
+                                                    valueColor="text-slate-900"
+                                                    subColor="text-indigo-600"
+                                                    onClick={() => setActiveTab('capa')}
+                                                />
+                                                <KpiCard
+                                                    label="CLIENT ACCOUNTS"
+                                                    value={customers.length}
+                                                    subText="Enterprise Portfolios"
+                                                    dotColor="bg-slate-700"
+                                                    valueColor="text-slate-900"
+                                                    subColor="text-slate-500"
+                                                    onClick={() => setActiveTab('customers')}
+                                                />
+                                            </div>
+                                        </div>
                                     );
                                 })()}
 
