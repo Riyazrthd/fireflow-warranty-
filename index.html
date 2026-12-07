@@ -87,6 +87,14 @@
         .animate-slide-in { animation: slideInFromRight 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
         .fade-up { animation: fadeUp 0.25s ease both; }
         .slide-in-right { animation: slideInRight 0.25s ease both; }
+        @keyframes fwOrbitSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes fwEndpointPulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+        .fw-orbit-ring { transform-box: fill-box; transform-origin: center; animation: fwOrbitSlow 48s linear infinite; }
+        .fw-endpoint-pulse { animation: fwEndpointPulse 2.4s ease-in-out infinite; }
+        @media (prefers-reduced-motion: reduce) {
+            .fw-orbit-ring, .fw-endpoint-pulse { animation: none !important; }
+            .fw-ring-transition { transition: none !important; }
+        }
         
         /* Modern Thin Scrollbars (6px width, #CBD5E1 thumb, 999px radius) */
         * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }

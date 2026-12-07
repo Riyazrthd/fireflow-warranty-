@@ -59,6 +59,249 @@
             </div>
         );
 
+        const FleetHealthGauge = ({
+            totalVehicles = 0,
+            activeTotal = 0,
+            expiredTotal = 0,
+            activeCoveragePct = '0.0',
+            expiredCoveragePct = '0.0',
+            onSelectStatus
+        }) => {
+            const [outerDrawn, setOuterDrawn] = useState(false);
+            const [innerDrawn, setInnerDrawn] = useState(false);
+            const [displayTotal, setDisplayTotal] = useState(0);
+            const [hoveredRing, setHoveredRing] = useState(null); // 'active' | 'expired' | null
+
+            const rOuter = 82;
+            const cOuter = 2 * Math.PI * rOuter;
+            const rInner = 64;
+            const cInner = 2 * Math.PI * rInner;
+
+            const activeRatio = totalVehicles > 0 ? Math.min(1, Math.max(0, activeTotal / totalVehicles)) : 0;
+            const expiredRatio = totalVehicles > 0 ? Math.min(1, Math.max(0, expiredTotal / totalVehicles)) : 0;
+
+            const outerOffset = outerDrawn ? cOuter * (1 - activeRatio) : cOuter;
+            const innerOffset = innerDrawn ? cInner * (1 - expiredRatio) : cInner;
+
+            // Endpoint coordinates (SVG starts at 3 o'clock, rotated -90deg in CSS so 0 rad here = 12 o'clock)
+            const activeAngle = activeRatio * 2 * Math.PI;
+            const expiredAngle = expiredRatio * 2 * Math.PI;
+            const activeEndX = 110 + rOuter * Math.cos(activeAngle);
+            const activeEndY = 110 + rOuter * Math.sin(activeAngle);
+            const expiredEndX = 110 + rInner * Math.cos(expiredAngle);
+            const expiredEndY = 110 + rInner * Math.sin(expiredAngle);
+
+            useEffect(() => {
+                const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                if (reduced) {
+                    setOuterDrawn(true);
+                    setInnerDrawn(true);
+                    setDisplayTotal(totalVehicles);
+                    return;
+                }
+
+                setOuterDrawn(false);
+                setInnerDrawn(false);
+                setDisplayTotal(0);
+
+                let rafId = null;
+                let tOuter = setTimeout(() => setOuterDrawn(true), 40);
+                let tInner = setTimeout(() => setInnerDrawn(true), 220);
+
+                const duration = 1800;
+                const startTime = performance.now();
+                const tick = (now) => {
+                    const elapsed = Math.min(1, (now - startTime) / duration);
+                    const eased = 1 - Math.pow(1 - elapsed, 3);
+                    setDisplayTotal(Math.round(eased * totalVehicles));
+                    if (elapsed < 1) {
+                        rafId = requestAnimationFrame(tick);
+                    } else {
+                        setDisplayTotal(totalVehicles);
+                    }
+                };
+                rafId = requestAnimationFrame(tick);
+
+                return () => {
+                    clearTimeout(tOuter);
+                    clearTimeout(tInner);
+                    if (rafId) cancelAnimationFrame(rafId);
+                };
+            }, [totalVehicles, activeTotal, expiredTotal]);
+
+            return (
+                <div className="lg:col-span-4 flex flex-col items-center justify-center border-t lg:border-t-0 lg:border-l border-slate-100 pt-4 lg:pt-0 lg:pl-6 relative">
+                    {/* Floating Hover Tooltip */}
+                    <div className="h-6 flex items-center justify-center mb-0.5">
+                        {hoveredRing === 'active' ? (
+                            <span className="text-[10.5px] font-mono font-medium text-[#0B6B63] bg-teal-50/90 border border-teal-200/80 px-2.5 py-0.5 rounded-full fade-up">
+                                Click to view active vehicles
+                            </span>
+                        ) : hoveredRing === 'expired' ? (
+                            <span className="text-[10.5px] font-mono font-medium text-slate-700 bg-slate-100 border border-slate-300/80 px-2.5 py-0.5 rounded-full fade-up">
+                                Click to view expired vehicles
+                            </span>
+                        ) : (
+                            <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">
+                                Fleet Health Gauge
+                            </span>
+                        )}
+                    </div>
+
+                    <div className="relative w-44 h-44 sm:w-48 sm:h-48 flex items-center justify-center">
+                        <svg viewBox="0 0 220 220" className="w-full h-full -rotate-90 overflow-visible" role="img" aria-label="Animated Fleet Health Dual-Ring Gauge">
+                            <defs>
+                                <linearGradient id="fwActiveRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stopColor="#0B6B63" />
+                                    <stop offset="100%" stopColor="#10B981" />
+                                </linearGradient>
+                                <linearGradient id="fwExpiredRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stopColor="#64748B" />
+                                    <stop offset="100%" stopColor="#94A3B8" />
+                                </linearGradient>
+                            </defs>
+
+                            {/* Subtle Rotating Outer Dotted Track */}
+                            <circle
+                                cx="110"
+                                cy="110"
+                                r="97"
+                                fill="none"
+                                stroke="#CBD5E1"
+                                strokeWidth="1.5"
+                                strokeDasharray="1.8 6.5"
+                                className="fw-orbit-ring"
+                            />
+
+                            {/* Outer Ring Track + Animated Active Arc */}
+                            <circle cx="110" cy="110" r={rOuter} fill="none" stroke="#F1F5F9" strokeWidth="10" />
+                            <circle
+                                cx="110"
+                                cy="110"
+                                r={rOuter}
+                                fill="none"
+                                stroke="url(#fwActiveRingGrad)"
+                                strokeWidth={hoveredRing === 'active' ? 13 : 10}
+                                strokeLinecap="round"
+                                strokeDasharray={cOuter}
+                                strokeDashoffset={outerOffset}
+                                opacity={hoveredRing === 'expired' ? 0.45 : 1}
+                                style={{
+                                    transformOrigin: 'center',
+                                    transition: 'stroke-dashoffset 1800ms cubic-bezier(0.22, 1, 0.36, 1), stroke-width 220ms ease, opacity 220ms ease'
+                                }}
+                                className="fw-ring-transition cursor-pointer"
+                                onMouseEnter={() => setHoveredRing('active')}
+                                onMouseLeave={() => setHoveredRing(null)}
+                                onClick={() => onSelectStatus && onSelectStatus('Active')}
+                            >
+                                <title>Click to view active vehicles</title>
+                            </circle>
+
+                            {/* Inner Ring Track + Animated Expired Arc (staggered) */}
+                            <circle cx="110" cy="110" r={rInner} fill="none" stroke="#F1F5F9" strokeWidth="8" />
+                            <circle
+                                cx="110"
+                                cy="110"
+                                r={rInner}
+                                fill="none"
+                                stroke="url(#fwExpiredRingGrad)"
+                                strokeWidth={hoveredRing === 'expired' ? 11 : 8}
+                                strokeLinecap="round"
+                                strokeDasharray={cInner}
+                                strokeDashoffset={innerOffset}
+                                opacity={hoveredRing === 'active' ? 0.45 : 1}
+                                style={{
+                                    transformOrigin: 'center',
+                                    transition: 'stroke-dashoffset 1650ms cubic-bezier(0.22, 1, 0.36, 1), stroke-width 220ms ease, opacity 220ms ease'
+                                }}
+                                className="fw-ring-transition cursor-pointer"
+                                onMouseEnter={() => setHoveredRing('expired')}
+                                onMouseLeave={() => setHoveredRing(null)}
+                                onClick={() => onSelectStatus && onSelectStatus('Expired')}
+                            >
+                                <title>Click to view expired vehicles</title>
+                            </circle>
+
+                            {/* Gentle Endpoint Pulse Dots */}
+                            {outerDrawn && activeTotal > 0 && (
+                                <circle
+                                    cx={activeEndX}
+                                    cy={activeEndY}
+                                    r="3"
+                                    fill="#FFFFFF"
+                                    stroke="#0B6B63"
+                                    strokeWidth="1.5"
+                                    className="fw-endpoint-pulse pointer-events-none"
+                                />
+                            )}
+                            {innerDrawn && expiredTotal > 0 && (
+                                <circle
+                                    cx={expiredEndX}
+                                    cy={expiredEndY}
+                                    r="2.5"
+                                    fill="#FFFFFF"
+                                    stroke="#64748B"
+                                    strokeWidth="1.5"
+                                    className="fw-endpoint-pulse pointer-events-none"
+                                />
+                            )}
+                        </svg>
+
+                        {/* Animated Center Figure */}
+                        <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none fade-up">
+                            <span className="text-3xl font-bold font-mono text-slate-900 leading-none tracking-tight">
+                                {displayTotal}
+                            </span>
+                            <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-400 mt-1.5">
+                                TOTAL VEHICLES
+                            </span>
+                        </div>
+                    </div>
+
+                    {/* Surrounding Coverage Telemetry */}
+                    <div className="w-full grid grid-cols-2 gap-2.5 mt-2 pt-2.5 border-t border-slate-100">
+                        <button
+                            type="button"
+                            onMouseEnter={() => setHoveredRing('active')}
+                            onMouseLeave={() => setHoveredRing(null)}
+                            onClick={() => onSelectStatus && onSelectStatus('Active')}
+                            title="Click to view active vehicles"
+                            className={`text-left px-2.5 py-1.5 rounded-lg transition-all cursor-pointer border ${
+                                hoveredRing === 'active'
+                                    ? 'bg-teal-50/90 border-teal-300'
+                                    : 'border-transparent hover:bg-teal-50/60'
+                            }`}
+                        >
+                            <div className="flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full bg-[#0B6B63]" />
+                                <span className="text-[11px] font-mono font-semibold text-slate-800">{activeTotal} ACTIVE</span>
+                            </div>
+                            <span className="text-[9.5px] font-mono text-[#0B6B63] block mt-0.5">{activeCoveragePct}% ACTIVE COVERAGE</span>
+                        </button>
+                        <button
+                            type="button"
+                            onMouseEnter={() => setHoveredRing('expired')}
+                            onMouseLeave={() => setHoveredRing(null)}
+                            onClick={() => onSelectStatus && onSelectStatus('Expired')}
+                            title="Click to view expired vehicles"
+                            className={`text-left px-2.5 py-1.5 rounded-lg transition-all cursor-pointer border ${
+                                hoveredRing === 'expired'
+                                    ? 'bg-slate-100 border-slate-300'
+                                    : 'border-transparent hover:bg-slate-50'
+                            }`}
+                        >
+                            <div className="flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full bg-slate-400" />
+                                <span className="text-[11px] font-mono font-semibold text-slate-700">{expiredTotal} EXPIRED</span>
+                            </div>
+                            <span className="text-[9.5px] font-mono text-slate-500 block mt-0.5">{expiredCoveragePct}% EXPIRED COVERAGE</span>
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
 
 
 
@@ -25102,75 +25345,15 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                     </svg>
                                                 </div>
 
-                                                {/* 2. CIRCULAR FLEET HEALTH INDICATOR */}
-                                                <div className="lg:col-span-4 flex flex-col items-center justify-center border-t lg:border-t-0 lg:border-l border-slate-100 pt-4 lg:pt-0 lg:pl-6">
-                                                    <div className="relative w-44 h-44 flex items-center justify-center">
-                                                        <svg viewBox="0 0 220 220" className="w-full h-full -rotate-90" role="img" aria-label="Fleet Health Concentric Arcs">
-                                                            {/* Calibration Tick Ring */}
-                                                            <circle cx="110" cy="110" r="96" fill="none" stroke="#E2E8F0" strokeWidth="1.5" strokeDasharray="2 7" />
-                                                            {/* Outer Track + Active Arc */}
-                                                            <circle cx="110" cy="110" r={rOuter} fill="none" stroke="#F1F5F9" strokeWidth="10" />
-                                                            <circle
-                                                                cx="110"
-                                                                cy="110"
-                                                                r={rOuter}
-                                                                fill="none"
-                                                                stroke="#0B6B63"
-                                                                strokeWidth="10"
-                                                                strokeLinecap="round"
-                                                                strokeDasharray={`${activeArcLen} ${cOuter}`}
-                                                                className="transition-all duration-700 cursor-pointer"
-                                                                onClick={() => openFleetFiltered('All', 'Active')}
-                                                            />
-                                                            {/* Inner Track + Expired Arc */}
-                                                            <circle cx="110" cy="110" r={rInner} fill="none" stroke="#F1F5F9" strokeWidth="8" />
-                                                            <circle
-                                                                cx="110"
-                                                                cy="110"
-                                                                r={rInner}
-                                                                fill="none"
-                                                                stroke="#94A3B8"
-                                                                strokeWidth="8"
-                                                                strokeLinecap="round"
-                                                                strokeDasharray={`${expiredArcLen} ${cInner}`}
-                                                                className="transition-all duration-700 cursor-pointer"
-                                                                onClick={() => openFleetFiltered('All', 'Expired')}
-                                                            />
-                                                        </svg>
-                                                        <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                                                            <span className="text-2xl font-semibold font-mono text-slate-900 leading-none">{totalVehicles}</span>
-                                                            <span className="text-[9px] font-medium uppercase tracking-[0.16em] text-slate-400 mt-1">
-                                                                TOTAL VEHICLES
-                                                            </span>
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Surrounding Coverage Telemetry */}
-                                                    <div className="w-full grid grid-cols-2 gap-3 mt-2 pt-2.5 border-t border-slate-100 text-center">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => openFleetFiltered('All', 'Active')}
-                                                            className="text-left px-2 py-1 rounded-lg hover:bg-teal-50/60 transition-colors cursor-pointer"
-                                                        >
-                                                            <div className="flex items-center gap-1.5">
-                                                                <span className="w-2 h-2 rounded-full bg-[#0B6B63]" />
-                                                                <span className="text-[11px] font-mono font-semibold text-slate-800">{activeTotal} ACTIVE</span>
-                                                            </div>
-                                                            <span className="text-[9.5px] font-mono text-[#0B6B63] block mt-0.5">{activeCoveragePct}% ACTIVE COVERAGE</span>
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => openFleetFiltered('All', 'Expired')}
-                                                            className="text-left px-2 py-1 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
-                                                        >
-                                                            <div className="flex items-center gap-1.5">
-                                                                <span className="w-2 h-2 rounded-full bg-slate-400" />
-                                                                <span className="text-[11px] font-mono font-semibold text-slate-700">{expiredTotal} EXPIRED</span>
-                                                            </div>
-                                                            <span className="text-[9.5px] font-mono text-slate-500 block mt-0.5">{expiredCoveragePct}% EXPIRED COVERAGE</span>
-                                                        </button>
-                                                    </div>
-                                                </div>
+                                                {/* 2. ANIMATED CIRCULAR FLEET HEALTH GAUGE */}
+                                                <FleetHealthGauge
+                                                    totalVehicles={totalVehicles}
+                                                    activeTotal={activeTotal}
+                                                    expiredTotal={expiredTotal}
+                                                    activeCoveragePct={activeCoveragePct}
+                                                    expiredCoveragePct={expiredCoveragePct}
+                                                    onSelectStatus={(status) => openFleetFiltered('All', status)}
+                                                />
                                             </div>
 
                                             {/* 3. SECONDARY VISUALIZATION — DELIVERY MOMENTUM (Continuous Trend Line) */}
