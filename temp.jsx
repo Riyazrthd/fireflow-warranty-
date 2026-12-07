@@ -24812,68 +24812,177 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     );
                                 })()}
 
-                                {/* Financial Year Fleet Deliveries (1st April - 31st March) */}
-                                <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-2xs select-none">
-                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-                                        <div className="flex items-center gap-2.5">
-                                            <div className="w-8 h-8 rounded-lg bg-teal-50 text-[#0B6B63] border border-teal-100/80 flex items-center justify-center shrink-0">
-                                                <Icon name="calendar" size={15}/>
+                                {/* Financial Year Fleet Deliveries & Warranty Split Analytics (1st April - 31st March) */}
+                                {(() => {
+                                    const fyRows = fleetFyStats.map((item, idx) => {
+                                        const fyTrucks = trucks.filter(t => getFinancialYear(t.deliveryDate) === item.fy);
+                                        const fyActive = fyTrucks.filter(t => calculateDaysRemaining(calculateWarrantyExpiry(t.deliveryDate, t.warrantyMonths)) > 0).length;
+                                        const fyExpired = Math.max(0, item.count - fyActive);
+                                        const pct = trucks.length > 0 ? Math.round((item.count / trucks.length) * 100) : 0;
+                                        const prevItem = idx > 0 && fleetFyStats[idx - 1].fy !== 'No Delivery Date' ? fleetFyStats[idx - 1] : null;
+                                        const yoyPct = (prevItem && prevItem.count > 0 && item.fy !== 'No Delivery Date')
+                                            ? Math.round(((item.count - prevItem.count) / prevItem.count) * 100)
+                                            : null;
+                                        return { ...item, fyActive, fyExpired, pct, yoyPct };
+                                    });
+                                    const maxFyCount = Math.max(1, ...fyRows.map(r => r.count));
+                                    const peakFy = fyRows.filter(r => r.fy !== 'No Delivery Date').sort((a, b) => b.count - a.count)[0];
+
+                                    return (
+                                        <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-2xs select-none">
+                                            {/* Header */}
+                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+                                                <div className="flex items-center gap-2.5">
+                                                    <div className="w-8 h-8 rounded-lg bg-teal-50 text-[#0B6B63] border border-teal-100/80 flex items-center justify-center shrink-0">
+                                                        <Icon name="bar-chart-2" size={15}/>
+                                                    </div>
+                                                    <div>
+                                                        <h3 className="font-semibold text-slate-800 text-[13.5px] tracking-tight font-heading">
+                                                            Fleet Delivered by Financial Year (1 Apr – 31 Mar)
+                                                        </h3>
+                                                        <p className="text-[11px] text-slate-400">
+                                                            Delivery volume, YoY trend &amp; live OEM warranty split · Click any FY to inspect in Fleet Inventory
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                                    {peakFy && (
+                                                        <span className="text-[10.5px] font-medium text-[#0B6B63] bg-teal-50 px-2 py-1 rounded-lg border border-teal-200/70">
+                                                            Peak: {peakFy.fy} ({peakFy.count})
+                                                        </span>
+                                                    )}
+                                                    <span className="text-[10.5px] font-medium text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200/70">
+                                                        Active: {activeUnits.length}
+                                                    </span>
+                                                    <span className="text-[10.5px] font-mono font-medium text-slate-600 bg-slate-100 px-2 py-1 rounded-lg border border-slate-200/80">
+                                                        Total: {trucks.length} Units
+                                                    </span>
+                                                </div>
                                             </div>
-                                            <div>
-                                                <h3 className="font-semibold text-slate-800 text-[13.5px] tracking-tight font-heading">
-                                                    Fleet Delivered by Financial Year (1 Apr – 31 Mar)
-                                                </h3>
-                                                <p className="text-[11px] text-slate-400">
-                                                    Click any Financial Year to view its delivered vehicles in Fleet Inventory
-                                                </p>
+
+                                            {/* 2-Column Graph + Breakdown */}
+                                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                                                {/* Left: Stacked Vertical Column Graph */}
+                                                <div className="lg:col-span-5 bg-slate-50/70 rounded-xl border border-slate-200/70 p-3 flex flex-col justify-between">
+                                                    <div className="flex items-center justify-between text-[10.5px] text-slate-500 mb-2">
+                                                        <span className="font-medium">Delivery &amp; Warranty Graph</span>
+                                                        <div className="flex items-center gap-2.5 text-[10px]">
+                                                            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-xs bg-[#0B6B63]"></span>Active</span>
+                                                            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-xs bg-slate-300"></span>Expired</span>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="flex items-end justify-around gap-3 h-36 pt-5 pb-1 px-2 border-b border-slate-200/80">
+                                                        {fyRows.map(item => {
+                                                            const totalH = Math.max(12, Math.round((item.count / maxFyCount) * 100));
+                                                            const activePctInBar = item.count > 0 ? Math.round((item.fyActive / item.count) * 100) : 0;
+                                                            const shortLabel = item.fy === 'No Delivery Date' ? 'No Date' : item.fy.replace('FY 20', 'FY ');
+                                                            return (
+                                                                <button
+                                                                    key={item.fy}
+                                                                    type="button"
+                                                                    onClick={() => { setFleetFyFilter(item.fy); setActiveTab('trucks'); }}
+                                                                    title={`${item.fy}: ${item.count} units (${item.fyActive} Active, ${item.fyExpired} Expired) — Click to view`}
+                                                                    className="flex-1 max-w-[74px] h-full flex flex-col items-center justify-end group cursor-pointer"
+                                                                >
+                                                                    <span className="text-[11px] font-mono font-medium text-slate-700 group-hover:text-[#0B6B63] mb-1">
+                                                                        {item.count}
+                                                                    </span>
+                                                                    <div
+                                                                        className="w-full max-w-[38px] rounded-t-lg overflow-hidden flex flex-col justify-end bg-slate-200/80 group-hover:ring-2 group-hover:ring-[#0B6B63]/40 transition-all"
+                                                                        style={{ height: `${totalH}%` }}
+                                                                    >
+                                                                        {item.fyExpired > 0 && (
+                                                                            <div className="w-full bg-slate-300 transition-all" style={{ height: `${100 - activePctInBar}%` }} />
+                                                                        )}
+                                                                        {item.fyActive > 0 && (
+                                                                            <div className="w-full bg-gradient-to-t from-[#0B6B63] to-teal-500 transition-all" style={{ height: `${activePctInBar}%` }} />
+                                                                        )}
+                                                                    </div>
+                                                                </button>
+                                                            );
+                                                        })}
+                                                    </div>
+
+                                                    <div className="flex items-center justify-around gap-3 pt-1.5 px-2">
+                                                        {fyRows.map(item => {
+                                                            const shortLabel = item.fy === 'No Delivery Date' ? 'No Date' : item.fy.replace('FY 20', 'FY ');
+                                                            return (
+                                                                <div key={item.fy} className="flex-1 max-w-[74px] text-center">
+                                                                    <span className="text-[10.5px] font-medium text-slate-600 block truncate">{shortLabel}</span>
+                                                                    <span className="text-[9.5px] font-mono text-slate-400">{item.pct}%</span>
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </div>
+
+                                                {/* Right: Interactive FY Progress Rows */}
+                                                <div className="lg:col-span-7 flex flex-col justify-between gap-2">
+                                                    {fyRows.map(item => {
+                                                        const isNoDate = item.fy === 'No Delivery Date';
+                                                        const activeRatio = item.count > 0 ? Math.round((item.fyActive / item.count) * 100) : 0;
+                                                        return (
+                                                            <button
+                                                                key={item.fy}
+                                                                type="button"
+                                                                onClick={() => { setFleetFyFilter(item.fy); setActiveTab('trucks'); }}
+                                                                className="w-full text-left px-3.5 py-2.5 rounded-xl border border-slate-200/85 bg-white hover:border-[#0B6B63] hover:bg-teal-50/20 transition-all cursor-pointer group flex flex-col gap-1.5"
+                                                            >
+                                                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                                                    <div className="flex items-center gap-2 min-w-0">
+                                                                        <span className={`text-xs font-semibold ${isNoDate ? 'text-slate-600' : 'text-[#0B6B63]'}`}>
+                                                                            {item.fy}
+                                                                        </span>
+                                                                        <span className="text-[10.5px] text-slate-400 hidden sm:inline">
+                                                                            ({item.rangeLabel})
+                                                                        </span>
+                                                                        {item.yoyPct !== null && (
+                                                                            <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                                                                                item.yoyPct >= 0
+                                                                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                                                                                    : 'bg-amber-50 text-amber-700 border-amber-200/80'
+                                                                            }`}>
+                                                                                {item.yoyPct >= 0 ? `+${item.yoyPct}%` : `${item.yoyPct}%`} YoY
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                    <div className="flex items-center gap-2.5 shrink-0">
+                                                                        <span className="text-[10.5px] text-slate-500 font-mono">
+                                                                            <span className="text-emerald-700">{item.fyActive} Active</span>
+                                                                            {' · '}
+                                                                            <span className="text-slate-400">{item.fyExpired} Exp</span>
+                                                                        </span>
+                                                                        <span className="text-sm font-mono font-semibold text-slate-800">
+                                                                            {item.count}
+                                                                        </span>
+                                                                        <span className="text-[10.5px] font-medium text-slate-400 group-hover:text-[#0B6B63] transition-colors">
+                                                                            View →
+                                                                        </span>
+                                                                    </div>
+                                                                </div>
+
+                                                                {/* Dual-tone Progress Bar: Fleet Share & Active Coverage */}
+                                                                <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden flex">
+                                                                    <div
+                                                                        className="h-full bg-[#0B6B63] transition-all duration-500"
+                                                                        style={{ width: `${Math.round((item.pct * activeRatio) / 100)}%` }}
+                                                                        title={`Active Warranty: ${item.fyActive} units`}
+                                                                    />
+                                                                    <div
+                                                                        className="h-full bg-slate-300 transition-all duration-500"
+                                                                        style={{ width: `${Math.max(0, item.pct - Math.round((item.pct * activeRatio) / 100))}%` }}
+                                                                        title={`Post-Warranty: ${item.fyExpired} units`}
+                                                                    />
+                                                                </div>
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
                                             </div>
                                         </div>
-                                        <span className="text-[11px] font-mono font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200/80 self-start sm:self-auto">
-                                            Total Fleet: {trucks.length} Units
-                                        </span>
-                                    </div>
-                                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-                                        {fleetFyStats.map(item => {
-                                            const pct = trucks.length > 0 ? Math.round((item.count / trucks.length) * 100) : 0;
-                                            const isNoDate = item.fy === 'No Delivery Date';
-                                            return (
-                                                <button
-                                                    key={item.fy}
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setFleetFyFilter(item.fy);
-                                                        setActiveTab('trucks');
-                                                    }}
-                                                    className={`text-left p-3 rounded-xl border transition-all cursor-pointer group ${
-                                                        isNoDate
-                                                            ? 'bg-slate-50/80 border-slate-200 hover:border-slate-400'
-                                                            : 'bg-teal-50/30 border-teal-200/70 hover:border-[#0B6B63] hover:bg-teal-50/70'
-                                                    }`}
-                                                >
-                                                    <div className="flex items-center justify-between gap-1">
-                                                        <span className={`text-[11px] font-bold uppercase tracking-wider ${isNoDate ? 'text-slate-500' : 'text-[#0B6B63]'}`}>
-                                                            {item.fy}
-                                                        </span>
-                                                        <span className="text-[10px] font-mono font-bold text-slate-500 bg-white px-1.5 py-0.5 rounded border border-slate-200/80">
-                                                            {pct}%
-                                                        </span>
-                                                    </div>
-                                                    <div className="mt-1.5 flex items-baseline justify-between">
-                                                        <span className="text-xl font-extrabold font-mono text-slate-900 leading-none">
-                                                            {item.count}
-                                                        </span>
-                                                        <span className="text-[10px] font-semibold text-slate-500 group-hover:text-[#0B6B63] transition-colors">
-                                                            View →
-                                                        </span>
-                                                    </div>
-                                                    <p className="text-[10px] text-slate-400 mt-1 truncate" title={item.rangeLabel}>
-                                                        {item.rangeLabel}
-                                                    </p>
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
+                                    );
+                                })()}
 
                                 {/* Support Volume & Category Distribution */}
                                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
