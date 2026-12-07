@@ -25159,7 +25159,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                     <div
                                                         className="relative w-full"
                                                         onMouseEnter={() => setIsChartHovered(true)}
-                                                        onMouseLeave={() => setIsChartHovered(false)}
+                                                        onMouseLeave={() => { setIsChartHovered(false); setIntelFy('ALL'); }}
                                                     >
                                                         {isChartHovered && selectedPt && (
                                                             <div
