@@ -4682,7 +4682,7 @@ const { useState, useEffect, useMemo, useRef, useCallback } = React;
                                             : 'bg-slate-50/50 border-transparent hover:bg-slate-50 hover:border-slate-200/80'
                                     }`}
                                 >
-                                    <div className="w-36 sm:w-44 shrink-0">
+                                    <div className="w-28 sm:w-44 shrink-0">
                                         <div className="flex items-center gap-1.5">
                                             <span className={`text-[11px] leading-tight break-words ${isTop ? 'font-semibold text-[#0B6B63]' : 'font-medium text-slate-700 group-hover:text-slate-900'}`} title={item.name}>
                                                 {item.name}
@@ -14470,6 +14470,7 @@ ON CONFLICT (id) DO NOTHING;`;
         const AgmManagementView = ({ complaints = [], customers = [], trucks = [], user, deliverySubmissions = [], onApproveSubmission, onEditSubmission, onExit, downloadClosureReport, getQrImageUrl }) => {
             const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard' | 'customers' | 'trucks' | 'complaints'
             const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+            const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
             const [analyticsRange, setAnalyticsRange] = useState(6);
             
             // Search & Filter States
@@ -14683,8 +14684,44 @@ ON CONFLICT (id) DO NOTHING;`;
                     </aside>
 
                     {/* Main Area */}
-                    <main className="flex-1 p-4 md:p-6 overflow-y-auto h-screen">
-                        <header className="mb-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <main className="flex-1 min-w-0 p-3 sm:p-4 md:p-6 overflow-y-auto md:h-screen">
+                        {/* Sticky Mobile Header Bar */}
+                        <div className="md:hidden sticky top-0 z-30 -mx-3 -mt-3 mb-3 px-3 py-2.5 bg-white/95 backdrop-blur-xs border-b border-slate-200/90 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                                <button
+                                    type="button"
+                                    onClick={() => setMobileMenuOpen(true)}
+                                    aria-label="Open navigation menu"
+                                    className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center shrink-0 cursor-pointer"
+                                >
+                                    <Icon name="menu" size={17}/>
+                                </button>
+                                <img src="./logo.png" alt="Logo" className="w-6 h-6 object-contain shrink-0" />
+                                <span className="text-xs font-semibold text-slate-800 truncate font-heading">
+                                    {activeTab==='dashboard'?'Command Center':activeTab==='qr-requests'?'QR Requests':activeTab==='customers'?'Customers & Assets':activeTab==='trucks'?'Fleet Management':activeTab==='po-glance'?'PO At Glance':activeTab==='complaints'?'Complaints':activeTab==='capa'?'CAPA Hub':activeTab==='feedback'?'Reviews & Feedback':activeTab==='360'?'360° Audit':activeTab}
+                                </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                    type="button"
+                                    onClick={() => download360ComprehensivePdf()}
+                                    className="px-2 py-1 rounded-lg bg-[#0B6B63] text-white text-[10.5px] font-bold flex items-center gap-1 cursor-pointer"
+                                >
+                                    <span>360°</span>
+                                    <Icon name="download" size={11}/>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => fetchAll()}
+                                    className="w-7 h-7 rounded-lg border border-slate-200 bg-white flex items-center justify-center cursor-pointer"
+                                    title="Sync Cloud"
+                                >
+                                    <span className={`w-2 h-2 rounded-full ${isCloudSyncing ? 'bg-cyan-500 animate-ping' : (user ? 'bg-emerald-500' : 'bg-amber-500')}`} />
+                                </button>
+                            </div>
+                        </div>
+
+                        <header className="hidden md:flex mb-3.5 flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
                                 <span className="w-1 h-4 rounded-full bg-[#0B6B63] shrink-0"></span>
                                 <h1 className="text-[14px] sm:text-[15px] font-semibold text-slate-800 tracking-tight font-heading">
@@ -20406,6 +20443,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
             const [user, setUser] = useState(null);
             const [loading, setLoading] = useState(true);
             const [activeTab, setActiveTab] = useState('dashboard');
+            const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
             const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('ff_sidebar_collapsed') === 'true');
             
             const toggleSidebar = () => {
@@ -25042,21 +25080,32 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         ))}
                     </div>
 
-                    {/* Unified Light ERP Sidebar matching Dashboard palette */}
-                    <aside className={`w-full md:${sidebarCollapsed ? 'w-[72px]' : 'w-64'} bg-slate-50 text-slate-700 px-3 py-4 flex flex-col border-r border-slate-200/90 transition-all duration-300 shrink-0 relative select-none`}>
+                    {/* Mobile Drawer Backdrop */}
+                    {mobileMenuOpen && (
+                        <div
+                            className="fixed inset-0 z-[140] bg-slate-900/50 backdrop-blur-2xs md:hidden"
+                            onClick={() => setMobileMenuOpen(false)}
+                        />
+                    )}
+
+                    {/* Unified Light ERP Sidebar (Docked on Desktop, Slide-Over Drawer on Mobile) */}
+                    <aside className={`${mobileMenuOpen ? 'fixed inset-y-0 left-0 z-[150] flex w-72 shadow-2xl' : 'hidden md:flex'} md:${sidebarCollapsed ? 'w-[72px]' : 'w-64'} bg-slate-50 text-slate-700 px-3 py-4 flex-col border-r border-slate-200/90 transition-all duration-300 shrink-0 relative select-none`}>
                         {/* Brand Logo & Portal Header */}
                         <div className="flex items-center justify-between mb-5 px-1.5 pb-3.5 border-b border-slate-200/80">
                             <div className="flex items-center gap-2.5 overflow-hidden">
                                 <div className="w-9 h-9 rounded-xl bg-white border border-slate-200/80 p-1 flex items-center justify-center shrink-0 shadow-2xs">
                                     <img src="./logo.png" alt="Indus Fire Safety Logo" className="w-full h-full object-contain" />
                                 </div>
-                                {!sidebarCollapsed && (
+                                {(!sidebarCollapsed || mobileMenuOpen) && (
                                     <div className="fade-up">
                                         <span className="font-semibold text-slate-900 text-[13.5px] tracking-tight block whitespace-nowrap font-heading">Indus Fire Safety</span>
                                         <span className="text-[9.5px] font-medium text-[#0B6B63] uppercase tracking-wider block whitespace-nowrap">Technical Warranty ERP</span>
                                     </div>
                                 )}
                             </div>
+                            <button onClick={() => setMobileMenuOpen(false)} className="md:hidden p-1.5 rounded-lg hover:bg-white text-slate-500 hover:text-slate-900 cursor-pointer" aria-label="Close navigation menu">
+                                <Icon name="x" size={18}/>
+                            </button>
                             <button onClick={toggleSidebar} className="hidden md:flex p-1.5 rounded-lg hover:bg-white text-slate-400 hover:text-slate-700 transition-colors shrink-0 cursor-pointer" title={sidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}>
                                 <Icon name={sidebarCollapsed ? "chevrons-right" : "chevrons-left"} size={16}/>
                             </button>
@@ -25093,7 +25142,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                 return (
                                                     <button 
                                                         key={item.id} 
-                                                        onClick={() => setActiveTab(item.id)} 
+                                                        onClick={() => { setActiveTab(item.id); setMobileMenuOpen(false); }} 
                                                         title={sidebarCollapsed ? item.label : ""}
                                                         className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center px-0' : 'px-3'} h-10 text-[13px] font-medium tracking-[-0.01em] nav-item-transition rounded-lg relative cursor-pointer z-10 ${
                                                             isActive 
@@ -25130,7 +25179,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                 return (
                                                     <button 
                                                         key={item.id} 
-                                                        onClick={() => setActiveTab(item.id)} 
+                                                        onClick={() => { setActiveTab(item.id); setMobileMenuOpen(false); }} 
                                                         title={sidebarCollapsed ? item.label : ""}
                                                         className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center px-0' : 'px-3'} h-10 text-[13px] font-medium tracking-[-0.01em] nav-item-transition rounded-lg relative cursor-pointer z-10 ${
                                                             isActive 
@@ -25197,8 +25246,44 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         </div>
                     </aside>
 
-                    <main className="flex-1 p-4 md:p-6 overflow-y-auto h-screen">
-                        <header className="mb-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <main className="flex-1 min-w-0 p-3 sm:p-4 md:p-6 overflow-y-auto md:h-screen">
+                        {/* Sticky Mobile Header Bar */}
+                        <div className="md:hidden sticky top-0 z-30 -mx-3 -mt-3 mb-3 px-3 py-2.5 bg-white/95 backdrop-blur-xs border-b border-slate-200/90 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                                <button
+                                    type="button"
+                                    onClick={() => setMobileMenuOpen(true)}
+                                    aria-label="Open navigation menu"
+                                    className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center shrink-0 cursor-pointer"
+                                >
+                                    <Icon name="menu" size={17}/>
+                                </button>
+                                <img src="./logo.png" alt="Logo" className="w-6 h-6 object-contain shrink-0" />
+                                <span className="text-xs font-semibold text-slate-800 truncate font-heading">
+                                    {activeTab==='dashboard'?'Command Center':activeTab==='qr-requests'?'QR Requests':activeTab==='customers'?'Customers & Assets':activeTab==='trucks'?'Fleet Management':activeTab==='po-glance'?'PO At Glance':activeTab==='complaints'?'Complaints':activeTab==='capa'?'CAPA Hub':activeTab==='feedback'?'Reviews & Feedback':activeTab==='360'?'360° Audit':activeTab}
+                                </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                    type="button"
+                                    onClick={() => download360ComprehensivePdf()}
+                                    className="px-2 py-1 rounded-lg bg-[#0B6B63] text-white text-[10.5px] font-bold flex items-center gap-1 cursor-pointer"
+                                >
+                                    <span>360°</span>
+                                    <Icon name="download" size={11}/>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => fetchAll()}
+                                    className="w-7 h-7 rounded-lg border border-slate-200 bg-white flex items-center justify-center cursor-pointer"
+                                    title="Sync Cloud"
+                                >
+                                    <span className={`w-2 h-2 rounded-full ${isCloudSyncing ? 'bg-cyan-500 animate-ping' : (user ? 'bg-emerald-500' : 'bg-amber-500')}`} />
+                                </button>
+                            </div>
+                        </div>
+
+                        <header className="hidden md:flex mb-3.5 flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
                                 <span className="w-1 h-4 rounded-full bg-[#0B6B63] shrink-0"></span>
                                 <h1 className="text-[14px] sm:text-[15px] font-semibold text-slate-800 tracking-tight font-heading">
@@ -27222,11 +27307,11 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     </div>
 
                                     {/* ── 2. COMPACT SINGLE-ROW SEARCH & ACTION TOOLBAR ── */}
-                                    <div className="bg-white p-2 rounded-xl border border-slate-200/90 shadow-2xs flex flex-wrap xl:flex-nowrap items-center justify-between gap-2">
+                                    <div className="bg-white p-2 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col xl:flex-row xl:items-center justify-between gap-2">
                                         {/* Left: Search & Filter Inputs */}
-                                        <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap min-w-0 flex-1">
+                                        <div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 min-w-0 flex-1">
                                             {/* Omni Search Box */}
-                                            <div className="relative flex-1 min-w-[140px] max-w-[230px]">
+                                            <div className="relative col-span-2 sm:col-span-1 w-full sm:flex-1 sm:max-w-[230px]">
                                                 <input
                                                     type="text"
                                                     value={fleetSearch}
@@ -27253,7 +27338,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                             <select
                                                 value={fleetCustomerFilter}
                                                 onChange={e => setFleetCustomerFilter(e.target.value)}
-                                                className="h-8 px-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium outline-none focus:border-[#0B6B63] cursor-pointer w-28 sm:w-32 truncate shrink-0 box-border"
+                                                className="h-8 px-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium outline-none focus:border-[#0B6B63] cursor-pointer w-full sm:w-32 truncate shrink-0 box-border"
                                             >
                                                 <option value="All">All Clients ({customers.length})</option>
                                                 {customers.map(c => (
@@ -27265,7 +27350,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                             <select
                                                 value={fleetTypeFilter}
                                                 onChange={e => setFleetTypeFilter(e.target.value)}
-                                                className="h-8 px-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium outline-none focus:border-[#0B6B63] cursor-pointer w-28 sm:w-32 truncate shrink-0 box-border"
+                                                className="h-8 px-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium outline-none focus:border-[#0B6B63] cursor-pointer w-full sm:w-32 truncate shrink-0 box-border"
                                             >
                                                 <option value="All">All Types</option>
                                                 {tenderTypes.map(t => (
@@ -27277,7 +27362,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                             <select
                                                 value={fleetFyFilter}
                                                 onChange={e => setFleetFyFilter(e.target.value)}
-                                                className="h-8 px-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium outline-none focus:border-[#0B6B63] cursor-pointer w-24 sm:w-28 truncate shrink-0 box-border"
+                                                className="h-8 px-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium outline-none focus:border-[#0B6B63] cursor-pointer w-full sm:w-28 truncate shrink-0 box-border"
                                             >
                                                 <option value="All">All FY ({trucks.length})</option>
                                                 {fleetFyStats.map(item => (
@@ -27306,7 +27391,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         </div>
 
                                         {/* Right: Staged + View Toggle + Export + Add Vehicle */}
-                                        <div className="flex items-center gap-1.5 shrink-0">
+                                        <div className="flex items-center justify-end sm:justify-start gap-1.5 flex-wrap shrink-0">
                                             {deliverySubmissions.filter(s => s.status === 'Pending Approval').length > 0 && (
                                                 <button
                                                     onClick={() => setShowPendingSubmissionsModal(true)}
@@ -27402,7 +27487,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                         title="Click to expand full vehicle technical passport and download details"
                                                     >
                                                         {/* Row 1: Company Name & PO Badge */}
-                                                        <div className="flex items-center justify-between gap-3 min-w-0">
+                                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 min-w-0">
                                                             <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                                                 <div className="w-7 h-7 rounded-lg bg-teal-50 text-[#0B6B63] border border-teal-100/90 flex items-center justify-center font-bold text-[11px] shrink-0 font-mono">
                                                                     {initials}
@@ -27411,7 +27496,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                     {custObj?.name || 'Client Not Linked'}
                                                                 </p>
                                                             </div>
-                                                            <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                                                            <div className="flex items-center gap-1.5 shrink-0 flex-wrap sm:justify-end">
                                                                 <span className="font-mono font-bold text-[11px] px-2 py-0.5 rounded bg-teal-50 text-[#0B6B63] border border-teal-100/80" title="Purchase Order Number">
                                                                     PO: {t.poNo || 'N/A'}
                                                                 </span>
@@ -29028,10 +29113,10 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                     title="Click to reveal PO, Site Address, Warranty Expiry & Technical Details"
                                                                     className="px-3.5 py-2 sticky left-0 z-10 bg-white group-hover:bg-slate-50 border-r border-slate-200 cursor-pointer"
                                                                 >
-                                                                    <p className="text-[11.5px] font-normal text-slate-700 truncate max-w-[255px]" title={cust?.name}>
+                                                                    <p className="text-[11.5px] font-normal text-slate-700 truncate max-w-[140px] sm:max-w-[255px]" title={cust?.name}>
                                                                         {cust?.name || 'Unknown Client'}
                                                                     </p>
-                                                                    <p className="text-[10px] text-slate-400 truncate max-w-[255px] mt-0.5" title={`${siteOfficer} · ${sitePhone}`}>
+                                                                    <p className="text-[10px] text-slate-400 truncate max-w-[140px] sm:max-w-[255px] mt-0.5" title={`${siteOfficer} · ${sitePhone}`}>
                                                                         {siteOfficer} · {sitePhone}
                                                                     </p>
                                                                 </td>
