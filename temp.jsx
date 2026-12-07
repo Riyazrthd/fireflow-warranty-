@@ -28153,21 +28153,36 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                             const currentYm = `${nowDateObj.getFullYear()}-${String(nowDateObj.getMonth() + 1).padStart(2, '0')}`;
 
                             // Build per-vehicle/per-site rows ONLY for Active Warranty fleet (wRem > 0)
+                            // If PO Number + Tender Type (+ Customer/Site) are identical, show only a single entry
                             const siteRows = [];
                             const seenCustIds = new Set();
+                            const poTypeRowMap = {};
                             trucks.forEach(t => {
                                 const wExp = calculateWarrantyExpiry(t.deliveryDate, t.warrantyMonths);
                                 const wRem = calculateDaysRemaining(wExp);
                                 if (wRem <= 0) return; // Strictly show only active warranty fleet
 
                                 const cust = customers.find(c => c.id === t.customerId);
-                                const isFirstForCust = cust && !seenCustIds.has(cust.id);
-                                if (cust) seenCustIds.add(cust.id);
                                 const subMatch = (deliverySubmissions || []).find(s => (s.poNo || '').trim().toUpperCase() === (t.poNo || '').trim().toUpperCase());
                                 const plantSiteAddr = t.plantLocation || t.address || subMatch?.address || cust?.address || 'Site on file';
+                                const poKey = (t.poNo || '').trim().toUpperCase();
+                                const typeKey = (t.tenderType || 'FIRE TENDER').trim().toUpperCase();
+                                const siteKey = plantSiteAddr.trim().toUpperCase();
+                                const custKey = cust?.id || t.customerId || '';
+                                const dedupKey = poKey ? `${custKey}||${poKey}||${typeKey}||${siteKey}` : '';
+
+                                if (dedupKey && poTypeRowMap[dedupKey]) {
+                                    poTypeRowMap[dedupKey].groupedTruckIds.push(t.id);
+                                    return;
+                                }
+
+                                const isFirstForCust = cust && !seenCustIds.has(cust.id);
+                                if (cust) seenCustIds.add(cust.id);
                                 const siteOfficer = subMatch?.contactPerson || t.contactPerson || cust?.contactPerson || 'N/A';
                                 const sitePhone = subMatch?.phone || t.phone || cust?.phone || 'N/A';
-                                siteRows.push({ key: t.id, truck: t, cust, plantSiteAddr, siteOfficer, sitePhone, isFirstForCust });
+                                const entry = { key: t.id, truck: t, cust, plantSiteAddr, siteOfficer, sitePhone, isFirstForCust, groupedTruckIds: [t.id] };
+                                if (dedupKey) poTypeRowMap[dedupKey] = entry;
+                                siteRows.push(entry);
                             });
 
                             const filteredSiteRows = siteRows.filter(row => {
@@ -28222,7 +28237,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     const wRem = t ? calculateDaysRemaining(wExp) : 0;
                                     const rowFbs = feedbacks.filter(f => {
                                         if (t) {
-                                            if (f.truckId) return f.truckId === t.id;
+                                            if (f.truckId) return (row.groupedTruckIds || [t.id]).includes(f.truckId);
                                             if (f.poNo && t.poNo) {
                                                 if (normStr(f.poNo) !== normStr(t.poNo)) return false;
                                                 if (f.siteAddress && plantSiteAddr) return normStr(f.siteAddress) === normStr(plantSiteAddr);
@@ -28500,7 +28515,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                         const normStr = s => (s || '').trim().toUpperCase();
                                                         const rowFbs = feedbacks.filter(f => {
                                                             if (t) {
-                                                                if (f.truckId) return f.truckId === t.id;
+                                                                if (f.truckId) return (row.groupedTruckIds || [t.id]).includes(f.truckId);
                                                                 if (f.poNo && t.poNo) {
                                                                     if (normStr(f.poNo) !== normStr(t.poNo)) return false;
                                                                     if (f.siteAddress && plantSiteAddr) return normStr(f.siteAddress) === normStr(plantSiteAddr);
