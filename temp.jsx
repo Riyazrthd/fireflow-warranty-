@@ -26743,6 +26743,11 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 const ocNoUpper = rawOcNo ? String(rawOcNo).trim().toUpperCase() : 'N/A';
                                 const rawOcDate = t.ocDate || t.oc_date || subMatch?.ocDate || subMatch?.oc_date || '';
                                 const ocDateUpper = rawOcDate ? formatDate(rawOcDate).toUpperCase() : 'NOT SET';
+                                const uhpMakeVal = t.uhpPumpMake || t.uhp_pump_make || subMatch?.uhpPumpMake || subMatch?.uhp_pump_make || '';
+                                const uhpLpmVal = t.uhpPumpLpm || t.uhp_pump_lpm || subMatch?.uhpPumpLpm || subMatch?.uhp_pump_lpm || '';
+                                const uhpSrVal = t.uhpPumpSrNo || t.uhp_pump_sr_no || subMatch?.uhpPumpSrNo || subMatch?.uhp_pump_sr_no || '';
+                                const dcpCapVal = t.dcpCapacity || t.dcp_capacity || subMatch?.dcpCapacity || subMatch?.dcp_capacity || '';
+                                const dcpHptVal = t.dcpHptDueDate || t.dcp_hpt_due_date || subMatch?.dcpHptDueDate || subMatch?.dcp_hpt_due_date || '';
 
                                 const data = [
                                     ['FIRE FLOW ENTERPRISE — VEHICLE TECHNICAL PASSPORT & ASSET DETAILS'],
@@ -26778,6 +26783,11 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     ['PTO Serial Number', t.ptoSrNo || 'N/A'],
                                     ['Water Tank Capacity (Liters)', t.waterCapacity ? `${t.waterCapacity} L` : '0 L'],
                                     ['Foam Tank Capacity (Liters)', t.foamCapacity ? `${t.foamCapacity} L` : '0 L'],
+                                    ['UHP Pump Make', uhpMakeVal ? String(uhpMakeVal).toUpperCase() : 'N/A'],
+                                    ['UHP Pump LPM / Bar', uhpLpmVal ? String(uhpLpmVal).toUpperCase() : 'N/A'],
+                                    ['UHP Pump Serial No', uhpSrVal ? String(uhpSrVal).toUpperCase() : 'N/A'],
+                                    ['DCP Capacity (Kg)', dcpCapVal ? `${dcpCapVal} KG` : 'N/A'],
+                                    ['DCP HPT Due Date', dcpHptVal ? formatDate(dcpHptVal).toUpperCase() : 'N/A'],
                                     [''],
                                     ['SECTION 4: OEM WARRANTY COVERAGE'],
                                     ['Standard Warranty Period', `${t.warrantyMonths || 12} Months`],
@@ -26831,6 +26841,14 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 const ocNoUpper = rawOcNo ? String(rawOcNo).trim().toUpperCase() : 'N/A';
                                 const rawOcDate = t.ocDate || t.oc_date || subMatch?.ocDate || subMatch?.oc_date || '';
                                 const ocDateUpper = rawOcDate ? formatDate(rawOcDate).toUpperCase() : 'NOT SET';
+                                const uhpMakeVal = t.uhpPumpMake || t.uhp_pump_make || subMatch?.uhpPumpMake || subMatch?.uhp_pump_make || '';
+                                const uhpLpmVal = t.uhpPumpLpm || t.uhp_pump_lpm || subMatch?.uhpPumpLpm || subMatch?.uhp_pump_lpm || '';
+                                const uhpSrVal = t.uhpPumpSrNo || t.uhp_pump_sr_no || subMatch?.uhpPumpSrNo || subMatch?.uhp_pump_sr_no || '';
+                                const dcpCapVal = t.dcpCapacity || t.dcp_capacity || subMatch?.dcpCapacity || subMatch?.dcp_capacity || '';
+                                const dcpHptVal = t.dcpHptDueDate || t.dcp_hpt_due_date || subMatch?.dcpHptDueDate || subMatch?.dcp_hpt_due_date || '';
+                                const dcpSrVal = t.dcpSrNo || t.dcp_sr_no || subMatch?.dcpSrNo || subMatch?.dcp_sr_no || '';
+                                const uhpSummary = [uhpMakeVal, uhpLpmVal ? `(${uhpLpmVal})` : '', uhpSrVal ? `SR: ${uhpSrVal}` : ''].filter(Boolean).join(' ').toUpperCase() || 'N/A';
+                                const dcpSummary = [dcpCapVal ? `${dcpCapVal} KG` : '', dcpHptVal ? `HPT DUE: ${formatDate(dcpHptVal).toUpperCase()}` : '', dcpSrVal ? `SR: ${dcpSrVal}` : ''].filter(Boolean).join(' | ').toUpperCase() || 'N/A';
                                 const qrUrl = getQrData(t);
                                 const qrImgUrl = getQrImageUrl(t);
 
@@ -27071,7 +27089,9 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                             ['Pump Serial No', t.pumpSrNo || 'N/A'],
                                             ['PTO Make / Ratio', `${t.ptoMake || 'N/A'}${t.ptoRatio ? ' (' + t.ptoRatio + ')' : ''}`],
                                             ['PTO Serial No', t.ptoSrNo || 'N/A'],
-                                            ['Tank Capacities', `Water: ${t.waterCapacity || 0} L  |  Foam: ${t.foamCapacity || 0} L`]
+                                            ['Tank Capacities', `Water: ${t.waterCapacity || 0} L  |  Foam: ${t.foamCapacity || 0} L`],
+                                            ['UHP PUMP', uhpSummary],
+                                            ['DCP SYSTEM', dcpSummary]
                                         ], col1X, row2Y, colW);
 
                                         drawSectionTable('04 // WARRANTY, INSURANCE & AUDIT', [
@@ -27163,6 +27183,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 <div class="row"><span class="label">PTO Make / Ratio:</span><span class="val">${t.ptoMake || 'N/A'}${t.ptoRatio ? ' (' + t.ptoRatio + ')' : ''}</span></div>
                 <div class="row"><span class="label">PTO Serial No:</span><span class="val">${t.ptoSrNo || 'N/A'}</span></div>
                 <div class="row"><span class="label">Tanks (W / F):</span><span class="val">${t.waterCapacity || 0} L / ${t.foamCapacity || 0} L</span></div>
+                <div class="row"><span class="label">UHP PUMP:</span><span class="val">${uhpSummary}</span></div>
+                <div class="row"><span class="label">DCP SYSTEM:</span><span class="val">${dcpSummary}</span></div>
             </div>
         </div>
         <div class="col-stack">
@@ -28176,6 +28198,29 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                         <span className="text-slate-400">Water Tank / Foam Tank</span>
                                                                         <span className="font-mono text-slate-800 text-right">Water {t.waterCapacity || 0}L · Foam {t.foamCapacity || 0}L</span>
                                                                     </div>
+                                                                    {(() => {
+                                                                        const subMatch = (deliverySubmissions || []).find(s => (s.poNo || '').trim().toUpperCase() === (t.poNo || '').trim().toUpperCase());
+                                                                        const uhpMakeVal = t.uhpPumpMake || t.uhp_pump_make || subMatch?.uhpPumpMake || subMatch?.uhp_pump_make || '';
+                                                                        const uhpLpmVal = t.uhpPumpLpm || t.uhp_pump_lpm || subMatch?.uhpPumpLpm || subMatch?.uhp_pump_lpm || '';
+                                                                        const uhpSrVal = t.uhpPumpSrNo || t.uhp_pump_sr_no || subMatch?.uhpPumpSrNo || subMatch?.uhp_pump_sr_no || '';
+                                                                        const uhpSummary = [uhpMakeVal, uhpLpmVal ? `(${uhpLpmVal})` : '', uhpSrVal ? `SR: ${uhpSrVal}` : ''].filter(Boolean).join(' ').toUpperCase() || 'N/A';
+                                                                        const dcpCapVal = t.dcpCapacity || t.dcp_capacity || subMatch?.dcpCapacity || subMatch?.dcp_capacity || '';
+                                                                        const dcpHptVal = t.dcpHptDueDate || t.dcp_hpt_due_date || subMatch?.dcpHptDueDate || subMatch?.dcp_hpt_due_date || '';
+                                                                        const dcpSrVal = t.dcpSrNo || t.dcp_sr_no || subMatch?.dcpSrNo || subMatch?.dcp_sr_no || '';
+                                                                        const dcpSummary = [dcpCapVal ? `${dcpCapVal} KG` : '', dcpHptVal ? `HPT DUE: ${formatDate(dcpHptVal).toUpperCase()}` : '', dcpSrVal ? `SR: ${dcpSrVal}` : ''].filter(Boolean).join(' | ').toUpperCase() || 'N/A';
+                                                                        return (
+                                                                            <>
+                                                                                <div className="flex justify-between gap-2 pt-1 border-t border-slate-100">
+                                                                                    <span className="text-slate-400">UHP PUMP</span>
+                                                                                    <span className="font-mono text-slate-800 text-right uppercase">{uhpSummary}</span>
+                                                                                </div>
+                                                                                <div className="flex justify-between gap-2">
+                                                                                    <span className="text-slate-400">DCP SYSTEM</span>
+                                                                                    <span className="font-mono text-slate-800 text-right uppercase">{dcpSummary}</span>
+                                                                                </div>
+                                                                            </>
+                                                                        );
+                                                                    })()}
                                                                 </div>
                                                             </div>
 
