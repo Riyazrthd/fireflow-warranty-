@@ -26737,6 +26737,10 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 const cert = (commCerts || []).find(c => c.truckId === t.id);
                                 const isTrained = cert && (cert.status === 'Finalized' || cert.status === 'Completed' || cert.isFinalized);
                                 const truckComplaints = complaints.filter(c => c.truckId === t.id);
+                                const rawOcNo = t.ocNo || t.oc_no || subMatch?.ocNo || subMatch?.oc_no || '';
+                                const ocNoUpper = rawOcNo ? String(rawOcNo).trim().toUpperCase() : 'N/A';
+                                const rawOcDate = t.ocDate || t.oc_date || subMatch?.ocDate || subMatch?.oc_date || '';
+                                const ocDateUpper = rawOcDate ? formatDate(rawOcDate).toUpperCase() : 'NOT SET';
 
                                 const data = [
                                     ['FIRE FLOW ENTERPRISE — VEHICLE TECHNICAL PASSPORT & ASSET DETAILS'],
@@ -26752,11 +26756,11 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     ['Cost Center Status', t.costCenterStatus || 'Not Generated'],
                                     [''],
                                     ['SECTION 2: PROCUREMENT & COMMERCIAL ORDERS'],
-                                    ['Purchase Order (PO) Number', t.poNo || 'N/A'],
-                                    ['Purchase Order Date', t.poDate ? formatDate(t.poDate) : 'Not Set'],
-                                    ['Order Confirmation (OC) Number', t.ocNo || 'N/A'],
-                                    ['Order Confirmation Date', t.ocDate ? formatDate(t.ocDate) : 'Not Set'],
-                                    ['Commissioning / Delivery Date', t.deliveryDate ? formatDate(t.deliveryDate) : 'Not Set'],
+                                    ['Purchase Order (PO) Number', (t.poNo || 'N/A').toUpperCase()],
+                                    ['Purchase Order Date', t.poDate ? formatDate(t.poDate).toUpperCase() : 'NOT SET'],
+                                    ['ORDER CONFIRMATION (OC) NUMBER', ocNoUpper],
+                                    ['ORDER CONFIRMATION (OC) DATE', ocDateUpper],
+                                    ['Commissioning / Delivery Date', t.deliveryDate ? formatDate(t.deliveryDate).toUpperCase() : 'NOT SET'],
                                     [''],
                                     ['SECTION 3: VEHICLE & APPARATUS ENGINEERING SPECS'],
                                     ['Vehicle / Apparatus Type', t.tenderType || 'Fire Tender'],
@@ -26821,6 +26825,10 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 const warrantyStatusLabel = wRem > 60 ? `${wRem} DAYS ACTIVE OEM` : wRem > 0 ? `${wRem} DAYS NEAR EXPIRY` : 'WARRANTY EXPIRED';
                                 const fyLabel = getFinancialYear(t.deliveryDate);
                                 const safePo = (t.poNo || 'Asset_Passport').replace(/[^a-zA-Z0-9_-]+/g, '_');
+                                const rawOcNo = t.ocNo || t.oc_no || subMatch?.ocNo || subMatch?.oc_no || '';
+                                const ocNoUpper = rawOcNo ? String(rawOcNo).trim().toUpperCase() : 'N/A';
+                                const rawOcDate = t.ocDate || t.oc_date || subMatch?.ocDate || subMatch?.oc_date || '';
+                                const ocDateUpper = rawOcDate ? formatDate(rawOcDate).toUpperCase() : 'NOT SET';
                                 const qrUrl = getQrData(t);
                                 const qrImgUrl = getQrImageUrl(t);
 
@@ -26981,13 +26989,14 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         doc.line(qrX + 6, 130, qrX + qrW - 6, 130);
 
                                         const panelSpecs = [
-                                            ['PO REF', t.poNo || 'N/A'],
+                                            ['PO REF', (t.poNo || 'N/A').toUpperCase()],
+                                            ['OC NO / DATE', `${ocNoUpper}${rawOcDate ? ' · ' + ocDateUpper : ''}`],
                                             ['PUMP', `${t.pumpMake || 'N/A'} ${t.pumpLpm ? t.pumpLpm + ' LPM' : ''}`.trim()],
                                             ['PUMP SR', t.pumpSrNo || 'N/A'],
                                             ['PTO', t.ptoMake ? `${t.ptoMake} (${t.ptoRatio || '-'})` : 'N/A'],
                                             ['TANKS', `W: ${t.waterCapacity || 0}L / F: ${t.foamCapacity || 0}L`]
                                         ];
-                                        let py = 138;
+                                        let py = 134;
                                         panelSpecs.forEach(([lbl, val]) => {
                                             doc.setTextColor(11, 107, 99);
                                             doc.setFont('helvetica', 'bold');
@@ -26997,8 +27006,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                             doc.setFont('helvetica', 'normal');
                                             doc.setFontSize(7.5);
                                             const vStr = String(val);
-                                            doc.text(vStr.length > 26 ? vStr.slice(0, 24) + '..' : vStr, qrX + 6, py + 3.8);
-                                            py += 10;
+                                            doc.text(vStr.length > 26 ? vStr.slice(0, 24) + '..' : vStr, qrX + 6, py + 3.6);
+                                            py += 8.5;
                                         });
 
                                         // Light green verified stamp inside QR panel
@@ -27042,12 +27051,12 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         ], col1X, 47, colW);
 
                                         const y2End = drawSectionTable('02 // PROCUREMENT & COMMERCIAL', [
-                                            ['PO Number', t.poNo || 'N/A'],
-                                            ['PO Date', t.poDate ? formatDate(t.poDate) : 'Not Set'],
-                                            ['OC Number', t.ocNo || 'N/A'],
-                                            ['OC Date', t.ocDate ? formatDate(t.ocDate) : 'Not Set'],
-                                            ['Delivery Date', t.deliveryDate ? formatDate(t.deliveryDate) : 'Not Set'],
-                                            ['Financial Year', fyLabel]
+                                            ['PO NUMBER', (t.poNo || 'N/A').toUpperCase()],
+                                            ['PO DATE', t.poDate ? formatDate(t.poDate).toUpperCase() : 'NOT SET'],
+                                            ['OC NUMBER', ocNoUpper],
+                                            ['OC DATE', ocDateUpper],
+                                            ['DELIVERY DATE', t.deliveryDate ? formatDate(t.deliveryDate).toUpperCase() : 'NOT SET'],
+                                            ['FINANCIAL YEAR', (fyLabel || '').toUpperCase()]
                                         ], col2X, 47, colW);
 
                                         const row2Y = Math.max(y1End, y2End) + 4;
@@ -27157,11 +27166,12 @@ Return ONLY a valid JSON object with the allowed keys found.`;
         <div class="col-stack">
             <div class="card">
                 <div class="card-title">02 // Procurement &amp; Commercial</div>
-                <div class="row"><span class="label">PO Number:</span><span class="val">${t.poNo || 'N/A'}</span></div>
-                <div class="row"><span class="label">PO Date:</span><span class="val">${t.poDate ? formatDate(t.poDate) : 'Not Set'}</span></div>
-                <div class="row"><span class="label">OC Number:</span><span class="val">${t.ocNo || 'N/A'}</span></div>
-                <div class="row"><span class="label">Delivery Date:</span><span class="val">${t.deliveryDate ? formatDate(t.deliveryDate) : 'Not Set'}</span></div>
-                <div class="row"><span class="label">Financial Year:</span><span class="val">${fyLabel}</span></div>
+                <div class="row"><span class="label">PO NUMBER:</span><span class="val">${(t.poNo || 'N/A').toUpperCase()}</span></div>
+                <div class="row"><span class="label">PO DATE:</span><span class="val">${t.poDate ? formatDate(t.poDate).toUpperCase() : 'NOT SET'}</span></div>
+                <div class="row"><span class="label">OC NUMBER:</span><span class="val">${ocNoUpper}</span></div>
+                <div class="row"><span class="label">OC DATE:</span><span class="val">${ocDateUpper}</span></div>
+                <div class="row"><span class="label">DELIVERY DATE:</span><span class="val">${t.deliveryDate ? formatDate(t.deliveryDate).toUpperCase() : 'NOT SET'}</span></div>
+                <div class="row"><span class="label">FINANCIAL YEAR:</span><span class="val">${(fyLabel || '').toUpperCase()}</span></div>
             </div>
             <div class="card">
                 <div class="card-title">04 // Warranty, Insurance &amp; Audit</div>
@@ -28087,12 +28097,12 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                         <span className="font-mono text-slate-700 text-right">{t.poDate ? formatDate(t.poDate) : 'Not Set'}</span>
                                                                     </div>
                                                                     <div className="flex justify-between gap-2">
-                                                                        <span className="text-slate-400">Order Confirmation (OC)</span>
-                                                                        <span className="font-mono font-bold text-slate-800 text-right">{t.ocNo || 'N/A'}</span>
+                                                                        <span className="text-slate-400">ORDER CONFIRMATION (OC)</span>
+                                                                        <span className="font-mono font-bold text-slate-800 text-right uppercase">{(t.ocNo || t.oc_no || 'N/A').toUpperCase()}</span>
                                                                     </div>
                                                                     <div className="flex justify-between gap-2">
-                                                                        <span className="text-slate-400">OC Date</span>
-                                                                        <span className="font-mono text-slate-700 text-right">{t.ocDate ? formatDate(t.ocDate) : 'Not Set'}</span>
+                                                                        <span className="text-slate-400">OC DATE</span>
+                                                                        <span className="font-mono text-slate-700 text-right uppercase">{(t.ocDate || t.oc_date) ? formatDate(t.ocDate || t.oc_date).toUpperCase() : 'NOT SET'}</span>
                                                                     </div>
                                                                     <div className="flex justify-between gap-2 pt-1 border-t border-slate-100">
                                                                         <span className="text-slate-400">Commissioning / Delivery</span>
