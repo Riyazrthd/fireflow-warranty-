@@ -4175,6 +4175,327 @@ const { useState, useEffect, useMemo, useRef, useCallback } = React;
             );
         };
 
+        // ══════════════════════════════════════════════════════
+        // UNIFIED SUPPORT & ISSUE INTELLIGENCE MODULE
+        // ══════════════════════════════════════════════════════
+        const SupportAndIssueIntelligence = ({ complaints = [], range = 6 }) => {
+            const [activeView, setActiveView] = useState('combined'); // 'combined' | 'trends' | 'hotspots'
+            const [trendStyle, setTrendStyle] = useState('wave'); // 'wave' | 'bars'
+            const [selectedCategory, setSelectedCategory] = useState(null);
+
+            const formatCategoryLabel = (name) => {
+                if (!name) return '';
+                if (name.length <= 3) return name.toUpperCase();
+                return name
+                    .split(/[\/\s_-]+/)
+                    .map(w => (w.length <= 3 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()))
+                    .join(' / ');
+            };
+
+            const { hotspots, totalIssues, topCategory } = useMemo(() => {
+                const now = new Date();
+                const limit = new Date(now.getFullYear(), now.getMonth() - range, 1);
+                const counts = {};
+                complaints.forEach(c => {
+                    if (new Date(c.dateReceived || 0) >= limit) {
+                        const cat = c.category || 'Other';
+                        counts[cat] = (counts[cat] || 0) + 1;
+                    }
+                });
+                const sorted = Object.entries(counts)
+                    .map(([name, value]) => ({ name, value }))
+                    .sort((a, b) => b.value - a.value);
+                const total = sorted.reduce((acc, item) => acc + item.value, 0);
+                const list = sorted.map((item, idx) => ({
+                    ...item,
+                    rank: idx + 1,
+                    sharePercent: total > 0 ? Math.round((item.value / total) * 100) : 0
+                }));
+                return {
+                    hotspots: list,
+                    totalIssues: total,
+                    topCategory: list[0] || null
+                };
+            }, [complaints, range]);
+
+            const trendSourceComplaints = useMemo(() => {
+                if (!selectedCategory) return complaints;
+                return complaints.filter(c => (c.category || 'Other') === selectedCategory);
+            }, [complaints, selectedCategory]);
+
+            const trendData = useCumulativeComplaintData(trendSourceComplaints, range);
+
+            const { periodReceived, periodClosed, resPerfPct } = useMemo(() => {
+                const rec = trendData.reduce((s, d) => s + (d.received || 0), 0);
+                const cls = trendData.reduce((s, d) => s + (d.closed || 0), 0);
+                const pct = rec > 0 ? Math.min(100, Math.round((cls / rec) * 100)) : (cls > 0 ? 100 : 0);
+                return { periodReceived: rec, periodClosed: cls, resPerfPct: pct };
+            }, [trendData]);
+
+            const maxHotspotVal = hotspots.length > 0 ? Math.max(...hotspots.map(h => h.value)) : 1;
+
+            const handleExportCsv = () => {
+                if (hotspots.length === 0) return;
+                const headers = ['Rank', 'Issue Category', 'Count', 'Share %'];
+                const rows = hotspots.map(h => [
+                    h.rank,
+                    `"${formatCategoryLabel(h.name).replace(/"/g, '""')}"`,
+                    h.value,
+                    `${h.sharePercent}%`
+                ]);
+                const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+                const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'Support_Issue_Intelligence.csv';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            };
+
+            const barPalette = ['from-[#0B6B63] to-emerald-500', 'from-violet-600 to-indigo-500', 'from-blue-600 to-cyan-500', 'from-teal-600 to-emerald-400', 'from-indigo-500 to-violet-400', 'from-slate-500 to-slate-400'];
+
+            return (
+                <section className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-4 sm:p-5 space-y-4 select-none">
+                    {/* Header Row */}
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-2 h-7 rounded-full bg-gradient-to-b from-[#0B6B63] to-violet-600 shrink-0" />
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <h3 className="text-[14px] font-semibold text-slate-900 tracking-tight font-heading">
+                                        Support &amp; Issue Intelligence
+                                    </h3>
+                                    {selectedCategory && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setSelectedCategory(null)}
+                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-50 text-violet-700 border border-violet-200 text-[10.5px] font-mono cursor-pointer hover:bg-violet-100 transition-colors"
+                                            title="Clear category filter"
+                                        >
+                                            <span>Filter: {formatCategoryLabel(selectedCategory)}</span>
+                                            <span>✕</span>
+                                        </button>
+                                    )}
+                                </div>
+                                <p className="text-[11px] text-slate-400 mt-0.5">
+                                    Monthly Inflow, Resolved &amp; Backlog telemetry unified with subsystem failure hotspots (Last {range} Months)
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Segmented Controls & Export */}
+                        <div className="flex items-center gap-2 flex-wrap shrink-0">
+                            <div className="flex items-center bg-slate-100/90 p-0.5 rounded-lg border border-slate-200/70">
+                                {[
+                                    { id: 'combined', label: 'Combined' },
+                                    { id: 'trends', label: 'Support Trends' },
+                                    { id: 'hotspots', label: 'Issue Hotspots' }
+                                ].map(tab => (
+                                    <button
+                                        key={tab.id}
+                                        type="button"
+                                        onClick={() => setActiveView(tab.id)}
+                                        className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer ${
+                                            activeView === tab.id
+                                                ? 'bg-white text-slate-900 font-semibold shadow-2xs'
+                                                : 'text-slate-500 hover:text-slate-800'
+                                        }`}
+                                    >
+                                        {tab.label}
+                                    </button>
+                                ))}
+                            </div>
+
+                            {activeView !== 'hotspots' && (
+                                <div className="flex items-center bg-slate-100/90 p-0.5 rounded-lg border border-slate-200/70">
+                                    {[
+                                        { id: 'wave', label: 'Wave' },
+                                        { id: 'bars', label: 'Bars' }
+                                    ].map(m => (
+                                        <button
+                                            key={m.id}
+                                            type="button"
+                                            onClick={() => setTrendStyle(m.id)}
+                                            className={`px-2 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer ${
+                                                trendStyle === m.id
+                                                    ? 'bg-white text-[#0B6B63] font-semibold shadow-2xs'
+                                                    : 'text-slate-500 hover:text-slate-800'
+                                            }`}
+                                        >
+                                            {m.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+
+                            <button
+                                type="button"
+                                onClick={handleExportCsv}
+                                className="h-7.5 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-[11px] font-medium flex items-center gap-1 cursor-pointer transition-colors"
+                                title="Export Hotspot Rankings to CSV"
+                            >
+                                <Icon name="download" size={12} />
+                                <span>CSV</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Compact Insights Telemetry Strip */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50/70 rounded-xl border border-slate-200/70 px-3.5 py-2.5">
+                        <div className="flex items-center justify-between sm:block">
+                            <span className="text-[9.5px] font-mono uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full bg-blue-500" />
+                                Total Issues ({range}M)
+                            </span>
+                            <span className="text-sm font-semibold font-mono text-slate-900 mt-0.5 block">
+                                {selectedCategory ? `${periodReceived} (${formatCategoryLabel(selectedCategory)})` : totalIssues}
+                            </span>
+                        </div>
+                        <div className="flex items-center justify-between sm:block sm:border-l sm:border-slate-200/80 sm:pl-3.5">
+                            <span className="text-[9.5px] font-mono uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full bg-violet-500" />
+                                Top Issue Category
+                            </span>
+                            <span className="text-sm font-semibold font-mono text-violet-700 mt-0.5 block truncate">
+                                {topCategory ? `${formatCategoryLabel(topCategory.name)} (${topCategory.sharePercent}%)` : 'No Data'}
+                            </span>
+                        </div>
+                        <div className="flex items-center justify-between sm:block sm:border-l sm:border-slate-200/80 sm:pl-3.5">
+                            <span className="text-[9.5px] font-mono uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                                Resolution Performance
+                            </span>
+                            <span className="text-sm font-semibold font-mono text-emerald-700 mt-0.5 block">
+                                {resPerfPct}% <span className="text-[10.5px] font-normal text-slate-400">({periodClosed}/{periodReceived} Closed)</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    {/* Unified Analytics Content */}
+                    <div className={`grid grid-cols-1 ${activeView === 'combined' ? 'lg:grid-cols-12 gap-5' : 'gap-4'} items-stretch`}>
+                        {/* LEFT: Support Volume Trends (Wave / Bars) */}
+                        {activeView !== 'hotspots' && (
+                            <div className={`${activeView === 'combined' ? 'lg:col-span-7' : 'col-span-12'} flex flex-col`}>
+                                <div className="flex items-center justify-between text-[10.5px] text-slate-500 mb-2 px-1 flex-wrap gap-2">
+                                    <div className="flex items-center gap-3.5">
+                                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#0B6B63]" />Inflow</span>
+                                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />Resolved</span>
+                                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-violet-500" />Backlog</span>
+                                    </div>
+                                    <span className="text-[10px] font-mono text-slate-400">
+                                        {selectedCategory ? `Category: ${formatCategoryLabel(selectedCategory)}` : 'All Subsystems'}
+                                    </span>
+                                </div>
+                                <div className="h-[230px] w-full">
+                                    {trendStyle === 'wave' ? (
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <AreaChart data={trendData} margin={{ top: 8, right: 10, left: -24, bottom: 0 }}>
+                                                <defs>
+                                                    <linearGradient id="siBacklogGrad" x1="0" y1="0" x2="0" y2="1">
+                                                        <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.22}/>
+                                                        <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0.0}/>
+                                                    </linearGradient>
+                                                    <linearGradient id="siResolvedGrad" x1="0" y1="0" x2="0" y2="1">
+                                                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.22}/>
+                                                        <stop offset="95%" stopColor="#10b981" stopOpacity={0.0}/>
+                                                    </linearGradient>
+                                                    <linearGradient id="siInflowGrad" x1="0" y1="0" x2="0" y2="1">
+                                                        <stop offset="5%" stopColor="#0b6b63" stopOpacity={0.25}/>
+                                                        <stop offset="95%" stopColor="#0b6b63" stopOpacity={0.0}/>
+                                                    </linearGradient>
+                                                </defs>
+                                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9"/>
+                                                <XAxis dataKey="display" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} dy={6}/>
+                                                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#94a3b8' }}/>
+                                                <Tooltip cursor={{ stroke: '#cbd5e1', strokeWidth: 1.5, strokeDasharray: '3 3' }} content={<AnalyticsTooltip/>}/>
+                                                <Area name="Backlog" type="monotone" dataKey="open" stroke="#8b5cf6" strokeWidth={2} fill="url(#siBacklogGrad)" dot={{ r: 3, fill: '#fff', stroke: '#8b5cf6', strokeWidth: 1.5 }}/>
+                                                <Area name="Resolved" type="monotone" dataKey="closed" stroke="#10b981" strokeWidth={2} fill="url(#siResolvedGrad)" dot={{ r: 3, fill: '#fff', stroke: '#10b981', strokeWidth: 1.5 }}/>
+                                                <Area name="Inflow" type="monotone" dataKey="received" stroke="#0b6b63" strokeWidth={2.2} fill="url(#siInflowGrad)" dot={{ r: 3.5, fill: '#fff', stroke: '#0b6b63', strokeWidth: 1.5 }}/>
+                                            </AreaChart>
+                                        </ResponsiveContainer>
+                                    ) : (
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <BarChart data={trendData} margin={{ top: 8, right: 10, left: -24, bottom: 0 }} barGap={3}>
+                                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9"/>
+                                                <XAxis dataKey="display" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} dy={6}/>
+                                                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#94a3b8' }}/>
+                                                <Tooltip cursor={{ fill: '#f8fafc' }} content={<AnalyticsTooltip/>}/>
+                                                <Bar name="Inflow" dataKey="received" fill="#0b6b63" radius={[4, 4, 0, 0]} maxBarSize={18}/>
+                                                <Bar name="Resolved" dataKey="closed" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={18}/>
+                                                <Bar name="Backlog" dataKey="open" fill="#8b5cf6" radius={[4, 4, 0, 0]} maxBarSize={18}/>
+                                            </BarChart>
+                                        </ResponsiveContainer>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* RIGHT: Interactive Issue Hotspot Ranking */}
+                        {activeView !== 'trends' && (
+                            <div className={`${activeView === 'combined' ? 'lg:col-span-5 lg:border-l lg:border-slate-100 lg:pl-5' : 'col-span-12'} flex flex-col`}>
+                                <div className="flex items-center justify-between text-[10.5px] text-slate-500 mb-2">
+                                    <span className="font-medium uppercase tracking-wider text-[10px]">
+                                        Subsystem Hotspot Ranking
+                                    </span>
+                                    <span className="text-[10px] font-mono text-slate-400">
+                                        Click category to filter trend
+                                    </span>
+                                </div>
+
+                                <div className="space-y-1.5 max-h-[230px] overflow-y-auto pr-1">
+                                    {hotspots.length === 0 ? (
+                                        <div className="p-6 text-center text-xs text-slate-400">
+                                            No subsystem issues recorded in this window.
+                                        </div>
+                                    ) : (
+                                        hotspots.map((item, idx) => {
+                                            const isSelected = selectedCategory === item.name;
+                                            const barWidth = Math.max(6, Math.round((item.value / maxHotspotVal) * 100));
+                                            const gradClass = barPalette[idx % barPalette.length];
+                                            return (
+                                                <button
+                                                    key={item.name}
+                                                    type="button"
+                                                    onClick={() => setSelectedCategory(isSelected ? null : item.name)}
+                                                    className={`w-full text-left px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer flex items-center gap-2.5 ${
+                                                        isSelected
+                                                            ? 'bg-violet-50/70 border-violet-300 shadow-2xs'
+                                                            : 'bg-white hover:bg-slate-50 border-slate-100 hover:border-slate-200'
+                                                    }`}
+                                                >
+                                                    <span className={`text-[10px] font-mono w-4 text-center shrink-0 ${isSelected ? 'text-violet-700 font-bold' : 'text-slate-400'}`}>
+                                                        {item.rank}
+                                                    </span>
+                                                    <span className={`text-xs truncate w-32 sm:w-36 shrink-0 ${isSelected ? 'font-semibold text-violet-900' : 'font-medium text-slate-700'}`} title={formatCategoryLabel(item.name)}>
+                                                        {formatCategoryLabel(item.name)}
+                                                    </span>
+                                                    <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden min-w-[50px]">
+                                                        <div
+                                                            className={`h-full rounded-full bg-gradient-to-r ${gradClass} transition-all duration-500`}
+                                                            style={{ width: `${barWidth}%` }}
+                                                        />
+                                                    </div>
+                                                    <span className="text-[11px] font-mono font-semibold text-slate-800 w-5 text-right shrink-0">
+                                                        {item.value}
+                                                    </span>
+                                                    <span className="text-[10px] font-mono text-slate-400 w-8 text-right shrink-0">
+                                                        {item.sharePercent}%
+                                                    </span>
+                                                </button>
+                                            );
+                                        })
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </section>
+            );
+        };
+
         const CustomerSatisfactionChart = ({ feedbacks = [] }) => {
             const { data, avgScore, totalReviews } = useMemo(() => {
                 const counts = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
@@ -25724,11 +26045,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     );
                                 })()}
 
-                                {/* Support Volume & Category Distribution */}
-                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                                    <ComplaintTrendChart complaints={complaints} range={analyticsRange}/>
-                                    <ComplaintCategoryChart complaints={complaints} range={analyticsRange}/>
-                                </div>
+                                {/* Support & Issue Intelligence (Unified Analytics) */}
+                                <SupportAndIssueIntelligence complaints={complaints} range={analyticsRange}/>
 
                                 {/* Sleek Compact MIS Report Action Bar */}
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-6 mb-3 bg-white border border-slate-200 p-3.5 sm:p-4 rounded-xl shadow-xs select-none">
