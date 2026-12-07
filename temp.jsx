@@ -20301,6 +20301,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
             const [selectedVehicleDetail, setSelectedVehicleDetail] = useState(null); // truck object to expand in detail modal
             const [hoveredFlow, setHoveredFlow] = useState(null); // { fy, category, count, fyPct }
             const [intelFy, setIntelFy] = useState('ALL'); // 'ALL' | 'FY 2024-25' | ... | 'No Delivery Date'
+            const [isChartHovered, setIsChartHovered] = useState(false);
 
             // Core Data (with Master Baseline Fallback)
             const safeLocalGet = (key, fallback = []) => { 
@@ -25154,9 +25155,13 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                         </span>
                                                     </div>
 
-                                                    {/* Floating Tooltip (clamped inside container, updates with selected FY) */}
-                                                    <div className="relative w-full">
-                                                        {selectedPt && (
+                                                    {/* Floating Tooltip (only visible while cursor hovers over the chart) */}
+                                                    <div
+                                                        className="relative w-full"
+                                                        onMouseEnter={() => setIsChartHovered(true)}
+                                                        onMouseLeave={() => setIsChartHovered(false)}
+                                                    >
+                                                        {isChartHovered && selectedPt && (
                                                             <div
                                                                 style={{ left: `${tooltipLeftPct}%` }}
                                                                 className="hidden sm:block absolute top-1 z-20 w-52 bg-white/95 backdrop-blur-xs border border-slate-200/90 rounded-xl shadow-md px-3 py-2 pointer-events-none transition-all duration-200"
