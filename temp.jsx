@@ -25811,6 +25811,9 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     );
                                 })()}
 
+                                {/* Support & Issue Intelligence (Unified Analytics) */}
+                                <SupportAndIssueIntelligence complaints={complaints} range={analyticsRange}/>
+
                                 {/* 🔔 PENDING DELIVERY SUBMISSIONS APPROVAL SECTION (IN MASTER ADMIN DASHBOARD) */}
                                 {(() => {
                                     const pendingSubs = deliverySubmissions.filter(s => s.status === 'Pending Approval');
@@ -26107,8 +26110,6 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     );
                                 })()}
 
-                                {/* Support & Issue Intelligence (Unified Analytics) */}
-                                <SupportAndIssueIntelligence complaints={complaints} range={analyticsRange}/>
 
                                 {/* Sleek Compact MIS Report Action Bar */}
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-6 mb-3 bg-white border border-slate-200 p-3.5 sm:p-4 rounded-xl shadow-xs select-none">
