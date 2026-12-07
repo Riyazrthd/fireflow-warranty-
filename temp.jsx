@@ -20029,6 +20029,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
             const [fleetFyFilter, setFleetFyFilter] = useState('All'); // 'All' | 'FY 2024-25' | ... | 'No Delivery Date'
             const [fleetViewMode, setFleetViewMode] = useState('cards'); // 'cards' | 'table'
             const [selectedVehicleDetail, setSelectedVehicleDetail] = useState(null); // truck object to expand in detail modal
+            const [hoveredFlow, setHoveredFlow] = useState(null); // { fy, category, count, fyPct }
 
             // Core Data (with Master Baseline Fallback)
             const safeLocalGet = (key, fallback = []) => { 
@@ -24812,175 +24813,419 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     );
                                 })()}
 
-                                {/* Financial Year Fleet Deliveries & Warranty Split Analytics (1st April - 31st March) */}
+                                {/* ── FLEET WARRANTY COMMAND CENTRE ── */}
                                 {(() => {
-                                    const fyRows = fleetFyStats.map((item, idx) => {
-                                        const fyTrucks = trucks.filter(t => getFinancialYear(t.deliveryDate) === item.fy);
-                                        const fyActive = fyTrucks.filter(t => calculateDaysRemaining(calculateWarrantyExpiry(t.deliveryDate, t.warrantyMonths)) > 0).length;
-                                        const fyExpired = Math.max(0, item.count - fyActive);
-                                        const pct = trucks.length > 0 ? Math.round((item.count / trucks.length) * 100) : 0;
-                                        const prevItem = idx > 0 && fleetFyStats[idx - 1].fy !== 'No Delivery Date' ? fleetFyStats[idx - 1] : null;
-                                        const yoyPct = (prevItem && prevItem.count > 0 && item.fy !== 'No Delivery Date')
-                                            ? Math.round(((item.count - prevItem.count) / prevItem.count) * 100)
-                                            : null;
-                                        return { ...item, fyActive, fyExpired, pct, yoyPct };
+                                    // Deduplicate vehicles by id and compute real DB-driven FY & warranty telemetry
+                                    const uniqueTrucks = [];
+                                    const seenVehicleIds = new Set();
+                                    (trucks || []).forEach(t => {
+                                        const vid = t?.id || `${t?.poNo}-${t?.chassisNo}`;
+                                        if (!seenVehicleIds.has(vid)) {
+                                            seenVehicleIds.add(vid);
+                                            uniqueTrucks.push(t);
+                                        }
                                     });
-                                    const maxFyCount = Math.max(1, ...fyRows.map(r => r.count));
-                                    const peakFy = fyRows.filter(r => r.fy !== 'No Delivery Date').sort((a, b) => b.count - a.count)[0];
+
+                                    const totalVehicles = uniqueTrucks.length;
+                                    const fyOrder = fleetFyStats.filter(item => item.fy !== 'No Delivery Date');
+                                    const missingDateItem = fleetFyStats.find(item => item.fy === 'No Delivery Date');
+                                    const currentFyLabel = getFinancialYear(new Date().toISOString().split('T')[0]);
+
+                                    const fyData = fyOrder.map((item, idx) => {
+                                        const fyTrucks = uniqueTrucks.filter(t => getFinancialYear(t.deliveryDate) === item.fy);
+                                        let activeCount = 0;
+                                        let expiredCount = 0;
+                                        fyTrucks.forEach(t => {
+                                            const wExp = calculateWarrantyExpiry(t.deliveryDate, t.warrantyMonths);
+                                            const wRem = calculateDaysRemaining(wExp);
+                                            if (wRem > 0) activeCount += 1;
+                                            else expiredCount += 1;
+                                        });
+                                        const prev = idx > 0 ? fyOrder[idx - 1] : null;
+                                        const rawYoy = (prev && prev.count > 0) ? ((item.count - prev.count) / prev.count) * 100 : null;
+                                        const yoyFormatted = rawYoy === null
+                                            ? null
+                                            : (Math.abs(rawYoy % 1) < 0.05 ? `${rawYoy >= 0 ? '+' : ''}${Math.round(rawYoy)}%` : `${rawYoy >= 0 ? '+' : ''}${rawYoy.toFixed(1)}%`);
+                                        const isCurrentFy = item.fy === currentFyLabel;
+                                        return {
+                                            ...item,
+                                            displayFy: item.fy.replace('-', '–'),
+                                            activeCount,
+                                            expiredCount,
+                                            yoyFormatted,
+                                            rawYoy,
+                                            isCurrentFy
+                                        };
+                                    });
+
+                                    let activeTotal = 0;
+                                    let expiredTotal = 0;
+                                    let missingDateActive = 0;
+                                    let missingDateExpired = 0;
+                                    uniqueTrucks.forEach(t => {
+                                        const fy = getFinancialYear(t.deliveryDate);
+                                        const wExp = calculateWarrantyExpiry(t.deliveryDate, t.warrantyMonths);
+                                        const wRem = calculateDaysRemaining(wExp);
+                                        if (wRem > 0) {
+                                            activeTotal += 1;
+                                            if (fy === 'No Delivery Date') missingDateActive += 1;
+                                        } else {
+                                            expiredTotal += 1;
+                                            if (fy === 'No Delivery Date') missingDateExpired += 1;
+                                        }
+                                    });
+
+                                    const activeCoveragePct = totalVehicles > 0 ? ((activeTotal / totalVehicles) * 100).toFixed(1) : '0.0';
+                                    const expiredCoveragePct = totalVehicles > 0 ? ((expiredTotal / totalVehicles) * 100).toFixed(1) : '0.0';
+                                    const peakFy = [...fyData].sort((a, b) => b.count - a.count)[0] || null;
+                                    const currentFyObj = fyData.find(f => f.isCurrentFy) || fyData[fyData.length - 1] || null;
+
+                                    // Flow map geometry (SVG 680 x 250)
+                                    const flowNodes = missingDateItem
+                                        ? [...fyData, { fy: 'No Delivery Date', displayFy: 'Missing Date', count: missingDateItem.count, activeCount: missingDateActive, expiredCount: missingDateExpired, isMissing: true }]
+                                        : fyData;
+                                    const svgW = 680;
+                                    const svgH = 250;
+                                    const srcX = 164;
+                                    const dstX = 508;
+                                    const activeDstY = 76;
+                                    const expiredDstY = 176;
+                                    const srcSpacing = flowNodes.length > 1 ? 156 / (flowNodes.length - 1) : 0;
+                                    const srcStartY = flowNodes.length > 1 ? 47 : 125;
+                                    const maxCountScale = Math.max(1, totalVehicles);
+
+                                    const openFleetFiltered = (fyVal, warrantyVal) => {
+                                        setFleetFyFilter(fyVal || 'All');
+                                        setFleetWarrantyFilter(warrantyVal || 'All');
+                                        setFleetCommissionFilter('All');
+                                        setActiveTab('trucks');
+                                    };
+
+                                    // Concentric Fleet Health SVG geometry (220 x 220)
+                                    const rOuter = 82;
+                                    const cOuter = 2 * Math.PI * rOuter;
+                                    const rInner = 64;
+                                    const cInner = 2 * Math.PI * rInner;
+                                    const activeArcLen = (parseFloat(activeCoveragePct) / 100) * cOuter;
+                                    const expiredArcLen = (parseFloat(expiredCoveragePct) / 100) * cInner;
+
+                                    // Delivery Momentum trend geometry (880 x 116)
+                                    const trendW = 880;
+                                    const trendH = 116;
+                                    const maxTrendVal = Math.max(1, ...fyData.map(d => d.count));
+                                    const trendPts = fyData.map((d, i) => {
+                                        const x = fyData.length === 1 ? trendW / 2 : 110 + (i * (trendW - 220)) / (fyData.length - 1);
+                                        const y = 78 - ((d.count / maxTrendVal) * 48);
+                                        return { ...d, x, y };
+                                    });
+                                    let trendLinePath = '';
+                                    let trendAreaPath = '';
+                                    if (trendPts.length > 0) {
+                                        trendLinePath = `M ${trendPts[0].x} ${trendPts[0].y}`;
+                                        for (let i = 1; i < trendPts.length; i++) {
+                                            const p0 = trendPts[i - 1];
+                                            const p1 = trendPts[i];
+                                            const cx = (p0.x + p1.x) / 2;
+                                            trendLinePath += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`;
+                                        }
+                                        trendAreaPath = `${trendLinePath} L ${trendPts[trendPts.length - 1].x} 94 L ${trendPts[0].x} 94 Z`;
+                                    }
 
                                     return (
-                                        <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-2xs select-none">
-                                            {/* Header */}
-                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
-                                                <div className="flex items-center gap-2.5">
-                                                    <div className="w-8 h-8 rounded-lg bg-teal-50 text-[#0B6B63] border border-teal-100/80 flex items-center justify-center shrink-0">
-                                                        <Icon name="bar-chart-2" size={15}/>
-                                                    </div>
+                                        <section className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-4 sm:p-5 space-y-5 select-none">
+                                            {/* Command Centre Top Bar */}
+                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="w-2 h-7 rounded-full bg-[#0B6B63] shrink-0" />
                                                     <div>
-                                                        <h3 className="font-semibold text-slate-800 text-[13.5px] tracking-tight font-heading">
-                                                            Fleet Delivered by Financial Year (1 Apr – 31 Mar)
-                                                        </h3>
-                                                        <p className="text-[11px] text-slate-400">
-                                                            Delivery volume, YoY trend &amp; live OEM warranty split · Click any FY to inspect in Fleet Inventory
+                                                        <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-800 font-heading">
+                                                            FLEET WARRANTY COMMAND CENTRE
+                                                        </h2>
+                                                        <p className="text-[11px] text-slate-400 mt-0.5">
+                                                            Financial-year delivery distribution, warranty flow telemetry &amp; coverage health
                                                         </p>
                                                     </div>
                                                 </div>
-                                                <div className="flex items-center gap-1.5 flex-wrap">
-                                                    {peakFy && (
-                                                        <span className="text-[10.5px] font-medium text-[#0B6B63] bg-teal-50 px-2 py-1 rounded-lg border border-teal-200/70">
-                                                            Peak: {peakFy.fy} ({peakFy.count})
+                                                <div className="flex items-center gap-4 text-[11px] font-mono text-slate-500">
+                                                    {hoveredFlow ? (
+                                                        <span className="text-[#0B6B63] font-medium bg-teal-50/70 px-2.5 py-1 rounded-md border border-teal-200/60">
+                                                            {hoveredFlow.fy} · {hoveredFlow.category}: {hoveredFlow.count} vehicles ({hoveredFlow.fyPct}%)
                                                         </span>
+                                                    ) : (
+                                                        <span>Hover any flow or click a node to drill into Fleet Inventory</span>
                                                     )}
-                                                    <span className="text-[10.5px] font-medium text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200/70">
-                                                        Active: {activeUnits.length}
-                                                    </span>
-                                                    <span className="text-[10.5px] font-mono font-medium text-slate-600 bg-slate-100 px-2 py-1 rounded-lg border border-slate-200/80">
-                                                        Total: {trucks.length} Units
-                                                    </span>
                                                 </div>
                                             </div>
 
-                                            {/* 2-Column Graph + Breakdown */}
-                                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-                                                {/* Left: Stacked Vertical Column Graph */}
-                                                <div className="lg:col-span-5 bg-slate-50/70 rounded-xl border border-slate-200/70 p-3 flex flex-col justify-between">
-                                                    <div className="flex items-center justify-between text-[10.5px] text-slate-500 mb-2">
-                                                        <span className="font-medium">Delivery &amp; Warranty Graph</span>
-                                                        <div className="flex items-center gap-2.5 text-[10px]">
-                                                            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-xs bg-[#0B6B63]"></span>Active</span>
-                                                            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-xs bg-slate-300"></span>Expired</span>
+                                            {/* Primary Row: Warranty Flow Map (8 cols) + Circular Fleet Health Indicator (4 cols) */}
+                                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                                                {/* 1. WARRANTY FLOW MAP */}
+                                                <div className="lg:col-span-8 relative">
+                                                    <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.14em] text-slate-400 mb-1.5 px-1">
+                                                        <span>Source · Financial Year</span>
+                                                        <span>Warranty Distribution Flow</span>
+                                                        <span>Coverage State</span>
+                                                    </div>
+
+                                                    <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-auto overflow-visible" role="img" aria-label="Warranty Flow Map">
+                                                        <defs>
+                                                            <filter id="fwFlowGlow" x="-15%" y="-15%" width="130%" height="130%">
+                                                                <feGaussianBlur stdDeviation="2.5" result="blur" />
+                                                                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                                                            </filter>
+                                                            <linearGradient id="fwActiveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                                                                <stop offset="0%" stopColor="#0B6B63" stopOpacity="0.82" />
+                                                                <stop offset="100%" stopColor="#10B981" stopOpacity="0.88" />
+                                                            </linearGradient>
+                                                            <linearGradient id="fwExpiredGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                                                                <stop offset="0%" stopColor="#475569" stopOpacity="0.62" />
+                                                                <stop offset="100%" stopColor="#94A3B8" stopOpacity="0.72" />
+                                                            </linearGradient>
+                                                        </defs>
+
+                                                        {/* Subtle horizontal telemetry guide lines */}
+                                                        <line x1={srcX} y1="30" x2={dstX} y2="30" stroke="#F1F5F9" strokeWidth="1" />
+                                                        <line x1={srcX} y1="125" x2={dstX} y2="125" stroke="#F1F5F9" strokeWidth="1" strokeDasharray="3 4" />
+                                                        <line x1={srcX} y1="220" x2={dstX} y2="220" stroke="#F1F5F9" strokeWidth="1" />
+
+                                                        {/* Curved Flow Ribbons */}
+                                                        {flowNodes.map((node, idx) => {
+                                                            const sy = srcStartY + idx * srcSpacing;
+                                                            const activeWidth = node.activeCount > 0 ? Math.max(2.5, (node.activeCount / maxCountScale) * 44) : 0;
+                                                            const expiredWidth = node.expiredCount > 0 ? Math.max(2.5, (node.expiredCount / maxCountScale) * 44) : 0;
+                                                            const activeSy = sy - (expiredWidth > 0 ? 4 : 0);
+                                                            const expiredSy = sy + (activeWidth > 0 ? 4 : 0);
+                                                            const cx1 = srcX + 125;
+                                                            const cx2 = dstX - 125;
+
+                                                            const activeKey = `${node.fy}-Active`;
+                                                            const expiredKey = `${node.fy}-Expired`;
+                                                            const isActiveHovered = hoveredFlow?.key === activeKey;
+                                                            const isExpiredHovered = hoveredFlow?.key === expiredKey;
+                                                            const activeOpacity = hoveredFlow ? (isActiveHovered ? 0.95 : 0.18) : 0.72;
+                                                            const expiredOpacity = hoveredFlow ? (isExpiredHovered ? 0.92 : 0.16) : 0.56;
+
+                                                            const activeFyPct = node.count > 0 ? ((node.activeCount / node.count) * 100).toFixed(1) : '0.0';
+                                                            const expiredFyPct = node.count > 0 ? ((node.expiredCount / node.count) * 100).toFixed(1) : '0.0';
+
+                                                            return (
+                                                                <g key={`flow-${node.fy}`}>
+                                                                    {node.activeCount > 0 && (
+                                                                        <path
+                                                                            d={`M ${srcX} ${activeSy} C ${cx1} ${activeSy}, ${cx2} ${activeDstY}, ${dstX} ${activeDstY}`}
+                                                                            fill="none"
+                                                                            stroke="url(#fwActiveGrad)"
+                                                                            strokeWidth={activeWidth}
+                                                                            strokeLinecap="round"
+                                                                            opacity={activeOpacity}
+                                                                            filter={isActiveHovered ? 'url(#fwFlowGlow)' : undefined}
+                                                                            className="cursor-pointer transition-opacity duration-200"
+                                                                            onMouseEnter={() => setHoveredFlow({ key: activeKey, fy: node.displayFy, category: 'Active Warranty', count: node.activeCount, fyPct: activeFyPct })}
+                                                                            onMouseLeave={() => setHoveredFlow(null)}
+                                                                            onClick={() => openFleetFiltered(node.fy, 'Active')}
+                                                                        />
+                                                                    )}
+                                                                    {node.expiredCount > 0 && (
+                                                                        <path
+                                                                            d={`M ${srcX} ${expiredSy} C ${cx1} ${expiredSy}, ${cx2} ${expiredDstY}, ${dstX} ${expiredDstY}`}
+                                                                            fill="none"
+                                                                            stroke="url(#fwExpiredGrad)"
+                                                                            strokeWidth={expiredWidth}
+                                                                            strokeLinecap="round"
+                                                                            opacity={expiredOpacity}
+                                                                            filter={isExpiredHovered ? 'url(#fwFlowGlow)' : undefined}
+                                                                            className="cursor-pointer transition-opacity duration-200"
+                                                                            onMouseEnter={() => setHoveredFlow({ key: expiredKey, fy: node.displayFy, category: 'Expired Warranty', count: node.expiredCount, fyPct: expiredFyPct })}
+                                                                            onMouseLeave={() => setHoveredFlow(null)}
+                                                                            onClick={() => openFleetFiltered(node.fy, 'Expired')}
+                                                                        />
+                                                                    )}
+                                                                </g>
+                                                            );
+                                                        })}
+
+                                                        {/* Left Source Nodes (Financial Years) */}
+                                                        {flowNodes.map((node, idx) => {
+                                                            const sy = srcStartY + idx * srcSpacing;
+                                                            const isNodeHighlighted = hoveredFlow && hoveredFlow.fy === node.displayFy;
+                                                            return (
+                                                                <g
+                                                                    key={`src-${node.fy}`}
+                                                                    className="cursor-pointer group"
+                                                                    onClick={() => openFleetFiltered(node.fy, 'All')}
+                                                                >
+                                                                    <rect
+                                                                        x="8"
+                                                                        y={sy - 21}
+                                                                        width="150"
+                                                                        height="42"
+                                                                        rx="8"
+                                                                        fill={isNodeHighlighted ? '#F0FDFA' : '#F8FAFC'}
+                                                                        stroke={isNodeHighlighted ? '#0B6B63' : '#E2E8F0'}
+                                                                        strokeWidth={isNodeHighlighted ? '1.5' : '1'}
+                                                                    />
+                                                                    <rect x="8" y={sy - 13} width="3" height="26" rx="1.5" fill={node.isMissing ? '#94A3B8' : '#0B6B63'} />
+                                                                    <text x="20" y={sy - 3} fontSize="11" fontWeight="600" fill="#0F172A" fontFamily="Archivo, Inter, sans-serif">
+                                                                        {node.displayFy}
+                                                                    </text>
+                                                                    <text x="20" y={sy + 12} fontSize="10" fill="#64748B" fontFamily="Geist Mono, monospace">
+                                                                        {node.count} vehicle{node.count === 1 ? '' : 's'}
+                                                                    </text>
+                                                                    <circle cx={srcX} cy={sy} r="3.5" fill="#0B6B63" stroke="#FFFFFF" strokeWidth="1.5" />
+                                                                </g>
+                                                            );
+                                                        })}
+
+                                                        {/* Right Destination Node 1: Active Warranty */}
+                                                        <g className="cursor-pointer" onClick={() => openFleetFiltered('All', 'Active')}>
+                                                            <circle cx={dstX} cy={activeDstY} r="4.5" fill="#10B981" stroke="#FFFFFF" strokeWidth="1.5" />
+                                                            <rect x={dstX + 8} y={activeDstY - 26} width="156" height="52" rx="10" fill="#F0FDF9" stroke="#99F6E4" strokeWidth="1.2" />
+                                                            <text x={dstX + 20} y={activeDstY - 7} fontSize="10" fontWeight="600" fill="#0B6B63" letterSpacing="0.8">
+                                                                ACTIVE WARRANTY
+                                                            </text>
+                                                            <text x={dstX + 20} y={activeDstY + 12} fontSize="14" fontWeight="600" fill="#0F172A" fontFamily="Geist Mono, monospace">
+                                                                {activeTotal} vehicles
+                                                            </text>
+                                                        </g>
+
+                                                        {/* Right Destination Node 2: Expired Warranty */}
+                                                        <g className="cursor-pointer" onClick={() => openFleetFiltered('All', 'Expired')}>
+                                                            <circle cx={dstX} cy={expiredDstY} r="4.5" fill="#64748B" stroke="#FFFFFF" strokeWidth="1.5" />
+                                                            <rect x={dstX + 8} y={expiredDstY - 26} width="156" height="52" rx="10" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="1.2" />
+                                                            <text x={dstX + 20} y={expiredDstY - 7} fontSize="10" fontWeight="600" fill="#475569" letterSpacing="0.8">
+                                                                EXPIRED WARRANTY
+                                                            </text>
+                                                            <text x={dstX + 20} y={expiredDstY + 12} fontSize="14" fontWeight="600" fill="#334155" fontFamily="Geist Mono, monospace">
+                                                                {expiredTotal} vehicles
+                                                            </text>
+                                                        </g>
+                                                    </svg>
+                                                </div>
+
+                                                {/* 2. CIRCULAR FLEET HEALTH INDICATOR */}
+                                                <div className="lg:col-span-4 flex flex-col items-center justify-center border-t lg:border-t-0 lg:border-l border-slate-100 pt-4 lg:pt-0 lg:pl-6">
+                                                    <div className="relative w-44 h-44 flex items-center justify-center">
+                                                        <svg viewBox="0 0 220 220" className="w-full h-full -rotate-90" role="img" aria-label="Fleet Health Concentric Arcs">
+                                                            {/* Calibration Tick Ring */}
+                                                            <circle cx="110" cy="110" r="96" fill="none" stroke="#E2E8F0" strokeWidth="1.5" strokeDasharray="2 7" />
+                                                            {/* Outer Track + Active Arc */}
+                                                            <circle cx="110" cy="110" r={rOuter} fill="none" stroke="#F1F5F9" strokeWidth="10" />
+                                                            <circle
+                                                                cx="110"
+                                                                cy="110"
+                                                                r={rOuter}
+                                                                fill="none"
+                                                                stroke="#0B6B63"
+                                                                strokeWidth="10"
+                                                                strokeLinecap="round"
+                                                                strokeDasharray={`${activeArcLen} ${cOuter}`}
+                                                                className="transition-all duration-700 cursor-pointer"
+                                                                onClick={() => openFleetFiltered('All', 'Active')}
+                                                            />
+                                                            {/* Inner Track + Expired Arc */}
+                                                            <circle cx="110" cy="110" r={rInner} fill="none" stroke="#F1F5F9" strokeWidth="8" />
+                                                            <circle
+                                                                cx="110"
+                                                                cy="110"
+                                                                r={rInner}
+                                                                fill="none"
+                                                                stroke="#94A3B8"
+                                                                strokeWidth="8"
+                                                                strokeLinecap="round"
+                                                                strokeDasharray={`${expiredArcLen} ${cInner}`}
+                                                                className="transition-all duration-700 cursor-pointer"
+                                                                onClick={() => openFleetFiltered('All', 'Expired')}
+                                                            />
+                                                        </svg>
+                                                        <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                                                            <span className="text-2xl font-semibold font-mono text-slate-900 leading-none">{totalVehicles}</span>
+                                                            <span className="text-[9px] font-medium uppercase tracking-[0.16em] text-slate-400 mt-1">
+                                                                TOTAL VEHICLES
+                                                            </span>
                                                         </div>
                                                     </div>
 
-                                                    <div className="flex items-end justify-around gap-3 h-36 pt-5 pb-1 px-2 border-b border-slate-200/80">
-                                                        {fyRows.map(item => {
-                                                            const totalH = Math.max(12, Math.round((item.count / maxFyCount) * 100));
-                                                            const activePctInBar = item.count > 0 ? Math.round((item.fyActive / item.count) * 100) : 0;
-                                                            const shortLabel = item.fy === 'No Delivery Date' ? 'No Date' : item.fy.replace('FY 20', 'FY ');
-                                                            return (
-                                                                <button
-                                                                    key={item.fy}
-                                                                    type="button"
-                                                                    onClick={() => { setFleetFyFilter(item.fy); setActiveTab('trucks'); }}
-                                                                    title={`${item.fy}: ${item.count} units (${item.fyActive} Active, ${item.fyExpired} Expired) — Click to view`}
-                                                                    className="flex-1 max-w-[74px] h-full flex flex-col items-center justify-end group cursor-pointer"
-                                                                >
-                                                                    <span className="text-[11px] font-mono font-medium text-slate-700 group-hover:text-[#0B6B63] mb-1">
-                                                                        {item.count}
-                                                                    </span>
-                                                                    <div
-                                                                        className="w-full max-w-[38px] rounded-t-lg overflow-hidden flex flex-col justify-end bg-slate-200/80 group-hover:ring-2 group-hover:ring-[#0B6B63]/40 transition-all"
-                                                                        style={{ height: `${totalH}%` }}
-                                                                    >
-                                                                        {item.fyExpired > 0 && (
-                                                                            <div className="w-full bg-slate-300 transition-all" style={{ height: `${100 - activePctInBar}%` }} />
-                                                                        )}
-                                                                        {item.fyActive > 0 && (
-                                                                            <div className="w-full bg-gradient-to-t from-[#0B6B63] to-teal-500 transition-all" style={{ height: `${activePctInBar}%` }} />
-                                                                        )}
-                                                                    </div>
-                                                                </button>
-                                                            );
-                                                        })}
+                                                    {/* Surrounding Coverage Telemetry */}
+                                                    <div className="w-full grid grid-cols-2 gap-3 mt-2 pt-2.5 border-t border-slate-100 text-center">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openFleetFiltered('All', 'Active')}
+                                                            className="text-left px-2 py-1 rounded-lg hover:bg-teal-50/60 transition-colors cursor-pointer"
+                                                        >
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className="w-2 h-2 rounded-full bg-[#0B6B63]" />
+                                                                <span className="text-[11px] font-mono font-semibold text-slate-800">{activeTotal} ACTIVE</span>
+                                                            </div>
+                                                            <span className="text-[9.5px] font-mono text-[#0B6B63] block mt-0.5">{activeCoveragePct}% ACTIVE COVERAGE</span>
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openFleetFiltered('All', 'Expired')}
+                                                            className="text-left px-2 py-1 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
+                                                        >
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className="w-2 h-2 rounded-full bg-slate-400" />
+                                                                <span className="text-[11px] font-mono font-semibold text-slate-700">{expiredTotal} EXPIRED</span>
+                                                            </div>
+                                                            <span className="text-[9.5px] font-mono text-slate-500 block mt-0.5">{expiredCoveragePct}% EXPIRED COVERAGE</span>
+                                                        </button>
                                                     </div>
-
-                                                    <div className="flex items-center justify-around gap-3 pt-1.5 px-2">
-                                                        {fyRows.map(item => {
-                                                            const shortLabel = item.fy === 'No Delivery Date' ? 'No Date' : item.fy.replace('FY 20', 'FY ');
-                                                            return (
-                                                                <div key={item.fy} className="flex-1 max-w-[74px] text-center">
-                                                                    <span className="text-[10.5px] font-medium text-slate-600 block truncate">{shortLabel}</span>
-                                                                    <span className="text-[9.5px] font-mono text-slate-400">{item.pct}%</span>
-                                                                </div>
-                                                            );
-                                                        })}
-                                                    </div>
-                                                </div>
-
-                                                {/* Right: Interactive FY Progress Rows */}
-                                                <div className="lg:col-span-7 flex flex-col justify-between gap-2">
-                                                    {fyRows.map(item => {
-                                                        const isNoDate = item.fy === 'No Delivery Date';
-                                                        const activeRatio = item.count > 0 ? Math.round((item.fyActive / item.count) * 100) : 0;
-                                                        return (
-                                                            <button
-                                                                key={item.fy}
-                                                                type="button"
-                                                                onClick={() => { setFleetFyFilter(item.fy); setActiveTab('trucks'); }}
-                                                                className="w-full text-left px-3.5 py-2.5 rounded-xl border border-slate-200/85 bg-white hover:border-[#0B6B63] hover:bg-teal-50/20 transition-all cursor-pointer group flex flex-col gap-1.5"
-                                                            >
-                                                                <div className="flex items-center justify-between gap-2 flex-wrap">
-                                                                    <div className="flex items-center gap-2 min-w-0">
-                                                                        <span className={`text-xs font-semibold ${isNoDate ? 'text-slate-600' : 'text-[#0B6B63]'}`}>
-                                                                            {item.fy}
-                                                                        </span>
-                                                                        <span className="text-[10.5px] text-slate-400 hidden sm:inline">
-                                                                            ({item.rangeLabel})
-                                                                        </span>
-                                                                        {item.yoyPct !== null && (
-                                                                            <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
-                                                                                item.yoyPct >= 0
-                                                                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
-                                                                                    : 'bg-amber-50 text-amber-700 border-amber-200/80'
-                                                                            }`}>
-                                                                                {item.yoyPct >= 0 ? `+${item.yoyPct}%` : `${item.yoyPct}%`} YoY
-                                                                            </span>
-                                                                        )}
-                                                                    </div>
-                                                                    <div className="flex items-center gap-2.5 shrink-0">
-                                                                        <span className="text-[10.5px] text-slate-500 font-mono">
-                                                                            <span className="text-emerald-700">{item.fyActive} Active</span>
-                                                                            {' · '}
-                                                                            <span className="text-slate-400">{item.fyExpired} Exp</span>
-                                                                        </span>
-                                                                        <span className="text-sm font-mono font-semibold text-slate-800">
-                                                                            {item.count}
-                                                                        </span>
-                                                                        <span className="text-[10.5px] font-medium text-slate-400 group-hover:text-[#0B6B63] transition-colors">
-                                                                            View →
-                                                                        </span>
-                                                                    </div>
-                                                                </div>
-
-                                                                {/* Dual-tone Progress Bar: Fleet Share & Active Coverage */}
-                                                                <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden flex">
-                                                                    <div
-                                                                        className="h-full bg-[#0B6B63] transition-all duration-500"
-                                                                        style={{ width: `${Math.round((item.pct * activeRatio) / 100)}%` }}
-                                                                        title={`Active Warranty: ${item.fyActive} units`}
-                                                                    />
-                                                                    <div
-                                                                        className="h-full bg-slate-300 transition-all duration-500"
-                                                                        style={{ width: `${Math.max(0, item.pct - Math.round((item.pct * activeRatio) / 100))}%` }}
-                                                                        title={`Post-Warranty: ${item.fyExpired} units`}
-                                                                    />
-                                                                </div>
-                                                            </button>
-                                                        );
-                                                    })}
                                                 </div>
                                             </div>
-                                        </div>
+
+                                            {/* 3. SECONDARY VISUALIZATION — DELIVERY MOMENTUM (Continuous Trend Line) */}
+                                            <div className="pt-4 border-t border-slate-100">
+                                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                                                    <div className="flex items-center gap-3 flex-wrap">
+                                                        <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                                                            DELIVERY MOMENTUM
+                                                        </span>
+                                                        {peakFy && (
+                                                            <span className="text-[10.5px] font-mono text-[#0B6B63]">
+                                                                Peak Delivery Year: <strong className="font-semibold">{peakFy.displayFy} ({peakFy.count} units)</strong>
+                                                            </span>
+                                                        )}
+                                                        {currentFyObj && (
+                                                            <span className="text-[10.5px] font-mono text-slate-500">
+                                                                · Current FY: <strong className="font-semibold text-slate-700">{currentFyObj.displayFy} (Year-to-Date)</strong>
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                                                        Continuous Delivery Volume Trend
+                                                    </span>
+                                                </div>
+
+                                                <svg viewBox={`0 0 ${trendW} ${trendH}`} className="w-full h-auto overflow-visible" role="img" aria-label="Delivery Momentum Trend">
+                                                    <defs>
+                                                        <linearGradient id="fwMomentumFill" x1="0%" y1="0%" x2="0%" y2="100%">
+                                                            <stop offset="0%" stopColor="#0B6B63" stopOpacity="0.14" />
+                                                            <stop offset="100%" stopColor="#0B6B63" stopOpacity="0.01" />
+                                                        </linearGradient>
+                                                    </defs>
+                                                    <line x1="60" y1="94" x2={trendW - 60} y2="94" stroke="#E2E8F0" strokeWidth="1" />
+                                                    {trendAreaPath && <path d={trendAreaPath} fill="url(#fwMomentumFill)" />}
+                                                    {trendLinePath && <path d={trendLinePath} fill="none" stroke="#0B6B63" strokeWidth="2.2" strokeLinecap="round" />}
+                                                    {trendPts.map(pt => (
+                                                        <g
+                                                            key={`trend-${pt.fy}`}
+                                                            className="cursor-pointer"
+                                                            onClick={() => openFleetFiltered(pt.fy, 'All')}
+                                                        >
+                                                            <line x1={pt.x} y1={pt.y} x2={pt.x} y2="94" stroke="#CBD5E1" strokeWidth="1" strokeDasharray="2 3" />
+                                                            <circle cx={pt.x} cy={pt.y} r="5" fill="#FFFFFF" stroke="#0B6B63" strokeWidth="2.2" />
+                                                            <text x={pt.x} y={pt.y - 12} textAnchor="middle" fontSize="11" fontWeight="600" fill="#0F172A" fontFamily="Geist Mono, monospace">
+                                                                {pt.count} units
+                                                                {pt.yoyFormatted ? ` (${pt.yoyFormatted} YoY)` : ''}
+                                                            </text>
+                                                            <text x={pt.x} y="109" textAnchor="middle" fontSize="10" fontWeight="500" fill="#475569" fontFamily="Inter, sans-serif">
+                                                                {pt.displayFy}{pt.isCurrentFy ? ' · Year-to-Date' : ''}
+                                                            </text>
+                                                        </g>
+                                                    ))}
+                                                </svg>
+                                            </div>
+                                        </section>
                                     );
                                 })()}
 
