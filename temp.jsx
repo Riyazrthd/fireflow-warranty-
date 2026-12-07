@@ -21145,7 +21145,9 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 const targetStatus = promptTargetStatus || 'Cost Center Created';
                 let updatePayload = { 
                     ...targetTruck, 
-                    costCenterNo: (promptCostCenterNo || '').trim().toUpperCase(), 
+                    costCenterNo: (promptCostCenterNo || '').trim().toUpperCase(),
+                    ocNo: (promptOcNo || '').trim().toUpperCase() || targetTruck.ocNo || null,
+                    ocDate: promptOcDate || targetTruck.ocDate || null,
                     costCenterStatus: targetStatus 
                 };
 
@@ -21176,7 +21178,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 } catch(err) {
                     console.error('Failed to persist cost center to Supabase:', err);
                 }
-            }, [ccOcPromptTruck, promptTargetStatus, promptCostCenterNo, selectedDrawerTruck]);
+            }, [ccOcPromptTruck, promptTargetStatus, promptCostCenterNo, promptOcNo, promptOcDate, selectedDrawerTruck]);
 
             const handleGeneratePoAtGlance = useCallback((truck) => {
                 if (!truck) return;
@@ -26752,8 +26754,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     ['Site Officer / Contact Person', siteOfficer],
                                     ['Site Contact Phone', sitePhone],
                                     ['Site Contact Email', siteEmail],
-                                    ['Cost Center Number', t.costCenterNo || 'Pending Creation'],
-                                    ['Cost Center Status', t.costCenterStatus || 'Not Generated'],
+                                    ['COST CENTER NUMBER', (t.costCenterNo || 'PENDING CREATION').toUpperCase()],
+                                    ['COST CENTER STATUS', (t.costCenterStatus || 'NOT GENERATED').toUpperCase()],
                                     [''],
                                     ['SECTION 2: PROCUREMENT & COMMERCIAL ORDERS'],
                                     ['Purchase Order (PO) Number', (t.poNo || 'N/A').toUpperCase()],
@@ -27046,8 +27048,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                             ['Unit / Plant Site', siteAddress],
                                             ['Site Officer', siteOfficer],
                                             ['Contact', siteContact],
-                                            ['Cost Center', t.costCenterNo || 'Pending Creation'],
-                                            ['CC Status', t.costCenterStatus || 'Not Generated']
+                                            ['COST CENTER', (t.costCenterNo || 'PENDING CREATION').toUpperCase()],
+                                            ['CC STATUS', (t.costCenterStatus || 'NOT GENERATED').toUpperCase()]
                                         ], col1X, 47, colW);
 
                                         const y2End = drawSectionTable('02 // PROCUREMENT & COMMERCIAL', [
@@ -27150,7 +27152,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 <div class="row"><span class="label">Unit / Plant Site:</span><span class="val">${siteAddress}</span></div>
                 <div class="row"><span class="label">Site Officer:</span><span class="val">${siteOfficer}</span></div>
                 <div class="row"><span class="label">Site Contact:</span><span class="val">${siteContact}</span></div>
-                <div class="row"><span class="label">Cost Center:</span><span class="val">${t.costCenterNo || 'Pending Creation'}</span></div>
+                <div class="row"><span class="label">COST CENTER:</span><span class="val">${(t.costCenterNo || 'PENDING CREATION').toUpperCase()}</span></div>
             </div>
             <div class="card">
                 <div class="card-title">03 // Vehicle &amp; Pump Engineering</div>
@@ -28069,12 +28071,12 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                                 <span className="font-mono text-slate-700 text-right">{[sitePhone, siteEmail].filter(Boolean).join(' / ') || 'N/A'}</span>
                                                                             </div>
                                                                             <div className="flex justify-between gap-2 pt-1 border-t border-slate-100">
-                                                                                <span className="text-slate-400">Cost Center (CC)</span>
-                                                                                <span className="font-mono font-bold text-slate-800 text-right">{t.costCenterNo || 'Pending Creation'}</span>
+                                                                                <span className="text-slate-400">COST CENTER (CC)</span>
+                                                                                <span className="font-mono font-bold text-slate-800 text-right uppercase">{(t.costCenterNo || 'PENDING CREATION').toUpperCase()}</span>
                                                                             </div>
                                                                             <div className="flex justify-between gap-2">
-                                                                                <span className="text-slate-400">CC Status</span>
-                                                                                <span className="font-mono text-slate-600 text-right">{t.costCenterStatus || 'Not Generated'}</span>
+                                                                                <span className="text-slate-400">CC STATUS</span>
+                                                                                <span className="font-mono text-slate-600 text-right uppercase">{(t.costCenterStatus || 'NOT GENERATED').toUpperCase()}</span>
                                                                             </div>
                                                                         </div>
                                                                     );
@@ -28096,14 +28098,23 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                         <span className="text-slate-400">PO Date</span>
                                                                         <span className="font-mono text-slate-700 text-right">{t.poDate ? formatDate(t.poDate) : 'Not Set'}</span>
                                                                     </div>
-                                                                    <div className="flex justify-between gap-2">
-                                                                        <span className="text-slate-400">ORDER CONFIRMATION (OC)</span>
-                                                                        <span className="font-mono font-bold text-slate-800 text-right uppercase">{(t.ocNo || t.oc_no || 'N/A').toUpperCase()}</span>
-                                                                    </div>
-                                                                    <div className="flex justify-between gap-2">
-                                                                        <span className="text-slate-400">OC DATE</span>
-                                                                        <span className="font-mono text-slate-700 text-right uppercase">{(t.ocDate || t.oc_date) ? formatDate(t.ocDate || t.oc_date).toUpperCase() : 'NOT SET'}</span>
-                                                                    </div>
+                                                                    {(() => {
+                                                                        const subMatch = (deliverySubmissions || []).find(s => (s.poNo || '').trim().toUpperCase() === (t.poNo || '').trim().toUpperCase());
+                                                                        const ocNoVal = (t.ocNo || t.oc_no || subMatch?.ocNo || subMatch?.oc_no || '').toString().trim().toUpperCase();
+                                                                        const ocDateVal = t.ocDate || t.oc_date || subMatch?.ocDate || subMatch?.oc_date || '';
+                                                                        return (
+                                                                            <>
+                                                                                <div className="flex justify-between gap-2">
+                                                                                    <span className="text-slate-400">ORDER CONFIRMATION (OC)</span>
+                                                                                    <span className="font-mono font-bold text-slate-800 text-right uppercase">{ocNoVal || 'N/A'}</span>
+                                                                                </div>
+                                                                                <div className="flex justify-between gap-2">
+                                                                                    <span className="text-slate-400">OC DATE</span>
+                                                                                    <span className="font-mono text-slate-700 text-right uppercase">{ocDateVal ? formatDate(ocDateVal).toUpperCase() : 'NOT SET'}</span>
+                                                                                </div>
+                                                                            </>
+                                                                        );
+                                                                    })()}
                                                                     <div className="flex justify-between gap-2 pt-1 border-t border-slate-100">
                                                                         <span className="text-slate-400">Commissioning / Delivery</span>
                                                                         <span className="font-mono font-bold text-slate-800 text-right">{t.deliveryDate ? formatDate(t.deliveryDate) : 'Not Set'}</span>
@@ -29893,6 +29904,32 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     <p className="text-[9px] font-bold text-slate-400">Enter the Tally Cost Center reference assigned by Accounts.</p>
                                 </div>
 
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div className="space-y-1.5">
+                                        <label className="text-[10px] font-black text-slate-700 uppercase tracking-wider block">
+                                            OC Number
+                                        </label>
+                                        <input 
+                                            type="text" 
+                                            placeholder="e.g. OC-2026-001" 
+                                            value={promptOcNo} 
+                                            onChange={e => setPromptOcNo(e.target.value.toUpperCase())}  
+                                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-900 outline-none focus:ring-2 focus:ring-[#0B6B63] uppercase tracking-wide"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label className="text-[10px] font-black text-slate-700 uppercase tracking-wider block">
+                                            OC Date
+                                        </label>
+                                        <input 
+                                            type="date" 
+                                            value={promptOcDate || ''} 
+                                            onChange={e => setPromptOcDate(e.target.value)}  
+                                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-[#0B6B63]"
+                                        />
+                                    </div>
+                                </div>
+
                                 <div className="flex gap-2 pt-2">
                                     <button 
                                         type="button" 
@@ -30104,6 +30141,10 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     <Input label="PO / WO Number *" value={newTrk.poNo || ''} onChange={v=>setNewTrk({...newTrk,poNo:v})} required/>
                                     <Input label={editingTruck ? "PO Date" : "PO Date *"} type="date" value={newTrk.poDate || ''} onChange={v=>setNewTrk({...newTrk,poDate:v})} required={!editingTruck}/>
                                     <Input label="Tender Type *" value={newTrk.tenderType || ''} onChange={v=>setNewTrk({...newTrk,tenderType:v})} required/>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <Input label="OC Number" placeholder="e.g. OC-2026-001" value={newTrk.ocNo || ''} onChange={v=>setNewTrk({...newTrk,ocNo:String(v || '').toUpperCase()})}/>
+                                    <Input label="OC Date" type="date" value={newTrk.ocDate || ''} onChange={v=>setNewTrk({...newTrk,ocDate:v})}/>
                                 </div>
                                 <div className="grid grid-cols-2 gap-4"><Input label={editingTruck ? "Pump Make" : "Pump Make *"} value={newTrk.pumpMake || ''} onChange={v=>setNewTrk({...newTrk,pumpMake:v})} required={!editingTruck}/><Input label="Pump Serial No" value={newTrk.pumpSrNo || ''} onChange={v=>setNewTrk({...newTrk,pumpSrNo:v})}/></div>
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
