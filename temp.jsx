@@ -25485,7 +25485,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     );
                                 })()}
 
-                                {/* ═══ ENTERPRISE COMPACT KPI GRID (Matching Reference) ═══ */}
+                                {/* ═══ MODERN HIGH-TECH OPERATIONS & SLA TELEMETRY PANELS (NO CSAT) ═══ */}
                                 {(() => {
                                     const openCount = complaints.filter(c => c.status === 'Open').length;
                                     const resolvedCount = complaints.filter(c => c.status === 'Resolved').length;
@@ -25496,129 +25496,229 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         return calculateLifeCount(c.dateReceived) > 15 || !!c.delayReason;
                                     }).length;
                                     const resRate = complaints.length > 0 ? Math.round((resolvedCount / complaints.length) * 100) : 89;
-                                    const avgResTime = complaints.filter(c => c.status === 'Resolved').length > 0 
+                                    const avgResTime = complaints.filter(c => c.status === 'Resolved').length > 0
                                         ? (complaints.filter(c => c.status === 'Resolved').reduce((acc, c) => {
                                             const resolvedDate = c.resolvedAt || c.closedDate || c.dateReceived;
                                             const diff = (new Date(resolvedDate) - new Date(c.dateReceived)) / (1000 * 60 * 60 * 24);
                                             return acc + Math.max(1, diff);
                                         }, 0) / complaints.filter(c => c.status === 'Resolved').length).toFixed(1)
                                         : '27.4';
-                                    const csat = feedbacks.length > 0 ? (feedbacks.reduce((acc, f) => acc + f.rating, 0) / feedbacks.length).toFixed(1) : '4.8';
+                                    const openCapasCount = capas.filter(c => c.status !== 'Closed').length;
+
+                                    const totalFleetCnt = Math.max(1, trucks.length);
+                                    const livePct = Math.round((activeUnits.length / totalFleetCnt) * 100);
+                                    const expSoonPct = Math.round((expiringSoon.length / totalFleetCnt) * 100);
+
+                                    const totalComplaintsCnt = Math.max(1, unassignedCount + inProgressCount + resolvedCount);
+                                    const uSegW = (unassignedCount / totalComplaintsCnt) * 100;
+                                    const pSegW = (inProgressCount / totalComplaintsCnt) * 100;
+                                    const rSegW = (resolvedCount / totalComplaintsCnt) * 100;
+
+                                    const slaR = 30;
+                                    const slaCirc = 2 * Math.PI * slaR;
+                                    const slaDash = (resRate / 100) * slaCirc;
 
                                     return (
-                                        <div className="space-y-2">
-                                            {/* Row 1: Operations & Queue KPIs */}
-                                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                                                <KpiCard
-                                                    label="ACTIVE FLEET"
-                                                    value={trucks.length}
-                                                    subText={`+${trucks.length} Active Vehicles`}
-                                                    dotColor="bg-slate-900"
-                                                    valueColor="text-slate-900"
-                                                    subColor="text-emerald-600"
-                                                    onClick={() => setActiveTab('trucks')}
-                                                />
-                                                <KpiCard
-                                                    label="LIVE WARRANTY"
-                                                    value={activeUnits.length}
-                                                    subText="Active Coverage"
-                                                    dotColor="bg-teal-500"
-                                                    valueColor="text-slate-900"
-                                                    subColor="text-slate-500"
-                                                    onClick={() => setActiveTab('trucks')}
-                                                />
-                                                <KpiCard
-                                                    label="EXPIRING 30D"
-                                                    value={expiringSoon.length}
-                                                    subText="Renewal Action"
-                                                    dotColor="bg-amber-500"
-                                                    valueColor="text-slate-900"
-                                                    subColor="text-slate-500"
-                                                    onClick={() => setActiveTab('trucks')}
-                                                />
-                                                <KpiCard
-                                                    label="OVERDUE >15D"
-                                                    value={overdueCount}
-                                                    subText={`${overdueCount} Delayed Tickets`}
-                                                    dotColor="bg-rose-500"
-                                                    valueColor="text-rose-600"
-                                                    subColor="text-rose-600"
-                                                    onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
-                                                />
-                                                <KpiCard
-                                                    label="UNASSIGNED"
-                                                    value={unassignedCount}
-                                                    subText="Needs Manpower"
-                                                    dotColor="bg-purple-500"
-                                                    valueColor="text-slate-900"
-                                                    subColor="text-indigo-600"
-                                                    onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
-                                                />
-                                                <KpiCard
-                                                    label="IN PROGRESS"
-                                                    value={inProgressCount}
-                                                    subText="Active Site Work"
-                                                    dotColor="bg-blue-500"
-                                                    valueColor="text-blue-600"
-                                                    subColor="text-sky-600"
-                                                    onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
-                                                />
+                                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 select-none">
+                                            {/* PANEL 1: FLEET & WARRANTY PULSE */}
+                                            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-4 flex flex-col justify-between gap-3">
+                                                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="w-1.5 h-4 rounded-full bg-[#0B6B63]" />
+                                                        <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-slate-700 font-heading">
+                                                            Fleet &amp; Client Pulse
+                                                        </span>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setFleetWarrantyFilter('All'); setFleetFyFilter('All'); setActiveTab('trucks'); }}
+                                                        className="text-[10.5px] font-mono text-[#0B6B63] hover:underline cursor-pointer"
+                                                    >
+                                                        {trucks.length} Units →
+                                                    </button>
+                                                </div>
+
+                                                {/* SVG Coverage Spectrum Bar */}
+                                                <div className="space-y-1.5">
+                                                    <div className="flex items-baseline justify-between">
+                                                        <span className="text-xl font-semibold font-mono text-slate-900">{trucks.length} <span className="text-[10.5px] font-normal text-slate-400">Active Fleet</span></span>
+                                                        <span className="text-[10.5px] font-mono text-[#0B6B63] font-medium">{livePct}% Live OEM</span>
+                                                    </div>
+                                                    <svg viewBox="0 0 300 10" className="w-full h-2.5 overflow-visible" role="img" aria-label="Fleet Warranty Spectrum">
+                                                        <rect x="0" y="2" width="300" height="6" rx="3" fill="#F1F5F9" />
+                                                        <rect x="0" y="2" width={Math.max(4, (livePct / 100) * 300)} height="6" rx="3" fill="#0B6B63" />
+                                                        {expiringSoon.length > 0 && (
+                                                            <rect x={Math.max(0, ((livePct - expSoonPct) / 100) * 300)} y="2" width={Math.max(6, (expSoonPct / 100) * 300)} height="6" rx="2" fill="#F59E0B" />
+                                                        )}
+                                                    </svg>
+                                                </div>
+
+                                                {/* 4 Interactive Sub-Metrics */}
+                                                <div className="grid grid-cols-2 gap-2 pt-1">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setFleetWarrantyFilter('Active'); setActiveTab('trucks'); }}
+                                                        className="text-left px-2.5 py-1.5 rounded-lg bg-slate-50/80 hover:bg-teal-50/70 border border-slate-100 hover:border-teal-200 transition-colors cursor-pointer"
+                                                    >
+                                                        <span className="text-[9.5px] font-mono uppercase text-slate-400 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-[#0B6B63]" />Live Warranty</span>
+                                                        <span className="text-sm font-semibold font-mono text-slate-900 block">{activeUnits.length}</span>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setFleetWarrantyFilter('Expiring'); setActiveTab('trucks'); }}
+                                                        className="text-left px-2.5 py-1.5 rounded-lg bg-slate-50/80 hover:bg-amber-50/70 border border-slate-100 hover:border-amber-200 transition-colors cursor-pointer"
+                                                    >
+                                                        <span className="text-[9.5px] font-mono uppercase text-slate-400 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-amber-500" />Expiring ≤30d</span>
+                                                        <span className="text-sm font-semibold font-mono text-amber-700 block">{expiringSoon.length}</span>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setActiveTab('customers')}
+                                                        className="col-span-2 flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50/80 hover:bg-slate-100/80 border border-slate-100 transition-colors cursor-pointer"
+                                                    >
+                                                        <span className="text-[10px] font-mono uppercase text-slate-500 flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-slate-700" />Client Accounts</span>
+                                                        <span className="text-sm font-semibold font-mono text-slate-900">{customers.length} Portfolios →</span>
+                                                    </button>
+                                                </div>
                                             </div>
 
-                                            {/* Row 2: Resolution & Financials/Quality Performance */}
-                                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                                                <KpiCard
-                                                    label="RESOLVED"
-                                                    value={resolvedCount}
-                                                    subText="Completed Fixes"
-                                                    dotColor="bg-emerald-500"
-                                                    valueColor="text-emerald-600"
-                                                    subColor="text-slate-500"
-                                                    onClick={() => { setActiveTab('complaints'); setCompStatus('Resolved'); }}
-                                                />
-                                                <KpiCard
-                                                    label="RESOLUTION RATE"
-                                                    value={`${resRate}%`}
-                                                    subText="SLA Compliance"
-                                                    dotColor="bg-emerald-500"
-                                                    valueColor="text-emerald-600"
-                                                    subColor="text-emerald-700"
-                                                />
-                                                <KpiCard
-                                                    label="AVG RESOLUTION"
-                                                    value={`${avgResTime}d`}
-                                                    subText="Turnaround Time"
-                                                    dotColor="bg-rose-500"
-                                                    valueColor="text-rose-600"
-                                                    subColor="text-slate-500"
-                                                />
-                                                <KpiCard
-                                                    label="CSAT RATING"
-                                                    value={`${csat}★`}
-                                                    subText="Customer Feedback"
-                                                    dotColor="bg-teal-500"
-                                                    valueColor="text-slate-900"
-                                                    subColor="text-slate-500"
-                                                    onClick={() => setActiveTab('feedback')}
-                                                />
-                                                <KpiCard
-                                                    label="CAPA QUALITY"
-                                                    value={capas.length}
-                                                    subText={`${capas.filter(c=>c.status!=='Closed').length} In-Progress`}
-                                                    dotColor="bg-purple-500"
-                                                    valueColor="text-slate-900"
-                                                    subColor="text-indigo-600"
+                                            {/* PANEL 2: SERVICE QUEUE PIPELINE */}
+                                            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-4 flex flex-col justify-between gap-3">
+                                                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="w-1.5 h-4 rounded-full bg-indigo-500" />
+                                                        <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-slate-700 font-heading">
+                                                            Service Queue Pipeline
+                                                        </span>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
+                                                        className="text-[10.5px] font-mono text-indigo-600 hover:underline cursor-pointer"
+                                                    >
+                                                        {openCount} Open →
+                                                    </button>
+                                                </div>
+
+                                                {/* SVG Multi-Stage Pipeline Bar */}
+                                                <div className="space-y-1.5">
+                                                    <div className="flex items-baseline justify-between">
+                                                        <span className="text-xl font-semibold font-mono text-slate-900">{resolvedCount} <span className="text-[10.5px] font-normal text-slate-400">Resolved</span></span>
+                                                        {overdueCount > 0 && (
+                                                            <span className="text-[10.5px] font-mono text-rose-600 font-medium">{overdueCount} Overdue &gt;15d</span>
+                                                        )}
+                                                    </div>
+                                                    <svg viewBox="0 0 300 10" className="w-full h-2.5 overflow-visible" role="img" aria-label="Service Queue Distribution">
+                                                        <rect x="0" y="2" width="300" height="6" rx="3" fill="#F1F5F9" />
+                                                        <rect x="0" y="2" width={(rSegW / 100) * 300} height="6" rx="3" fill="#10B981" />
+                                                        {inProgressCount > 0 && (
+                                                            <rect x={(rSegW / 100) * 300} y="2" width={Math.max(4, (pSegW / 100) * 300)} height="6" fill="#3B82F6" />
+                                                        )}
+                                                        {unassignedCount > 0 && (
+                                                            <rect x={((rSegW + pSegW) / 100) * 300} y="2" width={Math.max(6, (uSegW / 100) * 300)} height="6" rx="2" fill="#8B5CF6" />
+                                                        )}
+                                                    </svg>
+                                                </div>
+
+                                                {/* 4 Interactive Queue Nodes */}
+                                                <div className="grid grid-cols-2 gap-2 pt-1">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
+                                                        className="text-left px-2.5 py-1.5 rounded-lg bg-slate-50/80 hover:bg-rose-50/70 border border-slate-100 hover:border-rose-200 transition-colors cursor-pointer"
+                                                    >
+                                                        <span className="text-[9.5px] font-mono uppercase text-slate-400 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-rose-500" />Overdue &gt;15d</span>
+                                                        <span className="text-sm font-semibold font-mono text-rose-600 block">{overdueCount}</span>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
+                                                        className="text-left px-2.5 py-1.5 rounded-lg bg-slate-50/80 hover:bg-purple-50/70 border border-slate-100 hover:border-purple-200 transition-colors cursor-pointer"
+                                                    >
+                                                        <span className="text-[9.5px] font-mono uppercase text-slate-400 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-purple-500" />Unassigned</span>
+                                                        <span className="text-sm font-semibold font-mono text-slate-900 block">{unassignedCount}</span>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
+                                                        className="text-left px-2.5 py-1.5 rounded-lg bg-slate-50/80 hover:bg-blue-50/70 border border-slate-100 hover:border-blue-200 transition-colors cursor-pointer"
+                                                    >
+                                                        <span className="text-[9.5px] font-mono uppercase text-slate-400 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-blue-500" />In Progress</span>
+                                                        <span className="text-sm font-semibold font-mono text-blue-600 block">{inProgressCount}</span>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setActiveTab('complaints'); setCompStatus('Resolved'); }}
+                                                        className="text-left px-2.5 py-1.5 rounded-lg bg-slate-50/80 hover:bg-emerald-50/70 border border-slate-100 hover:border-emerald-200 transition-colors cursor-pointer"
+                                                    >
+                                                        <span className="text-[9.5px] font-mono uppercase text-slate-400 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />Resolved</span>
+                                                        <span className="text-sm font-semibold font-mono text-emerald-600 block">{resolvedCount}</span>
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            {/* PANEL 3: SLA RESOLUTION & CAPA QUALITY (NO CSAT) */}
+                                            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-4 flex flex-col justify-between gap-3">
+                                                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="w-1.5 h-4 rounded-full bg-emerald-500" />
+                                                        <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-slate-700 font-heading">
+                                                            SLA &amp; CAPA Quality
+                                                        </span>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setActiveTab('capa')}
+                                                        className="text-[10.5px] font-mono text-purple-700 hover:underline cursor-pointer"
+                                                    >
+                                                        CAPA Hub →
+                                                    </button>
+                                                </div>
+
+                                                {/* SVG Radial SLA Gauge + Key Metrics */}
+                                                <div className="flex items-center gap-4 py-1">
+                                                    <div className="relative w-20 h-20 shrink-0 flex items-center justify-center">
+                                                        <svg viewBox="0 0 80 80" className="w-full h-full -rotate-90" role="img" aria-label="SLA Resolution Rate Gauge">
+                                                            <circle cx="40" cy="40" r={slaR} fill="none" stroke="#F1F5F9" strokeWidth="7" />
+                                                            <circle
+                                                                cx="40"
+                                                                cy="40"
+                                                                r={slaR}
+                                                                fill="none"
+                                                                stroke="#0B6B63"
+                                                                strokeWidth="7"
+                                                                strokeLinecap="round"
+                                                                strokeDasharray={`${slaDash} ${slaCirc}`}
+                                                            />
+                                                        </svg>
+                                                        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                                                            <span className="text-sm font-semibold font-mono text-slate-900 leading-none">{resRate}%</span>
+                                                            <span className="text-[8px] font-mono uppercase text-slate-400 mt-0.5">SLA</span>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="flex-1 min-w-0 space-y-2">
+                                                        <div>
+                                                            <span className="text-[9.5px] font-mono uppercase text-slate-400 block">Resolution Rate</span>
+                                                            <span className="text-sm font-semibold font-mono text-emerald-700">{resRate}% SLA Compliance</span>
+                                                        </div>
+                                                        <div className="pt-1.5 border-t border-slate-100">
+                                                            <span className="text-[9.5px] font-mono uppercase text-slate-400 block">Avg Resolution Turnaround</span>
+                                                            <span className="text-sm font-semibold font-mono text-rose-600">{avgResTime}d</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <button
+                                                    type="button"
                                                     onClick={() => setActiveTab('capa')}
-                                                />
-                                                <KpiCard
-                                                    label="CLIENT ACCOUNTS"
-                                                    value={customers.length}
-                                                    subText="Enterprise Portfolios"
-                                                    dotColor="bg-slate-700"
-                                                    valueColor="text-slate-900"
-                                                    subColor="text-slate-500"
-                                                    onClick={() => setActiveTab('customers')}
-                                                />
+                                                    className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-slate-50/80 hover:bg-purple-50/70 border border-slate-100 hover:border-purple-200 transition-colors cursor-pointer"
+                                                >
+                                                    <span className="text-[10px] font-mono uppercase text-slate-500 flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-purple-500" />CAPA Quality</span>
+                                                    <span className="text-xs font-semibold font-mono text-slate-900">
+                                                        {capas.length} Total · <span className="text-purple-700">{openCapasCount} In-Progress</span>
+                                                    </span>
+                                                </button>
                                             </div>
                                         </div>
                                     );
