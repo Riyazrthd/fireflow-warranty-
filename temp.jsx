@@ -5575,13 +5575,20 @@ const { useState, useEffect, useMemo, useRef, useCallback } = React;
 
         // ── AI-Powered Technical Translation (English <-> Hindi <-> Gujarati) ──
         // Uses Gemini 2.0 Flash if API key is configured, otherwise uses smart GTX + fire-engineering term normalization.
+        const getFireflowGeminiKey = () => {
+            try {
+                const stored = localStorage.getItem('fireflow_gemini_api_key');
+                if (stored && stored.trim()) return stored.trim();
+            } catch(e) {}
+            return '';
+        };
+
         const translateTrainingQuestionAI = async ({ question = '', details = '', moduleName = '' }) => {
             const qText = (question || '').trim();
             const dText = (details || '').trim();
             if (!qText && !dText) return { question: qText, details: dText, questionHi: '', detailsHi: '', questionGu: '', detailsGu: '', engine: 'none' };
 
-            let apiKey = '';
-            try { apiKey = localStorage.getItem('fireflow_gemini_api_key') || ''; } catch(e) {}
+            const apiKey = getFireflowGeminiKey();
 
             if (apiKey) {
                 try {
@@ -19173,11 +19180,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
             const [extractedSummary, setExtractedSummary] = useState(null);
             const [showPasteModal, setShowPasteModal] = useState(false);
             const [pasteText, setPasteText] = useState('');
-            const [geminiApiKey, setGeminiApiKey] = useState(() => {
-                try { return localStorage.getItem('fireflow_gemini_api_key') || ''; } catch(e) { return ''; }
-            });
-            const [showAiKeyModal, setShowAiKeyModal] = useState(false);
-            const [aiKeyInput, setAiKeyInput] = useState('');
+            const [geminiApiKey] = useState(() => getFireflowGeminiKey());
 
             const processDocumentText = (rawText, docLabel = 'Document', docSlot = 'auto', preExtracted = null) => {
                 if (!rawText || !rawText.trim()) return;
@@ -19273,7 +19276,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     let extracted = null;
                     if (geminiApiKey) {
                         try {
-                            setExtractingMsg(`Reasoning with Gemini 2.0 AI...`);
+                            setExtractingMsg(`Analyzing document...`);
                             extracted = await callGeminiDocumentAI(rawText, geminiApiKey);
                         } catch(geminiErr) {
                             console.warn('Gemini AI error, using Cognitive Engine fallback:', geminiErr);
@@ -19525,15 +19528,6 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         </div>
 
                                         <div className="flex items-center gap-2">
-                                            <button
-                                                type="button"
-                                                onClick={() => { setAiKeyInput(geminiApiKey); setShowAiKeyModal(true); }}
-                                                className={`h-7 px-2.5 rounded-md text-[11px] font-medium border transition-colors flex items-center gap-1.5 cursor-pointer ${geminiApiKey ? 'bg-indigo-50 border-indigo-300 text-indigo-700 hover:bg-indigo-100' : 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200'}`}
-                                                title="Configure Gemini Cloud AI or use built-in Cognitive AI"
-                                            >
-                                                <span>{geminiApiKey ? '✨' : '🧠'}</span>
-                                                <span>{geminiApiKey ? 'Gemini 2.0 AI' : 'AI: Cognitive'}</span>
-                                            </button>
                                             <button
                                                 type="button"
                                                 onClick={() => setShowPasteModal(true)}
@@ -20081,88 +20075,6 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     </div>
                                 </div>
                             </form>
-                        )}
-                        {showAiKeyModal && (
-                            <div className="fixed inset-0 z-[10001] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-                                <div className="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-md w-full p-4 space-y-3">
-                                    <div className="flex justify-between items-center border-b border-slate-100 pb-2">
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-xl">🤖</span>
-                                            <div>
-                                                <h4 className="text-xs font-semibold text-slate-900 uppercase">AI Document Intelligence Settings</h4>
-                                                <p className="text-[10.5px] text-slate-500">Google Gemini Multimodal AI &amp; Cognitive Reasoner</p>
-                                            </div>
-                                        </div>
-                                        <button type="button" onClick={() => setShowAiKeyModal(false)} className="text-slate-400 hover:text-slate-600 text-sm">✕</button>
-                                    </div>
-                                    <div className="space-y-2 text-xs text-slate-600">
-                                        <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200 space-y-1 text-[11px]">
-                                            <div className="font-medium text-slate-800 flex items-center gap-1.5">
-                                                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                                                <span>Built-in Cognitive AI Engine (Default - Free &amp; Offline)</span>
-                                            </div>
-                                            <p className="text-slate-500 text-[10.5px]">
-                                                Specialized fire tender semantic reasoning for Indian client POs, standard cards, and insurance certificates without any API key.
-                                            </p>
-                                        </div>
-                                        <div className="space-y-1">
-                                            <label className="text-[11px] font-medium text-slate-700 flex items-center justify-between">
-                                                <span>Optional: Google Gemini API Key</span>
-                                                <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="text-teal-600 hover:underline text-[10px]">Get Free API Key ↗</a>
-                                            </label>
-                                            <input
-                                                type="password"
-                                                value={aiKeyInput}
-                                                onChange={e => setAiKeyInput(e.target.value)}
-                                                placeholder="Paste AI Studio API key (AIzaSy...)"
-                                                className="w-full text-xs font-mono p-2 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-[#0B6B63] focus:bg-white"
-                                            />
-                                            <p className="text-[10px] text-slate-400">Enables Gemini 2.0 Flash multimodal vision for non-standard or scanned client layouts.</p>
-                                        </div>
-                                    </div>
-                                    <div className="flex justify-between items-center pt-2 border-t border-slate-100">
-                                        {geminiApiKey ? (
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    localStorage.removeItem('fireflow_gemini_api_key');
-                                                    setGeminiApiKey('');
-                                                    setAiKeyInput('');
-                                                    alert('Gemini key removed. Reverted to built-in Cognitive AI.');
-                                                    setShowAiKeyModal(false);
-                                                }}
-                                                className="text-rose-600 hover:text-rose-700 text-xs font-medium cursor-pointer"
-                                            >
-                                                Clear Key
-                                            </button>
-                                        ) : <div></div>}
-                                        <div className="flex gap-2">
-                                            <button
-                                                type="button"
-                                                onClick={() => setShowAiKeyModal(false)}
-                                                className="h-7.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs rounded-md cursor-pointer"
-                                            >
-                                                Cancel
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    const cleanKey = aiKeyInput.trim();
-                                                    if (cleanKey) {
-                                                        localStorage.setItem('fireflow_gemini_api_key', cleanKey);
-                                                        setGeminiApiKey(cleanKey);
-                                                        alert('Gemini 2.0 Flash AI successfully enabled!');
-                                                    }
-                                                    setShowAiKeyModal(false);
-                                                }}
-                                                className="h-7.5 px-4 bg-[#0B6B63] hover:bg-[#09544E] text-white text-xs font-medium rounded-md shadow-2xs cursor-pointer"
-                                            >
-                                                Save Settings
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
                         )}
                         {showPasteModal && (
                             <div className="fixed inset-0 z-[10000] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
