@@ -5465,57 +5465,113 @@ const { useState, useEffect, useMemo, useRef, useCallback } = React;
                 id: 'Q_1',
                 category: 'Chassis & Driveline',
                 question: 'Chassis Pre-Drive Orientation & Pneumatic Air Brake Buildup Test',
-                details: 'Pre-drive checks, air brake pressure charging time, ABS indicator, and steering clearance.'
+                details: 'Pre-drive checks, air brake pressure charging time, ABS indicator, and steering clearance.',
+                questionHi: 'चेसिस प्री-ड्राइव ओरिएंटेशन और न्यूमैटिक एयर ब्रेक प्रेशर बिल्डअप टेस्ट',
+                detailsHi: 'प्री-ड्राइव जांच, एयर ब्रेक प्रेशर चार्जिंग समय, ABS इंडिकेटर और स्टीयरिंग क्लीयरेंस।',
+                questionGu: 'ચેસીસ પ્રી-ડ્રાઈવ ઓરિએન્ટેશન અને ન્યુમેટિક એર બ્રેક પ્રેશર બિલ્ડઅપ ટેસ્ટ',
+                detailsGu: 'પ્રી-ડ્રાઈવ તપાસ, એર બ્રેક પ્રેશર ચાર્જિંગ સમય, ABS ઈન્ડિકેટર અને સ્ટીયરિંગ ક્લિયરન્સ.'
             },
             {
                 id: 'Q_2',
                 category: 'PTO & Transmission',
                 question: 'Pneumatic PTO Engagement & Safety Interlock Verification',
-                details: 'Neutral interlock, parking brake interlock, PTO engagement indicator lamp, and emergency override.'
+                details: 'Neutral interlock, parking brake interlock, PTO engagement indicator lamp, and emergency override.',
+                questionHi: 'न्यूमैटिक PTO एंगेजमेंट और सेफ्टी इंटरलॉक सत्यापन',
+                detailsHi: 'न्यूट्रल इंटरलॉक, पार्किंग ब्रेक इंटरलॉक, PTO इंडिकेटर लैंप और इमरजेंसी ओवरराइड।',
+                questionGu: 'ન્યુમેટિક PTO એન્ગેજમેન્ટ અને સેફ્ટી ઈન્ટરલોક ચકાસણી',
+                detailsGu: 'ન્યુટ્રલ ઈન્ટરલોક, પાર્કિંગ બ્રેક ઈન્ટરલોક, PTO ઈન્ડિકેટર લેમ્પ અને ઈમરજન્સી ઓવરરાઈડ.'
             },
             {
                 id: 'Q_3',
                 category: 'Fire Pump Operations',
                 question: 'Centrifugal Fire Pump Stationary Pumping & RPM Governor Acceleration',
-                details: 'Rated speed discharge test, engine speed governor response, pressure gauge calibration.'
+                details: 'Rated speed discharge test, engine speed governor response, pressure gauge calibration.',
+                questionHi: 'सेंट्रीफ्यूगल फायर पंप स्टेशनरी पंपिंग और RPM गवर्नर एक्सेलेरेशन',
+                detailsHi: 'रेटेड स्पीड डिस्चार्ज टेस्ट, इंजन स्पीड गवर्नर रिस्पॉन्स और प्रेशर गेज कैलिब्रेशन।',
+                questionGu: 'સેન્ટ્રીફ્યુગલ ફાયર પંપ સ્ટેશનરી પમ્પિંગ અને RPM ગવર્નર એક્સેલરેશન',
+                detailsGu: 'રેટેડ સ્પીડ ડિસ્ચાર્જ ટેસ્ટ, એન્જિન સ્પીડ ગવર્નર રિસ્પોન્સ અને પ્રેશર ગેજ કેલિબ્રેશન.'
             },
             {
                 id: 'Q_4',
                 category: 'Priming & Suction',
                 question: 'Suction Lift & Deep Water Priming Test (Vacuum Pull Time)',
-                details: 'Vacuum build-up within 25-30s from open reservoir/hydrant, primer automatic disengagement.'
+                details: 'Vacuum build-up within 25-30s from open reservoir/hydrant, primer automatic disengagement.',
+                questionHi: 'सक्शन लिफ्ट और डीप वॉटर प्राइमिंग टेस्ट (वैक्यूम पुल टाइम)',
+                detailsHi: 'खुले टैंक/हाइड्रेंट से 25-30 सेकंड में वैक्यूम बनना और प्राइमर का ऑटोमैटिक अलग होना।',
+                questionGu: 'સક્શન લિફ્ટ અને ડીપ વોટર પ્રાઈમિંગ ટેસ્ટ (વેક્યુમ પુલ ટાઈમ)',
+                detailsGu: 'ખુલ્લા ટાંકા/હાઈડ્રન્ટમાંથી 25-30 સેકન્ડમાં વેક્યુમ બનવું અને પ્રાઈમરનું ઓટોમેટિક ડિસએન્ગેજમેન્ટ.'
             },
             {
                 id: 'Q_5',
                 category: 'High & Low Pressure',
                 question: 'Twin-Pressure (LP / HP) Changeover & Thermal Relief Valve (TRV)',
-                details: 'High-pressure hosereel rewind, fog gun nozzle test, TRV temperature discharge at 48°C.'
+                details: 'High-pressure hosereel rewind, fog gun nozzle test, TRV temperature discharge at 48°C.',
+                questionHi: 'ट्विन-प्रेशर (LP / HP) चेंजओवर और थर्मल रिलीफ वाल्व (TRV)',
+                detailsHi: 'हाई-प्रेशर होज़रील रिवाइंड, फॉग गन नोजल टेस्ट और 48°C पर TRV डिस्चार्ज।',
+                questionGu: 'ટ્વિન-પ્રેશર (LP / HP) ચેન્જઓવર અને થર્મલ રિલીફ વાલ્વ (TRV)',
+                detailsGu: 'હાઈ-પ્રેશર હોઝરીલ રિવાઈન્ડ, ફોગ ગન નોઝલ ટેસ્ટ અને 48°C પર TRV ડિસ્ચાર્જ.'
             },
             {
                 id: 'Q_6',
                 category: 'Foam Proportioning',
                 question: 'Around-The-Pump (ATP) Foam Induction & Ratio Selector (3% / 6%)',
-                details: 'AFFF/AR-AFFF foam tank selector, proportioning ratio verification, and post-operation clean water flush.'
+                details: 'AFFF/AR-AFFF foam tank selector, proportioning ratio verification, and post-operation clean water flush.',
+                questionHi: 'अराउंड-द-पंप (ATP) फोम इंडक्शन और रेशियो सेलेक्टर (3% / 6%)',
+                detailsHi: 'AFFF/AR-AFFF फोम टैंक सेलेक्टर, रेशियो जांच और उपयोग के बाद साफ पानी से फ्लशिंग।',
+                questionGu: 'અરાઉન્ડ-ધ-પમ્પ (ATP) ફોમ ઈન્ડક્શન અને રેશિયો સિલેક્ટર (3% / 6%)',
+                detailsGu: 'AFFF/AR-AFFF ફોમ ટાંકી સિલેક્ટર, રેશિયો ચકાસણી અને વપરાશ પછી ચોખ્ખા પાણીથી ફ્લશિંગ.'
             },
             {
                 id: 'Q_7',
                 category: 'Monitor Turret',
                 question: 'Roof / Bumper Fire Monitor 360° Rotation & Fog-to-Jet Stream Control',
-                details: 'Elevation travel, horizontal swivel rotation, spray pattern nozzle, and travel transport locking pins.'
+                details: 'Elevation travel, horizontal swivel rotation, spray pattern nozzle, and travel transport locking pins.',
+                questionHi: 'रूफ / बंपर फायर मॉनिटर 360° रोटेशन और फॉग-टू-जेट स्ट्रीम कंट्रोल',
+                detailsHi: 'एलिवेशन मूवमेंट, हॉरिजॉन्टल स्विवेल रोटेशन, स्प्रे नोजल और ट्रांसपोर्ट लॉकिंग पिन।',
+                questionGu: 'રૂફ / બમ્પર ફાયર મોનિટર 360° રોટેશન અને ફોગ-ટુ-જેટ સ્ટ્રીમ કંટ્રોલ',
+                detailsGu: 'એલિવેશન મૂવમેન્ટ, હોરિઝોન્ટલ સ્વિવેલ રોટેશન, સ્પ્રે નોઝલ અને ટ્રાન્સપોર્ટ લોકિંગ પિન.'
             },
             {
                 id: 'Q_8',
                 category: 'Emergency Warning',
                 question: 'Multi-Pattern LED Lightbar, PA System & Electronic Siren Tone Tests',
-                details: 'Wail, yelp, hi-lo tones, microphone clarity, scene lighting mast, and master battery isolator.'
+                details: 'Wail, yelp, hi-lo tones, microphone clarity, scene lighting mast, and master battery isolator.',
+                questionHi: 'मल्टी-पैटर्न LED लाइटबार, PA सिस्टम और इलेक्ट्रॉनिक सायरन टोन टेस्ट',
+                detailsHi: 'वेल, येल्प, हाई-लो टोन, माइक क्लैरिटी, सीन लाइटिंग मास्ट और मास्टर बैटरी आइसोलेटर।',
+                questionGu: 'મલ્ટી-પેટર્ન LED લાઈટબાર, PA સિસ્ટમ અને ઈલેક્ટ્રોનિક સાયરન ટોન ટેસ્ટ',
+                detailsGu: 'વેલ, યેલ્પ, હાઈ-લો ટોન, માઈક સ્પષ્ટતા, સીન લાઈટિંગ માસ્ટ અને માસ્ટર બેટરી આઈસોલેટર.'
             },
             {
                 id: 'Q_9',
                 category: 'Locker & Tools',
                 question: 'Equipment Locker Inventory Verification & Tool Mounting Security',
-                details: 'Delivery hoses Type-B, diffuser branch pipes, SCBA brackets, suction wrenches, and roll-up shutter locks.'
+                details: 'Delivery hoses Type-B, diffuser branch pipes, SCBA brackets, suction wrenches, and roll-up shutter locks.',
+                questionHi: 'उपकरण लॉकर इन्वेंटरी सत्यापन और टूल माउंटिंग सुरक्षा',
+                detailsHi: 'डिलीवरी होज़ टाइप-B, डिफ्यूजर ब्रांच पाइप, SCBA ब्रैकेट, सक्शन रिंच और रोल-अप शटर लॉक।',
+                questionGu: 'સાધન લોકર ઈન્વેન્ટરી ચકાસણી અને ટૂલ માઉન્ટિંગ સુરક્ષા',
+                detailsGu: 'ડિલિવરી હોઝ ટાઈપ-B, ડિફ્યુઝર બ્રાન્ચ પાઈપ, SCBA બ્રેકેટ, સક્શન રેન્ચ અને રોલ-અપ શટર લોક.'
             }
         ];
+
+        const getQuestionTextByLang = (q, lang = 'en') => {
+            if (!q) return { question: '', details: '' };
+            if (lang === 'hi') {
+                return {
+                    question: q.questionHi || q.question_hi || q.question || '',
+                    details: q.detailsHi || q.details_hi || q.details || q.desc || ''
+                };
+            }
+            if (lang === 'gu') {
+                return {
+                    question: q.questionGu || q.question_gu || q.question || '',
+                    details: q.detailsGu || q.details_gu || q.details || q.desc || ''
+                };
+            }
+            return {
+                question: q.question || '',
+                details: q.details || q.desc || ''
+            };
+        };
 
         // ══════════════════════════════════════════════════════
         // CONFIGURABLE TRAINING QUESTIONS MASTER STORE & SUPABASE SYNC
@@ -5529,11 +5585,21 @@ CREATE TABLE IF NOT EXISTS public.training_questions (
     category TEXT NOT NULL,
     question TEXT NOT NULL,
     details TEXT,
+    question_hi TEXT,
+    details_hi TEXT,
+    question_gu TEXT,
+    details_gu TEXT,
     display_order INTEGER DEFAULT 0,
     active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::TEXT, NOW()) NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::TEXT, NOW()) NOT NULL
 );
+
+ALTER TABLE public.training_questions
+    ADD COLUMN IF NOT EXISTS question_hi TEXT,
+    ADD COLUMN IF NOT EXISTS details_hi TEXT,
+    ADD COLUMN IF NOT EXISTS question_gu TEXT,
+    ADD COLUMN IF NOT EXISTS details_gu TEXT;
 
 ALTER TABLE public.training_questions ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow public all on training_questions" ON public.training_questions;
@@ -5564,13 +5630,29 @@ VALUES
     ('Q_9', 'Locker & Tools', 'Equipment Locker Inventory Verification & Tool Mounting Security', 'Delivery hoses Type-B, diffuser branch pipes, SCBA brackets, suction wrenches, and roll-up shutter locks.', 9, true)
 ON CONFLICT (id) DO NOTHING;`;
 
+        const mergeDefaultQuestionTranslations = (list) => {
+            if (!Array.isArray(list)) return DEFAULT_COMMISSIONING_QUESTIONS;
+            return list.map(q => {
+                const def = DEFAULT_COMMISSIONING_QUESTIONS.find(d => d.id === q.id);
+                return {
+                    ...q,
+                    questionHi: q.questionHi || q.question_hi || def?.questionHi || '',
+                    detailsHi: q.detailsHi || q.details_hi || def?.detailsHi || '',
+                    questionGu: q.questionGu || q.question_gu || def?.questionGu || '',
+                    detailsGu: q.detailsGu || q.details_gu || def?.detailsGu || ''
+                };
+            });
+        };
+
         const loadTrainingQuestionsMaster = () => {
             try {
                 const saved = localStorage.getItem('ff_training_questions_master');
                 if (saved) {
                     const parsed = JSON.parse(saved);
                     if (Array.isArray(parsed) && parsed.length > 0) {
-                        return parsed.filter(q => !q.question.toLowerCase().includes('preventive maintenance'));
+                        return mergeDefaultQuestionTranslations(
+                            parsed.filter(q => !q.question.toLowerCase().includes('preventive maintenance'))
+                        );
                     }
                 }
             } catch(e) {}
@@ -5614,13 +5696,17 @@ ON CONFLICT (id) DO NOTHING;`;
                             return { available: true, count: toInsert.length, seeded: true };
                         }
                     } else {
-                        const normalized = data.map(d => ({
+                        const normalized = mergeDefaultQuestionTranslations(data.map(d => ({
                             id: d.id,
                             category: d.category || 'General',
                             question: d.question,
                             details: d.details || '',
+                            questionHi: d.question_hi || '',
+                            detailsHi: d.details_hi || '',
+                            questionGu: d.question_gu || '',
+                            detailsGu: d.details_gu || '',
                             active: d.active !== false
-                        }));
+                        })));
                         saveTrainingQuestionsMaster(normalized);
                         return { available: true, count: normalized.length, data: normalized };
                     }
@@ -5640,11 +5726,24 @@ ON CONFLICT (id) DO NOTHING;`;
                     category: questionItem.category || 'General',
                     question: questionItem.question,
                     details: questionItem.details || '',
+                    question_hi: questionItem.questionHi || null,
+                    details_hi: questionItem.detailsHi || null,
+                    question_gu: questionItem.questionGu || null,
+                    details_gu: questionItem.detailsGu || null,
                     display_order: displayOrder || 0,
                     active: questionItem.active !== false,
                     updated_at: new Date().toISOString()
                 };
-                const { error } = await sb.from('training_questions').upsert(payload);
+                let { error } = await sb.from('training_questions').upsert(payload);
+                if (error && (String(error.message || '').includes('column') || String(error.code || '') === 'PGRST204')) {
+                    const fbPayload = { ...payload };
+                    delete fbPayload.question_hi;
+                    delete fbPayload.details_hi;
+                    delete fbPayload.question_gu;
+                    delete fbPayload.details_gu;
+                    const retry = await sb.from('training_questions').upsert(fbPayload);
+                    error = retry.error;
+                }
                 if (error) console.warn('Supabase training question upsert warning:', error.message);
                 return !error;
             } catch (e) {
@@ -6936,6 +7035,7 @@ ON CONFLICT (id) DO NOTHING;`;
             });
             const [newQuestionText, setNewQuestionText] = useState('');
             const [newQuestionCategory, setNewQuestionCategory] = useState('Special Test');
+            const [questionLang, setQuestionLang] = useState('en');
 
             // ── STEP 4: Handover Documents State ──
             const masterHandoverDocs = React.useMemo(() => {
@@ -7819,16 +7919,34 @@ ON CONFLICT (id) DO NOTHING;`;
                             {/* ══════════════════════════════════════════════════════════════ */}
                             {wizardStep === 3 && (
                                 <div className="space-y-3.5 fade-up">
-                                    <div className="flex justify-between items-center bg-emerald-50/70 p-3 rounded-2xl border border-emerald-200">
+                                    <div className="flex flex-wrap justify-between items-center gap-2 bg-emerald-50/70 p-3 rounded-2xl border border-emerald-200">
                                         <div>
                                             <h4 className="text-xs font-semibold uppercase text-emerald-900 flex items-center gap-1.5">
                                                 <Icon name="clipboard-check" size={14}/> Cumulative Training Checklist &amp; Progress
                                             </h4>
                                             <p className="text-[10px] font-normal text-emerald-800 mt-0.5">
-                                                Check off items completed on Day {trainingDay}. Checklist accumulates across all days without resetting.
+                                                Check off items completed on Day {trainingDay}. Switch language to understand questions (Certificate always prints in English).
                                             </p>
                                         </div>
-                                        <div className="text-right">
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                            <div className="inline-flex items-center bg-white border border-emerald-200 rounded-lg p-0.5 shadow-2xs">
+                                                {[
+                                                    { id: 'en', label: 'English' },
+                                                    { id: 'hi', label: 'हिन्दी' },
+                                                    { id: 'gu', label: 'ગુજરાતી' }
+                                                ].map(l => (
+                                                    <button
+                                                        key={l.id}
+                                                        type="button"
+                                                        onClick={() => setQuestionLang(l.id)}
+                                                        className={'px-2 py-0.5 rounded-md text-[10.5px] font-medium transition-all cursor-pointer ' + (
+                                                            questionLang === l.id ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                                                        )}
+                                                    >
+                                                        {l.label}
+                                                    </button>
+                                                ))}
+                                            </div>
                                             <span className={'text-xs font-medium px-2.5 py-1 rounded-lg ' + (completionPct === 100 ? 'bg-emerald-600 text-white' : 'bg-emerald-100 text-emerald-900')}>
                                                 {completedCount}/{totalCount} ({completionPct}%)
                                             </span>
@@ -7853,6 +7971,8 @@ ON CONFLICT (id) DO NOTHING;`;
                                     <div className="space-y-2">
                                         {questions.map((q, idx) => {
                                             const isDone = q.completed;
+                                            const localized = getQuestionTextByLang(q, questionLang);
+                                            const showEnRef = questionLang !== 'en' && localized.question && localized.question !== q.question;
                                             return (
                                                 <div key={q.id || idx} className={'p-3 rounded-2xl border transition-all shadow-2xs ' + (isDone ? 'bg-emerald-50/60 border-emerald-300' : 'bg-slate-50 border-slate-200 hover:bg-white')}>
                                                     <div className="flex items-start gap-3">
@@ -7873,7 +7993,7 @@ ON CONFLICT (id) DO NOTHING;`;
                                                                     {q.category || 'Test'}
                                                                 </span>
                                                                 <span className={'font-medium text-xs ' + (isDone ? 'text-emerald-950 font-medium' : 'text-slate-900')}>
-                                                                    {idx + 1}. {q.question}
+                                                                    {idx + 1}. {localized.question}
                                                                 </span>
                                                                 {isDone && (
                                                                     <span className="bg-emerald-200/80 text-emerald-900 text-[8px] font-medium uppercase px-2 py-0.5 rounded-md">
@@ -7881,8 +8001,13 @@ ON CONFLICT (id) DO NOTHING;`;
                                                                     </span>
                                                                 )}
                                                             </div>
+                                                            {showEnRef && (
+                                                                <p className="text-[10px] text-slate-400">
+                                                                    EN: {q.question}
+                                                                </p>
+                                                            )}
                                                             <p className={'text-[10px] font-medium ' + (isDone ? 'text-emerald-700' : 'text-slate-500')}>
-                                                                {q.details || q.desc}
+                                                                {localized.details}
                                                             </p>
                                                         </div>
 
@@ -15659,12 +15784,22 @@ ON CONFLICT (id) DO NOTHING;`;
             const [newQCategory, setNewQCategory] = useState('Chassis & Driveline');
             const [newQQuestion, setNewQQuestion] = useState('');
             const [newQDetails, setNewQDetails] = useState('');
+            const [newQQuestionHi, setNewQQuestionHi] = useState('');
+            const [newQDetailsHi, setNewQDetailsHi] = useState('');
+            const [newQQuestionGu, setNewQQuestionGu] = useState('');
+            const [newQDetailsGu, setNewQDetailsGu] = useState('');
+            const [showNewLangFields, setShowNewLangFields] = useState(false);
+            const [adminQLang, setAdminQLang] = useState('en');
             
             // Edit state for Training Questions
             const [editingQId, setEditingQId] = useState(null);
             const [editQCategory, setEditQCategory] = useState('');
             const [editQQuestion, setEditQQuestion] = useState('');
             const [editQDetails, setEditQDetails] = useState('');
+            const [editQQuestionHi, setEditQQuestionHi] = useState('');
+            const [editQDetailsHi, setEditQDetailsHi] = useState('');
+            const [editQQuestionGu, setEditQQuestionGu] = useState('');
+            const [editQDetailsGu, setEditQDetailsGu] = useState('');
             
             // Filter / search state
             const [qFilterCat, setQFilterCat] = useState('All');
@@ -15804,6 +15939,10 @@ ON CONFLICT (id) DO NOTHING;`;
                     category: targetCat,
                     question: newQQuestion.trim(),
                     details: newQDetails.trim(),
+                    questionHi: newQQuestionHi.trim(),
+                    detailsHi: newQDetailsHi.trim(),
+                    questionGu: newQQuestionGu.trim(),
+                    detailsGu: newQDetailsGu.trim(),
                     active: true
                 };
                 const updated = [...trainingQuestionsList, newQ];
@@ -15812,6 +15951,10 @@ ON CONFLICT (id) DO NOTHING;`;
                 saveQuestionToSupabase(newQ, updated.length);
                 setNewQQuestion('');
                 setNewQDetails('');
+                setNewQQuestionHi('');
+                setNewQDetailsHi('');
+                setNewQQuestionGu('');
+                setNewQDetailsGu('');
             };
 
             const handleStartEditQuestion = (q) => {
@@ -15819,6 +15962,10 @@ ON CONFLICT (id) DO NOTHING;`;
                 setEditQCategory(q.category || 'General Test');
                 setEditQQuestion(q.question);
                 setEditQDetails(q.details || '');
+                setEditQQuestionHi(q.questionHi || q.question_hi || '');
+                setEditQDetailsHi(q.detailsHi || q.details_hi || '');
+                setEditQQuestionGu(q.questionGu || q.question_gu || '');
+                setEditQDetailsGu(q.detailsGu || q.details_gu || '');
             };
 
             const handleSaveEditQuestion = (qId) => {
@@ -15829,7 +15976,11 @@ ON CONFLICT (id) DO NOTHING;`;
                     ...trainingQuestionsList[idx],
                     category: editQCategory.trim() || 'General Test',
                     question: editQQuestion.trim(),
-                    details: editQDetails.trim()
+                    details: editQDetails.trim(),
+                    questionHi: editQQuestionHi.trim(),
+                    detailsHi: editQDetailsHi.trim(),
+                    questionGu: editQQuestionGu.trim(),
+                    detailsGu: editQDetailsGu.trim()
                 };
                 const updated = [...trainingQuestionsList];
                 updated[idx] = updatedItem;
@@ -16449,23 +16600,43 @@ ON CONFLICT (id) DO NOTHING;`;
                                                 </p>
                                             </div>
                                         </div>
-                                        <div className="relative">
-                                            <input
-                                                type="text"
-                                                value={qSearchTerm}
-                                                onChange={e => setQSearchTerm(e.target.value)}
-                                                placeholder="Search in book..."
-                                                className="bg-slate-50 border border-slate-200 rounded-lg pl-2.5 pr-6 py-1 text-[11px] text-slate-800 outline-none w-40 focus:w-52 focus:bg-white transition-all"
-                                            />
-                                            {qSearchTerm && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setQSearchTerm('')}
-                                                    className="absolute right-1.5 top-1 text-slate-400 hover:text-slate-700 text-xs"
-                                                >
-                                                    ✕
-                                                </button>
-                                            )}
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                            <div className="inline-flex items-center bg-slate-100 border border-slate-200 rounded-lg p-0.5">
+                                                {[
+                                                    { id: 'en', label: 'EN' },
+                                                    { id: 'hi', label: 'हिन्दी' },
+                                                    { id: 'gu', label: 'ગુજરાતી' }
+                                                ].map(l => (
+                                                    <button
+                                                        key={l.id}
+                                                        type="button"
+                                                        onClick={() => setAdminQLang(l.id)}
+                                                        className={'px-2 py-0.5 rounded-md text-[10.5px] font-medium transition-all cursor-pointer ' + (
+                                                            adminQLang === l.id ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-white'
+                                                        )}
+                                                    >
+                                                        {l.label}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                            <div className="relative">
+                                                <input
+                                                    type="text"
+                                                    value={qSearchTerm}
+                                                    onChange={e => setQSearchTerm(e.target.value)}
+                                                    placeholder="Search in book..."
+                                                    className="bg-slate-50 border border-slate-200 rounded-lg pl-2.5 pr-6 py-1 text-[11px] text-slate-800 outline-none w-36 focus:w-48 focus:bg-white transition-all"
+                                                />
+                                                {qSearchTerm && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setQSearchTerm('')}
+                                                        className="absolute right-1.5 top-1 text-slate-400 hover:text-slate-700 text-xs"
+                                                    >
+                                                        ✕
+                                                    </button>
+                                                )}
+                                            </div>
                                         </div>
                                     </div>
 
@@ -16487,7 +16658,7 @@ ON CONFLICT (id) DO NOTHING;`;
                                             )}
                                             <div className={activeModuleBook === '__ALL__' ? 'sm:col-span-8' : 'sm:col-span-12'}>
                                                 <label className="text-[10px] font-medium text-slate-600 block mb-0.5">
-                                                    {activeModuleBook === '__ALL__' ? 'Topic / Question *' : `Add Topic / Question to "${activeModuleBook}" *`}
+                                                    {activeModuleBook === '__ALL__' ? 'Topic / Question (English - Primary) *' : `Add Topic / Question to "${activeModuleBook}" (English - Primary) *`}
                                                 </label>
                                                 <input
                                                     type="text"
@@ -16503,9 +16674,19 @@ ON CONFLICT (id) DO NOTHING;`;
                                                 type="text"
                                                 value={newQDetails}
                                                 onChange={e => setNewQDetails(e.target.value)}
-                                                placeholder="Details / Acceptance Criteria (optional)..."
+                                                placeholder="Details / Acceptance Criteria in English (optional)..."
                                                 className="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
                                             />
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowNewLangFields(!showNewLangFields)}
+                                                className={'px-2.5 py-1.5 rounded-lg text-[11px] font-medium border cursor-pointer shrink-0 transition-all ' + (
+                                                    showNewLangFields ? 'bg-indigo-50 border-indigo-300 text-indigo-700' : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-100'
+                                                )}
+                                                title="Add Hindi & Gujarati translations for trainer understanding"
+                                            >
+                                                🌐 हिन्दी / ગુજરાતી
+                                            </button>
                                             <button
                                                 type="submit"
                                                 className="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer shadow-2xs transition-all shrink-0"
@@ -16513,6 +16694,44 @@ ON CONFLICT (id) DO NOTHING;`;
                                                 + Add to Book
                                             </button>
                                         </div>
+                                        {showNewLangFields && (
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1.5 border-t border-slate-200/80">
+                                                <div className="space-y-1 bg-white p-2 rounded-lg border border-slate-200">
+                                                    <span className="text-[10px] font-semibold text-amber-700 block">🇮🇳 हिन्दी (Hindi - Optional)</span>
+                                                    <input
+                                                        type="text"
+                                                        value={newQQuestionHi}
+                                                        onChange={e => setNewQQuestionHi(e.target.value)}
+                                                        placeholder="हिन्दी में प्रश्न / विषय..."
+                                                        className="w-full bg-slate-50 border border-slate-200 rounded-md px-2 py-1 text-[11.5px] text-slate-800 outline-none focus:ring-1 focus:ring-indigo-500"
+                                                    />
+                                                    <input
+                                                        type="text"
+                                                        value={newQDetailsHi}
+                                                        onChange={e => setNewQDetailsHi(e.target.value)}
+                                                        placeholder="विवरण (वैकल्पिक)..."
+                                                        className="w-full bg-slate-50 border border-slate-200 rounded-md px-2 py-1 text-[11px] text-slate-700 outline-none focus:ring-1 focus:ring-indigo-500"
+                                                    />
+                                                </div>
+                                                <div className="space-y-1 bg-white p-2 rounded-lg border border-slate-200">
+                                                    <span className="text-[10px] font-semibold text-emerald-700 block">🇮🇳 ગુજરાતી (Gujarati - Optional)</span>
+                                                    <input
+                                                        type="text"
+                                                        value={newQQuestionGu}
+                                                        onChange={e => setNewQQuestionGu(e.target.value)}
+                                                        placeholder="ગુજરાતીમાં પ્રશ્ન / વિષય..."
+                                                        className="w-full bg-slate-50 border border-slate-200 rounded-md px-2 py-1 text-[11.5px] text-slate-800 outline-none focus:ring-1 focus:ring-indigo-500"
+                                                    />
+                                                    <input
+                                                        type="text"
+                                                        value={newQDetailsGu}
+                                                        onChange={e => setNewQDetailsGu(e.target.value)}
+                                                        placeholder="વિગતો (વૈકલ્પિક)..."
+                                                        className="w-full bg-slate-50 border border-slate-200 rounded-md px-2 py-1 text-[11px] text-slate-700 outline-none focus:ring-1 focus:ring-indigo-500"
+                                                    />
+                                                </div>
+                                            </div>
+                                        )}
                                         <datalist id="preset-categories-list">
                                             {moduleBooksList.map(m => <option key={m} value={m} />)}
                                         </datalist>
@@ -16559,13 +16778,49 @@ ON CONFLICT (id) DO NOTHING;`;
                                                                 </div>
                                                             </div>
                                                             <div>
-                                                                <label className="text-[10px] font-medium text-indigo-900 block mb-0.5">Details / Acceptance Criteria</label>
+                                                                <label className="text-[10px] font-medium text-indigo-900 block mb-0.5">Details / Acceptance Criteria (English)</label>
                                                                 <textarea
                                                                     rows={2}
                                                                     value={editQDetails}
                                                                     onChange={e => setEditQDetails(e.target.value)}
                                                                     className="w-full bg-white border border-indigo-300 rounded-md px-2 py-1 text-xs text-slate-800"
                                                                 />
+                                                            </div>
+                                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                                <div className="space-y-1 bg-white p-2 rounded-md border border-indigo-200/80">
+                                                                    <span className="text-[10px] font-semibold text-amber-700 block">🇮🇳 हिन्दी (Hindi)</span>
+                                                                    <input
+                                                                        type="text"
+                                                                        value={editQQuestionHi}
+                                                                        onChange={e => setEditQQuestionHi(e.target.value)}
+                                                                        placeholder="हिन्दी में प्रश्न..."
+                                                                        className="w-full bg-slate-50 border border-slate-200 rounded px-2 py-1 text-[11px] text-slate-800"
+                                                                    />
+                                                                    <input
+                                                                        type="text"
+                                                                        value={editQDetailsHi}
+                                                                        onChange={e => setEditQDetailsHi(e.target.value)}
+                                                                        placeholder="हिन्दी विवरण..."
+                                                                        className="w-full bg-slate-50 border border-slate-200 rounded px-2 py-1 text-[10.5px] text-slate-700"
+                                                                    />
+                                                                </div>
+                                                                <div className="space-y-1 bg-white p-2 rounded-md border border-indigo-200/80">
+                                                                    <span className="text-[10px] font-semibold text-emerald-700 block">🇮🇳 ગુજરાતી (Gujarati)</span>
+                                                                    <input
+                                                                        type="text"
+                                                                        value={editQQuestionGu}
+                                                                        onChange={e => setEditQQuestionGu(e.target.value)}
+                                                                        placeholder="ગુજરાતીમાં પ્રશ્ન..."
+                                                                        className="w-full bg-slate-50 border border-slate-200 rounded px-2 py-1 text-[11px] text-slate-800"
+                                                                    />
+                                                                    <input
+                                                                        type="text"
+                                                                        value={editQDetailsGu}
+                                                                        onChange={e => setEditQDetailsGu(e.target.value)}
+                                                                        placeholder="ગુજરાતી વિગતો..."
+                                                                        className="w-full bg-slate-50 border border-slate-200 rounded px-2 py-1 text-[10.5px] text-slate-700"
+                                                                    />
+                                                                </div>
                                                             </div>
                                                             <div className="flex justify-end gap-2 pt-1">
                                                                 <button
@@ -16625,14 +16880,24 @@ ON CONFLICT (id) DO NOTHING;`;
                                                                             </span>
                                                                         )}
                                                                     </div>
-                                                                    <h5 className={'text-xs font-medium ' + (q.active === false ? 'line-through text-slate-400' : 'text-slate-900')}>
-                                                                        {q.question}
-                                                                    </h5>
-                                                                    {q.details && (
-                                                                        <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                                                                            {q.details}
-                                                                        </p>
-                                                                    )}
+                                                                    {(() => {
+                                                                        const locQ = getQuestionTextByLang(q, adminQLang);
+                                                                        return (
+                                                                            <>
+                                                                                <h5 className={'text-xs font-medium ' + (q.active === false ? 'line-through text-slate-400' : 'text-slate-900')}>
+                                                                                    {locQ.question}
+                                                                                </h5>
+                                                                                {adminQLang !== 'en' && locQ.question !== q.question && (
+                                                                                    <p className="text-[10px] text-slate-400 mt-0.5">EN: {q.question}</p>
+                                                                                )}
+                                                                                {locQ.details && (
+                                                                                    <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                                                                                        {locQ.details}
+                                                                                    </p>
+                                                                                )}
+                                                                            </>
+                                                                        );
+                                                                    })()}
                                                                 </div>
                                                             </div>
 
