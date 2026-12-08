@@ -6204,7 +6204,6 @@ ON CONFLICT (id) DO NOTHING;`;
             ];
 
             const selectedDocsList = cert?.selectedHandoverDocuments || cert?.handoverSnapshot?.documents || [];
-            const photosByDay = cert?.photosByDay || (cert?.groupPhoto ? { 1: cert.groupPhoto } : {});
             const questionsList = cert?.questions && cert.questions.length > 0 ? cert.questions : loadTrainingQuestionsMaster().filter(q => q.active !== false);
 
             const html = `<!DOCTYPE html>
@@ -6222,6 +6221,7 @@ ON CONFLICT (id) DO NOTHING;`;
             font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             color: #1E293B;
             background: #F8FAFC;
+            padding-top: 48px;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
             font-size: 8.5px;
@@ -6235,17 +6235,17 @@ ON CONFLICT (id) DO NOTHING;`;
             margin: 5mm auto;
             background: #FFFFFF;
             position: relative;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.06);
-            padding: 16px 22px 14px;
+            box-shadow: 0 2px 18px rgba(15, 23, 42, 0.04);
+            padding: 20px 26px 18px;
             border-radius: 4px;
         }
 
-        /* ── Prestigious MNC Hairline Dual-Border Frame ── */
+        /* ── Ultra-Light Executive Hairline Dual-Border Frame ── */
         .cert-page::before {
             content: '';
             position: absolute;
-            inset: 6px;
-            border: 1.2px solid #C5A059;
+            inset: 7px;
+            border: 1px solid #D4B475;
             border-radius: 3px;
             pointer-events: none;
             z-index: 2;
@@ -6253,8 +6253,8 @@ ON CONFLICT (id) DO NOTHING;`;
         .cert-page::after {
             content: '';
             position: absolute;
-            inset: 10px;
-            border: 0.5px solid #E2E8F0;
+            inset: 11px;
+            border: 0.5px solid #E5E7EB;
             border-radius: 2px;
             pointer-events: none;
             z-index: 2;
@@ -6340,10 +6340,10 @@ ON CONFLICT (id) DO NOTHING;`;
         .cert-number-box {
             text-align: right;
             flex-shrink: 0;
-            background: #F8FAFC;
-            border: 0.5px solid #E2E8F0;
+            background: #FCFCFD;
+            border: 0.5px solid #E5E7EB;
             border-radius: 5px;
-            padding: 4px 10px;
+            padding: 5px 12px;
         }
         .cert-number-label {
             font-size: 6.5px;
@@ -6496,33 +6496,33 @@ ON CONFLICT (id) DO NOTHING;`;
             margin-bottom: 5px;
         }
         .data-tbl thead th {
-            background: #F8FAFC;
+            background: #FAFAFB;
             font-weight: 600;
             color: #64748B;
             text-transform: uppercase;
             font-size: 6.8px;
             letter-spacing: 0.5px;
-            padding: 3px 6px;
+            padding: 3.5px 7px;
             border-bottom: 0.5px solid #E2E8F0;
             text-align: left;
         }
         .data-tbl tbody td {
-            padding: 2.5px 6px;
+            padding: 3px 7px;
             border-bottom: 0.5px solid #F1F5F9;
             color: #334155;
             font-weight: 400;
         }
         .data-tbl tbody tr:last-child td { border-bottom: none; }
-        .data-tbl tbody tr:nth-child(even) { background: #FCFDFD; }
+        .data-tbl tbody tr:nth-child(even) { background: #FFFFFF; }
         .badge-pass {
             display: inline-block;
-            background: #ECFDF5;
-            color: #047857;
-            font-weight: 600;
-            font-size: 6.8px;
-            padding: 1px 5px;
+            background: #F7FEF9;
+            color: #065F46;
+            font-weight: 500;
+            font-size: 6.6px;
+            padding: 1px 6px;
             border-radius: 10px;
-            border: 0.5px solid #A7F3D0;
+            border: 0.5px solid #BBF7D0;
             text-transform: uppercase;
             letter-spacing: 0.3px;
         }
@@ -6609,14 +6609,15 @@ ON CONFLICT (id) DO NOTHING;`;
         .print-toolbar {
             position: fixed;
             top: 0; left: 0; right: 0;
-            background: #0F172A;
-            color: #F8FAFC;
+            background: #FFFFFF;
+            color: #0F172A;
+            border-bottom: 1px solid #E2E8F0;
             padding: 8px 18px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             z-index: 9999;
-            box-shadow: 0 1px 6px rgba(0,0,0,0.1);
+            box-shadow: 0 1px 6px rgba(15,23,42,0.05);
         }
         .print-toolbar-title {
             font-family: 'Cinzel', serif;
@@ -6624,10 +6625,11 @@ ON CONFLICT (id) DO NOTHING;`;
             font-weight: 600;
             letter-spacing: 1px;
             text-transform: uppercase;
+            color: #0F172A;
         }
         .print-toolbar-sub {
             font-size: 8.5px;
-            color: #C5A059;
+            color: #96722E;
             margin-left: 8px;
         }
         .toolbar-btn {
@@ -6642,19 +6644,21 @@ ON CONFLICT (id) DO NOTHING;`;
             transition: all 0.15s ease;
         }
         .btn-print {
-            background: #059669;
-            color: #FFFFFF;
+            background: #ECFDF5;
+            color: #065F46;
+            border: 1px solid #A7F3D0;
         }
         .btn-print:hover {
-            background: #047857;
+            background: #D1FAE5;
         }
         .btn-close {
-            background: #334155;
-            color: #E2E8F0;
+            background: #F8FAFC;
+            color: #475569;
+            border: 1px solid #E2E8F0;
             margin-left: 6px;
         }
         .btn-close:hover {
-            background: #1E293B;
+            background: #F1F5F9;
         }
 
         @media print {
@@ -6778,7 +6782,7 @@ ON CONFLICT (id) DO NOTHING;`;
                     </tr>
                 </thead>
                 <tbody>
-                    ${questionsList.slice(0, 8).map((q, idx) => {
+                    ${questionsList.map((q, idx) => {
                         const dayBadge = q.completedOnDay ? ('Day ' + q.completedOnDay) : 'Cleared';
                         return `
                         <tr>
@@ -6851,23 +6855,6 @@ ON CONFLICT (id) DO NOTHING;`;
                     `).join('')}
                 </tbody>
             </table>
-            ` : ''}
-
-            <!-- SECTION 4: FIELD PHOTOS (IF ANY) -->
-            ${Object.keys(photosByDay).length > 0 ? `
-            <div class="section-header">
-                <div class="section-number">04</div>
-                <div class="section-title">Commissioning &amp; Training Field Photographic Record</div>
-                <div class="section-line"></div>
-            </div>
-            <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:3px 0 5px;">
-                ${Object.entries(photosByDay).map(([dayNum, photoUrl]) => `
-                    <div style="text-align:center;flex:1;min-width:105px;max-width:150px;">
-                        <img src="${photoUrl}" alt="Day ${dayNum} Training Photo" style="width:100%;height:62px;object-fit:cover;border-radius:3px;border:0.5px solid #E2E8F0;" />
-                        <div style="font-size:6.8px;font-weight:600;color:#96722E;text-transform:uppercase;margin-top:1.5px;">Day ${dayNum} Field Photo</div>
-                    </div>
-                `).join('')}
-            </div>
             ` : ''}
 
             <!-- COMMISSIONING STATEMENT -->
