@@ -5573,6 +5573,152 @@ const { useState, useEffect, useMemo, useRef, useCallback } = React;
             };
         };
 
+        // ── AI-Powered Technical Translation (English <-> Hindi <-> Gujarati) ──
+        // Uses Gemini 2.0 Flash if API key is configured, otherwise uses smart GTX + fire-engineering term normalization.
+        const translateTrainingQuestionAI = async ({ question = '', details = '', moduleName = '' }) => {
+            const qText = (question || '').trim();
+            const dText = (details || '').trim();
+            if (!qText && !dText) return { question: qText, details: dText, questionHi: '', detailsHi: '', questionGu: '', detailsGu: '', engine: 'none' };
+
+            let apiKey = '';
+            try { apiKey = localStorage.getItem('fireflow_gemini_api_key') || ''; } catch(e) {}
+
+            if (apiKey) {
+                try {
+                    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+                    const prompt = `You are a senior fire-fighting apparatus & automotive engineering technical translator for Indus Fire Safety Pvt. Ltd.
+Translate the following commissioning / operator training checklist item into natural, accurate, professional technical English, Hindi (हिन्दी), and Gujarati (ગુજરાતી) so field trainers and drivers clearly understand it.
+Rules:
+1. Keep standard engineering acronyms in English/Latin script (e.g., PTO, RPM, LPM, TRV, ABS, UHP, DCP, AFFF, LED, PA, Bar, PSI).
+2. Do NOT do awkward word-for-word translation; use natural technical phrasing used by Indian fire-safety engineers.
+3. If the input is already in Hindi or Gujarati, also produce clean technical English.
+4. Return ONLY valid JSON (no markdown fences) with exact keys:
+{"question":"...","details":"...","questionHi":"...","detailsHi":"...","questionGu":"...","detailsGu":"..."}
+
+Module: ${moduleName || 'Fire Apparatus Training'}
+Topic / Question: ${qText}
+Details / Acceptance Criteria: ${dText}`;
+
+                    const resp = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: prompt }] }],
+                            generationConfig: { temperature: 0.2, responseMimeType: 'application/json' }
+                        })
+                    });
+                    if (resp.ok) {
+                        const data = await resp.json();
+                        const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                        const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+                        const parsed = JSON.parse(cleaned);
+                        if (parsed && (parsed.questionHi || parsed.question)) {
+                            return {
+                                question: parsed.question || qText,
+                                details: parsed.details !== undefined ? parsed.details : dText,
+                                questionHi: parsed.questionHi || '',
+                                detailsHi: parsed.detailsHi || '',
+                                questionGu: parsed.questionGu || '',
+                                detailsGu: parsed.detailsGu || '',
+                                engine: 'gemini'
+                            };
+                        }
+                    }
+                } catch (gemErr) {
+                    console.warn('Gemini translation fallback to smart translator:', gemErr);
+                }
+            }
+
+            // Built-in Smart Technical Translator Fallback (works with zero API key)
+            const gtxTranslate = async (txt, tl) => {
+                if (!txt) return '';
+                try {
+                    const res = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${tl}&dt=t&q=${encodeURIComponent(txt)}`);
+                    if (!res.ok) return '';
+                    const arr = await res.json();
+                    const joined = Array.isArray(arr?.[0]) ? arr[0].map(seg => seg?.[0] || '').join('') : '';
+                    return joined
+                        .replace(/पीटीओ/g, 'PTO')
+                        .replace(/પીટીઓ/g, 'PTO')
+                        .replace(/आरपीएम/g, 'RPM')
+                        .replace(/આરપીએમ/g, 'RPM')
+                        .replace(/एलपीएम/g, 'LPM')
+                        .replace(/એલપીએમ/g, 'LPM')
+                        .replace(/यूएचपी/g, 'UHP')
+                        .replace(/डीसीपी/g, 'DCP')
+                        .replace(/सगाई/g, 'एंगेजमेंट')
+                        .replace(/સગાઈ/g, 'એન્ગેજમેન્ટ')
+                        .replace(/वायवीय/g, 'न्यूमैटिक')
+                        .trim();
+                } catch (e) {
+                    return '';
+                }
+            };
+
+            const [qEn, dEn, qHi, dHi, qGu, dGu] = await Promise.all([
+                gtxTranslate(qText, 'en'),
+                dText ? gtxTranslate(dText, 'en') : Promise.resolve(''),
+                gtxTranslate(qText, 'hi'),
+                dText ? gtxTranslate(dText, 'hi') : Promise.resolve(''),
+                gtxTranslate(qText, 'gu'),
+                dText ? gtxTranslate(dText, 'gu') : Promise.resolve('')
+            ]);
+
+            const isNonAscii = /[^\x00-\x7F]/.test(qText);
+            let finalHi = qHi;
+            let finalGu = qGu;
+
+            // Offline fire-apparatus engineering fallback if network/CORS blocked
+            if (!finalHi || !finalGu) {
+                const engDict = {
+                    'operation': { hi: 'संचालन', gu: 'સંચાલન' },
+                    'operations': { hi: 'संचालन', gu: 'સંચાલન' },
+                    'mechanical': { hi: 'मैकेनिकल (यांत्रिक)', gu: 'મિકેનિકલ (યાંત્રિક)' },
+                    'pneumatic': { hi: 'न्यूमैटिक (वायु चालित)', gu: 'ન્યુમેટિક (હવા સંચાલિત)' },
+                    'throttle': { hi: 'थ्रॉटल', gu: 'થ્રોટલ' },
+                    'control': { hi: 'नियंत्रण', gu: 'નિયંત્રણ' },
+                    'engagement': { hi: 'एंगेजमेंट (जोड़ना)', gu: 'એન્ગેજમેન્ટ (જોડાણ)' },
+                    'check': { hi: 'जांच', gu: 'તપાસ' },
+                    'verification': { hi: 'सत्यापन', gu: 'ચકાસણી' },
+                    'test': { hi: 'परीक्षण', gu: 'પરીક્ષણ' },
+                    'inspection': { hi: 'निरीक्षण', gu: 'નિરીક્ષણ' },
+                    'safety': { hi: 'सुरक्षा', gu: 'સુરક્ષા' },
+                    'interlock': { hi: 'इंटरलॉक', gu: 'ઈન્ટરલોક' },
+                    'pump': { hi: 'पंप', gu: 'પમ્પ' },
+                    'pressure': { hi: 'प्रेशर (दबाव)', gu: 'પ્રેશર (દબાણ)' },
+                    'gauge': { hi: 'गेज', gu: 'ગેજ' },
+                    'valve': { hi: 'वाल्व', gu: 'વાલ્વ' },
+                    'foam': { hi: 'फोम', gu: 'ફોમ' },
+                    'water': { hi: 'पानी', gu: 'પાણી' },
+                    'monitor': { hi: 'मॉनिटर', gu: 'મોનિટર' },
+                    'brake': { hi: 'ब्रेक', gu: 'બ્રેક' },
+                    'chassis': { hi: 'चेसिस', gu: 'ચેસીસ' },
+                    'engine': { hi: 'इंजन', gu: 'એન્જિન' },
+                    'emergency': { hi: 'आपातकालीन', gu: 'ઈમરજન્સી' },
+                    'system': { hi: 'प्रणाली', gu: 'સિસ્ટમ' },
+                    'priming': { hi: 'प्राइमिंग', gu: 'પ્રાઈમિંગ' },
+                    'suction': { hi: 'सक्शन', gu: 'સક્શન' },
+                    'discharge': { hi: 'डिस्चार्ज', gu: 'ડિસ્ચાર્જ' }
+                };
+                const translateOffline = (txt, langKey) => txt.split(/\s+/).map(w => {
+                    const clean = w.toLowerCase().replace(/[^a-z0-9]/g, '');
+                    return engDict[clean] ? engDict[clean][langKey] : w;
+                }).join(' ');
+                if (!finalHi) finalHi = translateOffline(qText, 'hi');
+                if (!finalGu) finalGu = translateOffline(qText, 'gu');
+            }
+
+            return {
+                question: isNonAscii && qEn ? qEn : qText,
+                details: isNonAscii && dEn ? dEn : dText,
+                questionHi: finalHi,
+                detailsHi: dHi,
+                questionGu: finalGu,
+                detailsGu: dGu,
+                engine: 'smart'
+            };
+        };
+
         // ══════════════════════════════════════════════════════
         // CONFIGURABLE TRAINING QUESTIONS MASTER STORE & SUPABASE SYNC
         // ══════════════════════════════════════════════════════
@@ -15882,6 +16028,9 @@ END $$;`;
             const [newQDetailsGu, setNewQDetailsGu] = useState('');
             const [showNewLangFields, setShowNewLangFields] = useState(false);
             const [adminQLang, setAdminQLang] = useState('en');
+            const [isTranslatingQ, setIsTranslatingQ] = useState(false);
+            const [isTranslatingEditQ, setIsTranslatingEditQ] = useState(false);
+            const [isTranslatingAll, setIsTranslatingAll] = useState(false);
             
             // Edit state for Training Questions
             const [editingQId, setEditingQId] = useState(null);
@@ -16061,21 +16210,93 @@ END $$;`;
                 }
             };
 
-            const handleAddQuestion = (e) => {
+            const handleAiTranslateNewQ = async () => {
+                if (!newQQuestion.trim()) { alert('Please enter a Topic / Question first.'); return; }
+                setIsTranslatingQ(true);
+                setShowNewLangFields(true);
+                try {
+                    const targetCat = (activeModuleBook && activeModuleBook !== '__ALL__') ? activeModuleBook : newQCategory;
+                    const res = await translateTrainingQuestionAI({ question: newQQuestion, details: newQDetails, moduleName: targetCat });
+                    if (res.question && res.question !== newQQuestion.trim()) setNewQQuestion(res.question);
+                    if (res.details && res.details !== newQDetails.trim()) setNewQDetails(res.details);
+                    if (res.questionHi) setNewQQuestionHi(res.questionHi);
+                    if (res.detailsHi) setNewQDetailsHi(res.detailsHi);
+                    if (res.questionGu) setNewQQuestionGu(res.questionGu);
+                    if (res.detailsGu) setNewQDetailsGu(res.detailsGu);
+                } finally {
+                    setIsTranslatingQ(false);
+                }
+            };
+
+            const handleAiTranslateEditQ = async () => {
+                if (!editQQuestion.trim()) return;
+                setIsTranslatingEditQ(true);
+                try {
+                    const res = await translateTrainingQuestionAI({ question: editQQuestion, details: editQDetails, moduleName: editQCategory });
+                    if (res.question && res.question !== editQQuestion.trim()) setEditQQuestion(res.question);
+                    if (res.details && res.details !== editQDetails.trim()) setEditQDetails(res.details);
+                    if (res.questionHi) setEditQQuestionHi(res.questionHi);
+                    if (res.detailsHi) setEditQDetailsHi(res.detailsHi);
+                    if (res.questionGu) setEditQQuestionGu(res.questionGu);
+                    if (res.detailsGu) setEditQDetailsGu(res.detailsGu);
+                } finally {
+                    setIsTranslatingEditQ(false);
+                }
+            };
+
+            const handleAiTranslateAllMissing = async () => {
+                const targets = trainingQuestionsList.filter(q => !q.questionHi || !q.questionGu);
+                if (targets.length === 0) { alert('All questions already have Hindi & Gujarati translations.'); return; }
+                setIsTranslatingAll(true);
+                try {
+                    let currentList = [...trainingQuestionsList];
+                    for (let i = 0; i < currentList.length; i++) {
+                        const item = currentList[i];
+                        if (!item.questionHi || !item.questionGu) {
+                            const res = await translateTrainingQuestionAI({ question: item.question, details: item.details, moduleName: item.category });
+                            const merged = {
+                                ...item,
+                                question: res.question || item.question,
+                                details: res.details !== undefined ? res.details : item.details,
+                                questionHi: item.questionHi || res.questionHi || '',
+                                detailsHi: item.detailsHi || res.detailsHi || '',
+                                questionGu: item.questionGu || res.questionGu || '',
+                                detailsGu: item.detailsGu || res.detailsGu || ''
+                            };
+                            currentList[i] = merged;
+                            saveQuestionToSupabase(merged, i + 1);
+                        }
+                    }
+                    setTrainingQuestionsList(currentList);
+                    saveTrainingQuestionsMaster(currentList);
+                } finally {
+                    setIsTranslatingAll(false);
+                }
+            };
+
+            const handleAddQuestion = async (e) => {
                 e && e.preventDefault();
                 if (!newQQuestion.trim()) { alert('Please enter question / training point description'); return; }
                 const targetCat = (activeModuleBook && activeModuleBook !== '__ALL__')
                     ? activeModuleBook
                     : (newQCategory.trim() || 'General Test');
+                const qText = newQQuestion.trim();
+                const dText = newQDetails.trim();
+                let qHi = newQQuestionHi.trim();
+                let dHi = newQDetailsHi.trim();
+                let qGu = newQQuestionGu.trim();
+                let dGu = newQDetailsGu.trim();
+                const qId = 'Q_' + Date.now().toString().slice(-6);
+
                 const newQ = {
-                    id: 'Q_' + Date.now().toString().slice(-6),
+                    id: qId,
                     category: targetCat,
-                    question: newQQuestion.trim(),
-                    details: newQDetails.trim(),
-                    questionHi: newQQuestionHi.trim(),
-                    detailsHi: newQDetailsHi.trim(),
-                    questionGu: newQQuestionGu.trim(),
-                    detailsGu: newQDetailsGu.trim(),
+                    question: qText,
+                    details: dText,
+                    questionHi: qHi,
+                    detailsHi: dHi,
+                    questionGu: qGu,
+                    detailsGu: dGu,
                     active: true
                 };
                 const updated = [...trainingQuestionsList, newQ];
@@ -16088,6 +16309,31 @@ END $$;`;
                 setNewQDetailsHi('');
                 setNewQQuestionGu('');
                 setNewQDetailsGu('');
+
+                // Auto-translate in background if Hindi or Gujarati was left blank
+                if (!qHi || !qGu) {
+                    translateTrainingQuestionAI({ question: qText, details: dText, moduleName: targetCat }).then(res => {
+                        if (!res.questionHi && !res.questionGu) return;
+                        setTrainingQuestionsList(prev => {
+                            const idx = prev.findIndex(item => item.id === qId);
+                            if (idx === -1) return prev;
+                            const enriched = {
+                                ...prev[idx],
+                                question: res.question || prev[idx].question,
+                                details: res.details !== undefined ? res.details : prev[idx].details,
+                                questionHi: prev[idx].questionHi || res.questionHi || '',
+                                detailsHi: prev[idx].detailsHi || res.detailsHi || '',
+                                questionGu: prev[idx].questionGu || res.questionGu || '',
+                                detailsGu: prev[idx].detailsGu || res.detailsGu || ''
+                            };
+                            const next = [...prev];
+                            next[idx] = enriched;
+                            saveTrainingQuestionsMaster(next);
+                            saveQuestionToSupabase(enriched, idx + 1);
+                            return next;
+                        });
+                    }).catch(() => {});
+                }
             };
 
             const handleStartEditQuestion = (q) => {
@@ -16817,7 +17063,18 @@ END $$;`;
                                                 </p>
                                             </div>
                                         </div>
-                                        <div className="flex items-center gap-2 flex-wrap">
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                            {trainingQuestionsList.some(q => !q.questionHi || !q.questionGu) && (
+                                                <button
+                                                    type="button"
+                                                    disabled={isTranslatingAll}
+                                                    onClick={handleAiTranslateAllMissing}
+                                                    className="px-2 py-1 rounded-lg text-[10.5px] font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer disabled:opacity-50 transition-all"
+                                                    title="Automatically AI-translate all untranslated questions to Hindi & Gujarati"
+                                                >
+                                                    {isTranslatingAll ? '✨ Translating...' : '✨ AI Translate All'}
+                                                </button>
+                                            )}
                                             <div className="inline-flex items-center bg-slate-100 border border-slate-200 rounded-lg p-0.5">
                                                 {[
                                                     { id: 'en', label: 'EN' },
@@ -16896,13 +17153,22 @@ END $$;`;
                                             />
                                             <button
                                                 type="button"
+                                                disabled={isTranslatingQ}
+                                                onClick={handleAiTranslateNewQ}
+                                                className="px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer shrink-0 disabled:opacity-50 transition-all"
+                                                title="AI auto-translate between English, Hindi & Gujarati"
+                                            >
+                                                {isTranslatingQ ? '✨ Translating...' : '✨ AI Translate'}
+                                            </button>
+                                            <button
+                                                type="button"
                                                 onClick={() => setShowNewLangFields(!showNewLangFields)}
                                                 className={'px-2.5 py-1.5 rounded-lg text-[11px] font-medium border cursor-pointer shrink-0 transition-all ' + (
                                                     showNewLangFields ? 'bg-indigo-50 border-indigo-300 text-indigo-700' : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-100'
                                                 )}
-                                                title="Add Hindi & Gujarati translations for trainer understanding"
+                                                title="Edit Hindi & Gujarati translations"
                                             >
-                                                🌐 हिन्दी / ગુજરાતી
+                                                🌐 HI / GU
                                             </button>
                                             <button
                                                 type="submit"
@@ -17039,21 +17305,31 @@ END $$;`;
                                                                     />
                                                                 </div>
                                                             </div>
-                                                            <div className="flex justify-end gap-2 pt-1">
+                                                            <div className="flex justify-between items-center gap-2 pt-1">
                                                                 <button
                                                                     type="button"
-                                                                    onClick={() => setEditingQId(null)}
-                                                                    className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1 rounded-md text-[11px] font-medium cursor-pointer"
+                                                                    disabled={isTranslatingEditQ}
+                                                                    onClick={handleAiTranslateEditQ}
+                                                                    className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer disabled:opacity-50"
                                                                 >
-                                                                    Cancel
+                                                                    {isTranslatingEditQ ? '✨ Translating...' : '✨ AI Auto-Translate (EN / HI / GU)'}
                                                                 </button>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => handleSaveEditQuestion(q.id)}
-                                                                    className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1 rounded-md text-[11px] font-medium cursor-pointer shadow-2xs"
-                                                                >
-                                                                    Save Changes
-                                                                </button>
+                                                                <div className="flex gap-2">
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setEditingQId(null)}
+                                                                        className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1 rounded-md text-[11px] font-medium cursor-pointer"
+                                                                    >
+                                                                        Cancel
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleSaveEditQuestion(q.id)}
+                                                                        className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1 rounded-md text-[11px] font-medium cursor-pointer shadow-2xs"
+                                                                    >
+                                                                        Save Changes
+                                                                    </button>
+                                                                </div>
                                                             </div>
                                                         </div>
                                                     ) : (
