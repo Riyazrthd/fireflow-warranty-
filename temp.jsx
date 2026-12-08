@@ -16047,6 +16047,8 @@ END $$;`;
             const [isTranslatingQ, setIsTranslatingQ] = useState(false);
             const [isTranslatingEditQ, setIsTranslatingEditQ] = useState(false);
             const [isTranslatingAll, setIsTranslatingAll] = useState(false);
+            const [draggedQIdx, setDraggedQIdx] = useState(null);
+            const [dragOverQIdx, setDragOverQIdx] = useState(null);
             
             // Edit state for Training Questions
             const [editingQId, setEditingQId] = useState(null);
@@ -16418,6 +16420,19 @@ END $$;`;
                 setTrainingQuestionsList(copy);
                 saveTrainingQuestionsMaster(copy);
                 // Save updated orders
+                copy.forEach((item, pos) => {
+                    saveQuestionToSupabase(item, pos + 1);
+                });
+            };
+
+            const handleReorderQuestions = (fromIdx, toIdx) => {
+                if (fromIdx === null || toIdx === null || fromIdx === toIdx) return;
+                if (fromIdx < 0 || toIdx < 0 || fromIdx >= trainingQuestionsList.length || toIdx >= trainingQuestionsList.length) return;
+                const copy = [...trainingQuestionsList];
+                const [moved] = copy.splice(fromIdx, 1);
+                copy.splice(toIdx, 0, moved);
+                setTrainingQuestionsList(copy);
+                saveTrainingQuestionsMaster(copy);
                 copy.forEach((item, pos) => {
                     saveQuestionToSupabase(item, pos + 1);
                 });
@@ -17252,7 +17267,43 @@ END $$;`;
                                                 return true;
                                             })
                                             .map((q, bookIdx) => (
-                                                <div key={q.id || q.origIdx} className="p-2.5 bg-white rounded-xl border border-slate-200 flex flex-col gap-1.5 shadow-2xs hover:border-slate-300 transition-all">
+                                                <div
+                                                    key={q.id || q.origIdx}
+                                                    data-question-card="true"
+                                                    draggable={editingQId !== q.id}
+                                                    onDragStart={(e) => {
+                                                        setDraggedQIdx(q.origIdx);
+                                                        e.dataTransfer.effectAllowed = 'move';
+                                                        try { e.dataTransfer.setData('text/plain', String(q.origIdx)); } catch(err) {}
+                                                    }}
+                                                    onDragOver={(e) => {
+                                                        e.preventDefault();
+                                                        e.dataTransfer.dropEffect = 'move';
+                                                        if (dragOverQIdx !== q.origIdx) setDragOverQIdx(q.origIdx);
+                                                    }}
+                                                    onDragLeave={() => {
+                                                        if (dragOverQIdx === q.origIdx) setDragOverQIdx(null);
+                                                    }}
+                                                    onDrop={(e) => {
+                                                        e.preventDefault();
+                                                        const rawFrom = e.dataTransfer ? e.dataTransfer.getData('text/plain') : '';
+                                                        const fromIdx = draggedQIdx !== null ? draggedQIdx : (rawFrom !== '' ? parseInt(rawFrom, 10) : null);
+                                                        handleReorderQuestions(fromIdx, q.origIdx);
+                                                        setDraggedQIdx(null);
+                                                        setDragOverQIdx(null);
+                                                    }}
+                                                    onDragEnd={() => {
+                                                        setDraggedQIdx(null);
+                                                        setDragOverQIdx(null);
+                                                    }}
+                                                    className={'p-2.5 bg-white rounded-xl border flex flex-col gap-1.5 shadow-2xs transition-all ' + (
+                                                        draggedQIdx === q.origIdx
+                                                            ? 'opacity-45 border-indigo-400 scale-[0.99]'
+                                                            : dragOverQIdx === q.origIdx
+                                                                ? 'border-indigo-500 ring-2 ring-indigo-300 bg-indigo-50/30'
+                                                                : 'border-slate-200 hover:border-slate-300'
+                                                    )}
+                                                >
                                                     {editingQId === q.id ? (
                                                         <div className="space-y-2 p-1.5 bg-indigo-50/50 rounded-lg border border-indigo-200">
                                                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -17351,6 +17402,12 @@ END $$;`;
                                                     ) : (
                                                         <div className="flex items-start justify-between gap-2">
                                                             <div className="flex items-start gap-2 flex-1 min-w-0">
+                                                                <span
+                                                                    className="text-slate-300 hover:text-indigo-600 cursor-grab active:cursor-grabbing select-none pt-0.5 text-xs leading-none shrink-0"
+                                                                    title="Drag to reorder question"
+                                                                >
+                                                                    ⋮⋮
+                                                                </span>
                                                                 <div className="flex flex-col gap-0 pt-0.5">
                                                                     <button
                                                                         type="button"
