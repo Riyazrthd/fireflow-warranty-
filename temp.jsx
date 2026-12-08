@@ -5744,6 +5744,7 @@ CREATE TABLE IF NOT EXISTS public.training_questions (
     details_gu TEXT,
     display_order INTEGER DEFAULT 0,
     active BOOLEAN DEFAULT TRUE,
+    mandatory BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::TEXT, NOW()) NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::TEXT, NOW()) NOT NULL
 );
@@ -5752,7 +5753,8 @@ ALTER TABLE public.training_questions
     ADD COLUMN IF NOT EXISTS question_hi TEXT,
     ADD COLUMN IF NOT EXISTS details_hi TEXT,
     ADD COLUMN IF NOT EXISTS question_gu TEXT,
-    ADD COLUMN IF NOT EXISTS details_gu TEXT;
+    ADD COLUMN IF NOT EXISTS details_gu TEXT,
+    ADD COLUMN IF NOT EXISTS mandatory BOOLEAN DEFAULT TRUE;
 
 ALTER TABLE public.training_questions ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow public all on training_questions" ON public.training_questions;
@@ -5858,7 +5860,8 @@ ON CONFLICT (id) DO NOTHING;`;
                             detailsHi: d.details_hi || '',
                             questionGu: d.question_gu || '',
                             detailsGu: d.details_gu || '',
-                            active: d.active !== false
+                            active: d.active !== false,
+                            mandatory: d.mandatory !== false
                         })));
                         saveTrainingQuestionsMaster(normalized);
                         return { available: true, count: normalized.length, data: normalized };
@@ -5885,6 +5888,7 @@ ON CONFLICT (id) DO NOTHING;`;
                     details_gu: questionItem.detailsGu || null,
                     display_order: displayOrder || 0,
                     active: questionItem.active !== false,
+                    mandatory: questionItem.mandatory !== false,
                     updated_at: new Date().toISOString()
                 };
                 let { error } = await sb.from('training_questions').upsert(payload);
@@ -5894,6 +5898,7 @@ ON CONFLICT (id) DO NOTHING;`;
                     delete fbPayload.details_hi;
                     delete fbPayload.question_gu;
                     delete fbPayload.details_gu;
+                    delete fbPayload.mandatory;
                     const retry = await sb.from('training_questions').upsert(fbPayload);
                     error = retry.error;
                 }
@@ -6462,7 +6467,8 @@ END $$;`;
             ];
 
             const selectedDocsList = cert?.selectedHandoverDocuments || cert?.handoverSnapshot?.documents || [];
-            const questionsList = cert?.questions && cert.questions.length > 0 ? cert.questions : loadTrainingQuestionsMaster().filter(q => q.active !== false);
+            const rawQuestionsList = cert?.questions && cert.questions.length > 0 ? cert.questions : loadTrainingQuestionsMaster().filter(q => q.active !== false);
+            const questionsList = rawQuestionsList.filter(q => !q.skipped && (q.mandatory !== false || q.completed));
 
             const html = `<!DOCTYPE html>
 <html lang="en">
@@ -7325,9 +7331,10 @@ END $$;`;
             const [dayStatuses, setDayStatuses] = useState(() => cert?.dayStatuses || { 1: 'InProgress' });
 
             // ── COMPUTED STATS ──
-            const completedCount = questions.filter(q => q.completed).length;
-            const totalCount = questions.length;
-            const completionPct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+            const applicableQuestions = questions.filter(q => !q.skipped && (q.mandatory !== false || q.completed));
+            const completedCount = applicableQuestions.filter(q => q.completed).length;
+            const totalCount = applicableQuestions.length;
+            const completionPct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 100;
 
             const currentDayAttendees = attendanceByDay[trainingDay] || [];
             const currentDateForActiveDay = getTrainingDateForDay(startDate, trainingDay);
@@ -7438,9 +7445,27 @@ END $$;`;
                         return {
                             ...q,
                             completed: nextCompleted,
+                            skipped: nextCompleted ? false : q.skipped,
                             completedOnDay: nextCompleted ? trainingDay : null,
                             completedDate: nextCompleted ? currentDateForActiveDay : null,
                             completedBy: nextCompleted ? (commissioningEngineer || 'Trainer') : null
+                        };
+                    }
+                    return q;
+                }));
+            };
+
+            const handleToggleSkipQuestion = (qId) => {
+                setQuestions(prev => prev.map(q => {
+                    if (q.id === qId) {
+                        const nextSkipped = !q.skipped;
+                        return {
+                            ...q,
+                            skipped: nextSkipped,
+                            completed: nextSkipped ? false : q.completed,
+                            completedOnDay: nextSkipped ? null : q.completedOnDay,
+                            completedDate: nextSkipped ? null : q.completedDate,
+                            completedBy: nextSkipped ? null : q.completedBy
                         };
                     }
                     return q;
@@ -7568,10 +7593,10 @@ END $$;`;
                     }
                 }
 
-                // Check questions completion
-                const pendingQuestions = questions.filter(q => !q.completed);
+                // Check mandatory questions completion (optional / N/A skipped questions do not block)
+                const pendingQuestions = questions.filter(q => q.mandatory !== false && !q.skipped && !q.completed);
                 if (pendingQuestions.length > 0) {
-                    issues.push(pendingQuestions.length + ' training questions are still pending in the checklist (' + completionPct + '% completed).');
+                    issues.push(pendingQuestions.length + ' mandatory training question(s) are still pending in the checklist (' + completionPct + '% completed).');
                 }
 
                 // Group photos are optional per customer requirements
@@ -8216,10 +8241,12 @@ END $$;`;
                                     <div className="space-y-2">
                                         {questions.map((q, idx) => {
                                             const isDone = q.completed;
+                                            const isSkipped = !!q.skipped;
+                                            const isOptional = q.mandatory === false;
                                             const localized = getQuestionTextByLang(q, questionLang);
                                             const showEnRef = questionLang !== 'en' && localized.question && localized.question !== q.question;
                                             return (
-                                                <div key={q.id || idx} className={'p-3 rounded-2xl border transition-all shadow-2xs ' + (isDone ? 'bg-emerald-50/60 border-emerald-300' : 'bg-slate-50 border-slate-200 hover:bg-white')}>
+                                                <div key={q.id || idx} className={'p-3 rounded-2xl border transition-all shadow-2xs ' + (isSkipped ? 'bg-slate-100/70 border-slate-200 opacity-75' : isDone ? 'bg-emerald-50/60 border-emerald-300' : 'bg-slate-50 border-slate-200 hover:bg-white')}>
                                                     <div className="flex items-start gap-3">
                                                         <button
                                                             type="button"
@@ -8237,12 +8264,22 @@ END $$;`;
                                                                 <span className="text-[9px] font-medium uppercase px-2 py-0.5 bg-amber-50 text-amber-900 border border-amber-200 rounded-md">
                                                                     {q.category || 'Test'}
                                                                 </span>
-                                                                <span className={'font-medium text-xs ' + (isDone ? 'text-emerald-950 font-medium' : 'text-slate-900')}>
+                                                                {isOptional && (
+                                                                    <span className="text-[9px] font-medium px-1.5 py-0.5 bg-slate-100 text-slate-600 border border-slate-200 rounded-md">
+                                                                        Optional
+                                                                    </span>
+                                                                )}
+                                                                <span className={'font-medium text-xs ' + (isSkipped ? 'line-through text-slate-400' : isDone ? 'text-emerald-950 font-medium' : 'text-slate-900')}>
                                                                     {idx + 1}. {localized.question}
                                                                 </span>
                                                                 {isDone && (
                                                                     <span className="bg-emerald-200/80 text-emerald-900 text-[8px] font-medium uppercase px-2 py-0.5 rounded-md">
                                                                         ✓ Cleared on Day {q.completedOnDay || trainingDay} {q.completedDate ? ('(' + formatTrainingDateText(q.completedDate) + ')') : ''}
+                                                                    </span>
+                                                                )}
+                                                                {isSkipped && (
+                                                                    <span className="bg-slate-200 text-slate-600 text-[8.5px] font-medium px-2 py-0.5 rounded-md">
+                                                                        N/A · Not on Vehicle (Excluded from Certificate)
                                                                     </span>
                                                                 )}
                                                             </div>
@@ -8256,9 +8293,23 @@ END $$;`;
                                                             </p>
                                                         </div>
 
-                                                        <button type="button" onClick={() => handleRemoveQuestion(q.id)} className="text-slate-400 hover:text-rose-600 p-1 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer" title="Remove question">
-                                                            <Icon name="trash-2" size={12}/>
-                                                        </button>
+                                                        <div className="flex items-center gap-1 shrink-0">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleToggleSkipQuestion(q.id)}
+                                                                className={'text-[9.5px] font-medium px-2 py-1 rounded-lg border transition-colors cursor-pointer ' + (
+                                                                    isSkipped
+                                                                        ? 'bg-slate-700 text-white border-slate-700'
+                                                                        : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100 hover:text-slate-800'
+                                                                )}
+                                                                title="Mark N/A if not installed on this vehicle (excluded from Certificate)"
+                                                            >
+                                                                {isSkipped ? 'N/A ✓' : 'N/A'}
+                                                            </button>
+                                                            <button type="button" onClick={() => handleRemoveQuestion(q.id)} className="text-slate-400 hover:text-rose-600 p-1 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer" title="Remove question">
+                                                                <Icon name="trash-2" size={12}/>
+                                                            </button>
+                                                        </div>
                                                     </div>
                                                 </div>
                                             );
@@ -16043,6 +16094,8 @@ END $$;`;
             const [newQQuestionGu, setNewQQuestionGu] = useState('');
             const [newQDetailsGu, setNewQDetailsGu] = useState('');
             const [showNewLangFields, setShowNewLangFields] = useState(false);
+            const [newQMandatory, setNewQMandatory] = useState(true);
+            const [editQMandatory, setEditQMandatory] = useState(true);
             const [adminQLang, setAdminQLang] = useState('en');
             const [isTranslatingQ, setIsTranslatingQ] = useState(false);
             const [isTranslatingEditQ, setIsTranslatingEditQ] = useState(false);
@@ -16315,7 +16368,8 @@ END $$;`;
                     detailsHi: dHi,
                     questionGu: qGu,
                     detailsGu: dGu,
-                    active: true
+                    active: true,
+                    mandatory: !!newQMandatory
                 };
                 const updated = [...trainingQuestionsList, newQ];
                 setTrainingQuestionsList(updated);
@@ -16327,6 +16381,7 @@ END $$;`;
                 setNewQDetailsHi('');
                 setNewQQuestionGu('');
                 setNewQDetailsGu('');
+                setNewQMandatory(true);
 
                 // Auto-translate in background if Hindi or Gujarati was left blank
                 if (!qHi || !qGu) {
@@ -16363,6 +16418,7 @@ END $$;`;
                 setEditQDetailsHi(q.detailsHi || q.details_hi || '');
                 setEditQQuestionGu(q.questionGu || q.question_gu || '');
                 setEditQDetailsGu(q.detailsGu || q.details_gu || '');
+                setEditQMandatory(q.mandatory !== false);
             };
 
             const handleSaveEditQuestion = (qId) => {
@@ -16377,7 +16433,8 @@ END $$;`;
                     questionHi: editQQuestionHi.trim(),
                     detailsHi: editQDetailsHi.trim(),
                     questionGu: editQQuestionGu.trim(),
-                    detailsGu: editQDetailsGu.trim()
+                    detailsGu: editQDetailsGu.trim(),
+                    mandatory: !!editQMandatory
                 };
                 const updated = [...trainingQuestionsList];
                 updated[idx] = updatedItem;
@@ -16385,6 +16442,20 @@ END $$;`;
                 saveTrainingQuestionsMaster(updated);
                 saveQuestionToSupabase(updatedItem, idx + 1);
                 setEditingQId(null);
+            };
+
+            const handleToggleQuestionMandatory = (qId) => {
+                const idx = trainingQuestionsList.findIndex(q => q.id === qId);
+                if (idx === -1) return;
+                const updatedItem = {
+                    ...trainingQuestionsList[idx],
+                    mandatory: trainingQuestionsList[idx].mandatory === false ? true : false
+                };
+                const updated = [...trainingQuestionsList];
+                updated[idx] = updatedItem;
+                setTrainingQuestionsList(updated);
+                saveTrainingQuestionsMaster(updated);
+                saveQuestionToSupabase(updatedItem, idx + 1);
             };
 
             const handleDeleteQuestion = (qId) => {
@@ -17208,6 +17279,15 @@ END $$;`;
                                                 + Add to Book
                                             </button>
                                         </div>
+                                        <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer select-none">
+                                            <input
+                                                type="checkbox"
+                                                checked={!newQMandatory}
+                                                onChange={e => setNewQMandatory(!e.target.checked)}
+                                                className="rounded border-slate-300 text-indigo-600"
+                                            />
+                                            <span>Optional item (skip / exclude from Certificate if not installed on vehicle, e.g. DCP)</span>
+                                        </label>
                                         {showNewLangFields && (
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1.5 border-t border-slate-200/80">
                                                 <div className="space-y-1 bg-white p-2 rounded-lg border border-slate-200">
@@ -17372,15 +17452,26 @@ END $$;`;
                                                                     />
                                                                 </div>
                                                             </div>
-                                                            <div className="flex justify-between items-center gap-2 pt-1">
-                                                                <button
-                                                                    type="button"
-                                                                    disabled={isTranslatingEditQ}
-                                                                    onClick={handleAiTranslateEditQ}
-                                                                    className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer disabled:opacity-50"
-                                                                >
-                                                                    {isTranslatingEditQ ? '✨ Translating...' : '✨ AI Auto-Translate (EN / HI / GU)'}
-                                                                </button>
+                                                            <div className="flex justify-between items-center gap-2 pt-1 flex-wrap">
+                                                                <div className="flex items-center gap-2 flex-wrap">
+                                                                    <button
+                                                                        type="button"
+                                                                        disabled={isTranslatingEditQ}
+                                                                        onClick={handleAiTranslateEditQ}
+                                                                        className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                                                                    >
+                                                                        {isTranslatingEditQ ? '✨ Translating...' : '✨ AI Auto-Translate (EN / HI / GU)'}
+                                                                    </button>
+                                                                    <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer select-none">
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            checked={!editQMandatory}
+                                                                            onChange={e => setEditQMandatory(!e.target.checked)}
+                                                                            className="rounded border-slate-300 text-indigo-600"
+                                                                        />
+                                                                        <span>Optional</span>
+                                                                    </label>
+                                                                </div>
                                                                 <div className="flex gap-2">
                                                                     <button
                                                                         type="button"
@@ -17468,6 +17559,16 @@ END $$;`;
                                                             </div>
 
                                                             <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleToggleQuestionMandatory(q.id)}
+                                                                    className={'text-[10px] font-medium px-2 py-0.5 rounded-md cursor-pointer transition-all ' + (
+                                                                        q.mandatory !== false ? 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100' : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200'
+                                                                    )}
+                                                                    title={q.mandatory !== false ? 'Mandatory for all vehicles' : 'Optional (can be skipped / N/A if not on vehicle)'}
+                                                                >
+                                                                    {q.mandatory !== false ? 'Mandatory' : 'Optional'}
+                                                                </button>
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => handleToggleQuestionActive(q.id)}
