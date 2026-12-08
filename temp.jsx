@@ -10499,12 +10499,21 @@ END $$;`;
                                                         </p>
                                                     </div>
                                                     <div className="flex flex-wrap items-center gap-2">
+                                                        {existingCert.status === 'Finalized' && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => printCommissioningCertificatePdf(existingCert, selectedTrainerTruck, selectedTrainerCustomer)}
+                                                                className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-[10.5px] font-medium uppercase tracking-wider flex items-center gap-1.5 shadow-2xs cursor-pointer transition-all"
+                                                            >
+                                                                <Icon name="printer" size={12}/> Print / View Certificate
+                                                            </button>
+                                                        )}
                                                         <button
                                                             type="button"
                                                             onClick={() => setSelectedCommissioningTruck({ truck: selectedTrainerTruck, customer: selectedTrainerCustomer, cert: existingCert })}
                                                             className="bg-slate-900 hover:bg-black text-white px-4 py-2 rounded-lg text-[10.5px] font-medium uppercase tracking-wider flex items-center gap-1.5 shadow-2xs cursor-pointer transition-all"
                                                         >
-                                                            <Icon name="play" size={12} className="text-amber-400"/> Continue Day {existingCert.currentDay || 1}
+                                                            <Icon name={existingCert.status === 'Finalized' ? "edit-2" : "play"} size={12} className="text-amber-400"/> {existingCert.status === 'Finalized' ? 'Review / Edit' : `Continue Day ${existingCert.currentDay || 1}`}
                                                         </button>
                                                         <button
                                                             type="button"
