@@ -16976,14 +16976,6 @@ END $$;`;
                                         >
                                             🔄 Sync
                                         </button>
-                                        <button
-                                            type="button"
-                                            onClick={handleResetDefaultQuestions}
-                                            className="text-[10.5px] font-medium px-2.5 py-1 rounded-md bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer"
-                                            title="Reset to 10 Standard Questions"
-                                        >
-                                            ↺ Reset 10 Defaults
-                                        </button>
                                     </div>
                                 </div>
 
