@@ -15637,8 +15637,25 @@ ON CONFLICT (id) DO NOTHING;`;
             const [editingDocId, setEditingDocId] = useState(null);
             const [editDocName, setEditDocName] = useState('');
 
-            // Training Questions state
+            // Training Questions & Module Books state
             const [trainingQuestionsList, setTrainingQuestionsList] = useState(() => loadTrainingQuestionsMaster());
+            const [customModules, setCustomModules] = useState(() => {
+                try {
+                    const saved = localStorage.getItem('ff_training_modules_custom');
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        if (Array.isArray(parsed)) return parsed;
+                    }
+                } catch(e) {}
+                return [];
+            });
+            const [activeModuleBook, setActiveModuleBook] = useState(() => {
+                const list = loadTrainingQuestionsMaster();
+                return list[0]?.category || '__ALL__';
+            });
+            const [newModuleName, setNewModuleName] = useState('');
+            const [renamingModule, setRenamingModule] = useState(null);
+            const [renameModuleVal, setRenameModuleVal] = useState('');
             const [newQCategory, setNewQCategory] = useState('Chassis & Driveline');
             const [newQQuestion, setNewQQuestion] = useState('');
             const [newQDetails, setNewQDetails] = useState('');
@@ -15701,12 +15718,90 @@ ON CONFLICT (id) DO NOTHING;`;
                 });
             };
 
+            const saveCustomModules = (mods) => {
+                setCustomModules(mods);
+                try { localStorage.setItem('ff_training_modules_custom', JSON.stringify(mods)); } catch(e) {}
+            };
+
+            const moduleBooksList = React.useMemo(() => {
+                const seen = new Set();
+                const ordered = [];
+                trainingQuestionsList.forEach(q => {
+                    const m = (q.category || 'General Test').trim();
+                    if (m && !seen.has(m.toLowerCase())) {
+                        seen.add(m.toLowerCase());
+                        ordered.push(m);
+                    }
+                });
+                customModules.forEach(m => {
+                    const clean = (m || '').trim();
+                    if (clean && !seen.has(clean.toLowerCase())) {
+                        seen.add(clean.toLowerCase());
+                        ordered.push(clean);
+                    }
+                });
+                return ordered;
+            }, [trainingQuestionsList, customModules]);
+
+            const handleAddModule = (e) => {
+                e && e.preventDefault();
+                const name = newModuleName.trim();
+                if (!name) return;
+                const existing = moduleBooksList.find(m => m.toLowerCase() === name.toLowerCase());
+                const targetName = existing || name;
+                if (!existing) {
+                    saveCustomModules([...customModules, targetName]);
+                }
+                setActiveModuleBook(targetName);
+                setNewQCategory(targetName);
+                setNewModuleName('');
+            };
+
+            const handleSaveRenameModule = (oldName) => {
+                const nextName = renameModuleVal.trim();
+                if (!nextName || nextName === oldName) {
+                    setRenamingModule(null);
+                    return;
+                }
+                const updatedQs = trainingQuestionsList.map(q =>
+                    (q.category || 'General Test') === oldName ? { ...q, category: nextName } : q
+                );
+                setTrainingQuestionsList(updatedQs);
+                saveTrainingQuestionsMaster(updatedQs);
+                updatedQs.forEach((item, pos) => {
+                    if (item.category === nextName) saveQuestionToSupabase(item, pos + 1);
+                });
+                const updatedMods = customModules.map(m => m === oldName ? nextName : m);
+                if (!updatedMods.includes(nextName)) updatedMods.push(nextName);
+                saveCustomModules(updatedMods);
+                if (activeModuleBook === oldName) setActiveModuleBook(nextName);
+                setRenamingModule(null);
+            };
+
+            const handleDeleteModule = (modName) => {
+                const count = trainingQuestionsList.filter(q => (q.category || 'General Test') === modName).length;
+                if (count > 0 && !confirm(`Delete module "${modName}" and its ${count} question(s) from the checklist?`)) {
+                    return;
+                }
+                const updatedQs = trainingQuestionsList.filter(q => (q.category || 'General Test') !== modName);
+                trainingQuestionsList.filter(q => (q.category || 'General Test') === modName).forEach(q => deleteQuestionFromSupabase(q.id));
+                setTrainingQuestionsList(updatedQs);
+                saveTrainingQuestionsMaster(updatedQs);
+                saveCustomModules(customModules.filter(m => m !== modName));
+                if (activeModuleBook === modName) {
+                    setActiveModuleBook(updatedQs[0]?.category || '__ALL__');
+                }
+            };
+
             const handleAddQuestion = (e) => {
                 e && e.preventDefault();
                 if (!newQQuestion.trim()) { alert('Please enter question / training point description'); return; }
+                const targetCat = (activeModuleBook && activeModuleBook !== '__ALL__')
+                    ? activeModuleBook
+                    : (newQCategory.trim() || 'General Test');
                 const newQ = {
                     id: 'Q_' + Date.now().toString().slice(-6),
-                    category: newQCategory.trim() || 'General Test',
+                    category: targetCat,
                     question: newQQuestion.trim(),
                     details: newQDetails.trim(),
                     active: true
@@ -16227,264 +16322,359 @@ ON CONFLICT (id) DO NOTHING;`;
                                 )}
                             </div>
 
-                            {/* Add New Question Form */}
-                            <form onSubmit={handleAddQuestion} className="p-2.5 bg-slate-50/80 rounded-xl border border-slate-200 space-y-2">
-                                <div className="flex items-center justify-between">
-                                    <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1">
-                                        <span>➕ Add New Training Point / Commissioning Question</span>
-                                    </span>
-                                </div>
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                                    <div>
-                                        <label className="text-[10.5px] font-medium text-slate-600 block mb-0.5">Category</label>
-                                        <input
-                                            type="text"
-                                            list="preset-categories-list"
-                                            value={newQCategory}
-                                            onChange={e => setNewQCategory(e.target.value)}
-                                            placeholder="e.g. Chassis & Driveline"
-                                            className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-normal text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
-                                        />
-                                        <datalist id="preset-categories-list">
-                                            <option value="Chassis & Driveline" />
-                                            <option value="PTO & Transmission" />
-                                            <option value="Fire Pump Operations" />
-                                            <option value="Priming & Suction" />
-                                            <option value="High & Low Pressure" />
-                                            <option value="Foam Proportioning" />
-                                            <option value="Monitor Turret" />
-                                            <option value="Emergency Warning" />
-                                            <option value="Locker & Tools" />
-                                            <option value="Maintenance & Safety" />
-                                            <option value="Hydraulic & Winch" />
-                                            <option value="Electrical System" />
-                                            <option value="Acceptance Test" />
-                                        </datalist>
+                            {/* Module Bookshelf + Open Question Book Split View */}
+                            <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                                {/* Left: Modules / Question Bookshelf */}
+                                <div className="md:col-span-4 bg-slate-50/80 rounded-xl border border-slate-200 p-2.5 flex flex-col gap-2">
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-[11px] font-semibold text-slate-700">📚 Modules ({moduleBooksList.length})</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setActiveModuleBook('__ALL__')}
+                                            className={'text-[10.5px] font-medium px-2 py-0.5 rounded-md cursor-pointer transition-all ' + (
+                                                activeModuleBook === '__ALL__' ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                                            )}
+                                        >
+                                            All ({trainingQuestionsList.length})
+                                        </button>
                                     </div>
-                                    <div className="md:col-span-2">
-                                        <label className="text-[10.5px] font-medium text-slate-600 block mb-0.5">Question / Test Description *</label>
+
+                                    {/* Add New Module Input */}
+                                    <form onSubmit={handleAddModule} className="flex gap-1.5">
                                         <input
                                             type="text"
-                                            value={newQQuestion}
-                                            onChange={e => setNewQQuestion(e.target.value)}
-                                            placeholder="e.g. Suction Lift & Deep Water Priming Test"
-                                            className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-normal text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
-                                        />
-                                    </div>
-                                </div>
-                                <div>
-                                    <label className="text-[10.5px] font-medium text-slate-600 block mb-0.5">Details / Acceptance Criteria (Optional)</label>
-                                    <div className="flex gap-2">
-                                        <input
-                                            type="text"
-                                            value={newQDetails}
-                                            onChange={e => setNewQDetails(e.target.value)}
-                                            placeholder="e.g. Vacuum build-up within 25-30s from open reservoir/hydrant, primer automatic disengagement."
-                                            className="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-normal text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
+                                            value={newModuleName}
+                                            onChange={e => setNewModuleName(e.target.value)}
+                                            placeholder="+ New module (e.g. PTO Module)"
+                                            className="flex-1 min-w-0 bg-white border border-slate-300 rounded-lg px-2 py-1 text-[11px] text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
                                         />
                                         <button
                                             type="submit"
-                                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-1.5 rounded-lg text-xs font-medium cursor-pointer shadow-2xs transition-all shrink-0"
+                                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer shrink-0"
                                         >
-                                            Add Question
+                                            Add
                                         </button>
+                                    </form>
+
+                                    {/* Module Book List */}
+                                    <div className="flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto md:max-h-80 pb-1 md:pb-0">
+                                        {moduleBooksList.map(mod => {
+                                            const qCount = trainingQuestionsList.filter(q => (q.category || 'General Test') === mod).length;
+                                            const isSelected = activeModuleBook === mod;
+                                            return (
+                                                <div
+                                                    key={mod}
+                                                    className={'group flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border text-left transition-all shrink-0 md:shrink ' + (
+                                                        isSelected
+                                                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                                                            : 'bg-white text-slate-700 border-slate-200/80 hover:border-indigo-300 hover:bg-indigo-50/40'
+                                                    )}
+                                                >
+                                                    {renamingModule === mod ? (
+                                                        <div className="flex items-center gap-1 flex-1 min-w-0" onClick={e => e.stopPropagation()}>
+                                                            <input
+                                                                type="text"
+                                                                value={renameModuleVal}
+                                                                onChange={e => setRenameModuleVal(e.target.value)}
+                                                                onKeyDown={e => {
+                                                                    if (e.key === 'Enter') handleSaveRenameModule(mod);
+                                                                    if (e.key === 'Escape') setRenamingModule(null);
+                                                                }}
+                                                                autoFocus
+                                                                className="flex-1 min-w-0 bg-white text-slate-900 border border-indigo-300 rounded px-1.5 py-0.5 text-[11px]"
+                                                            />
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleSaveRenameModule(mod)}
+                                                                className="text-[10px] bg-emerald-500 text-white px-1.5 py-0.5 rounded cursor-pointer"
+                                                            >
+                                                                ✓
+                                                            </button>
+                                                        </div>
+                                                    ) : (
+                                                        <>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => { setActiveModuleBook(mod); setNewQCategory(mod); }}
+                                                                className="flex items-center gap-1.5 flex-1 min-w-0 text-left cursor-pointer"
+                                                            >
+                                                                <span className="text-[11px]">📖</span>
+                                                                <span className="text-[11.5px] font-medium truncate">{mod}</span>
+                                                            </button>
+                                                            <div className="flex items-center gap-1 shrink-0">
+                                                                <span className={'text-[10px] font-semibold px-1.5 py-0 rounded-full ' + (
+                                                                    isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                                                                )}>
+                                                                    {qCount}
+                                                                </span>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={(e) => { e.stopPropagation(); setRenamingModule(mod); setRenameModuleVal(mod); }}
+                                                                    className={'p-0.5 rounded opacity-60 hover:opacity-100 cursor-pointer ' + (isSelected ? 'text-white' : 'text-slate-400 hover:text-indigo-600')}
+                                                                    title="Rename Module"
+                                                                >
+                                                                    <Icon name="edit-2" size={11}/>
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={(e) => { e.stopPropagation(); handleDeleteModule(mod); }}
+                                                                    className={'p-0.5 rounded opacity-60 hover:opacity-100 cursor-pointer ' + (isSelected ? 'text-white' : 'text-slate-400 hover:text-rose-600')}
+                                                                    title="Delete Module"
+                                                                >
+                                                                    <Icon name="trash-2" size={11}/>
+                                                                </button>
+                                                            </div>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
                                     </div>
                                 </div>
-                            </form>
 
-                            {/* Search & Filter Bar */}
-                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="text-[11px] font-medium text-slate-500">Filter:</span>
-                                    <select
-                                        value={qFilterCat}
-                                        onChange={e => setQFilterCat(e.target.value)}
-                                        className="bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-700 outline-none"
-                                    >
-                                        <option value="All">All Categories ({trainingQuestionsList.length})</option>
-                                        {Array.from(new Set(trainingQuestionsList.map(q => q.category).filter(Boolean))).map(cat => (
-                                            <option key={cat} value={cat}>{cat}</option>
-                                        ))}
-                                    </select>
-                                </div>
-                                <div className="relative">
-                                    <input
-                                        type="text"
-                                        value={qSearchTerm}
-                                        onChange={e => setQSearchTerm(e.target.value)}
-                                        placeholder="Search questions..."
-                                        className="bg-slate-100 border border-slate-200 rounded-lg pl-2.5 pr-6 py-1 text-[11px] font-normal text-slate-800 outline-none w-48 focus:w-60 transition-all"
-                                    />
-                                    {qSearchTerm && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setQSearchTerm('')}
-                                            className="absolute right-1.5 top-1 text-slate-400 hover:text-slate-700 text-xs font-bold"
-                                        >
-                                            ✕
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* Questions List */}
-                            <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-                                {trainingQuestionsList
-                                    .map((q, origIdx) => ({ ...q, origIdx }))
-                                    .filter(q => {
-                                        if (qFilterCat !== 'All' && q.category !== qFilterCat) return false;
-                                        if (qSearchTerm.trim()) {
-                                            const term = qSearchTerm.trim().toLowerCase();
-                                            const matchQ = (q.question || '').toLowerCase().includes(term);
-                                            const matchC = (q.category || '').toLowerCase().includes(term);
-                                            const matchD = (q.details || '').toLowerCase().includes(term);
-                                            if (!matchQ && !matchC && !matchD) return false;
-                                        }
-                                        return true;
-                                    })
-                                    .map((q) => (
-                                        <div key={q.id || q.origIdx} className="p-3 bg-white rounded-xl border border-slate-200 flex flex-col gap-2 shadow-2xs hover:border-slate-300 transition-all">
-                                            {editingQId === q.id ? (
-                                                <div className="space-y-2 p-1 bg-indigo-50/50 rounded-lg border border-indigo-200">
-                                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                                                        <div>
-                                                            <label className="text-[9px] font-black uppercase text-indigo-900 block mb-0.5">Category</label>
-                                                            <input
-                                                                type="text"
-                                                                list="preset-categories-list"
-                                                                value={editQCategory}
-                                                                onChange={e => setEditQCategory(e.target.value)}
-                                                                className="w-full bg-white border border-indigo-300 rounded px-2 py-1 text-xs font-bold text-slate-800"
-                                                            />
-                                                        </div>
-                                                        <div className="sm:col-span-2">
-                                                            <label className="text-[9px] font-black uppercase text-indigo-900 block mb-0.5">Question Description</label>
-                                                            <input
-                                                                type="text"
-                                                                value={editQQuestion}
-                                                                onChange={e => setEditQQuestion(e.target.value)}
-                                                                className="w-full bg-white border border-indigo-300 rounded px-2 py-1 text-xs font-bold text-slate-800"
-                                                            />
-                                                        </div>
-                                                    </div>
-                                                    <div>
-                                                        <label className="text-[9px] font-black uppercase text-indigo-900 block mb-0.5">Details / Acceptance Criteria</label>
-                                                        <textarea
-                                                            rows={2}
-                                                            value={editQDetails}
-                                                            onChange={e => setEditQDetails(e.target.value)}
-                                                            className="w-full bg-white border border-indigo-300 rounded px-2 py-1 text-xs text-slate-800"
-                                                        />
-                                                    </div>
-                                                    <div className="flex justify-end gap-2 pt-1">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setEditingQId(null)}
-                                                            className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1 rounded text-[10px] font-bold cursor-pointer"
-                                                        >
-                                                            Cancel
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleSaveEditQuestion(q.id)}
-                                                            className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1 rounded text-[10px] font-black uppercase tracking-wider cursor-pointer shadow-2xs"
-                                                        >
-                                                            Save Changes
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            ) : (
-                                                <div className="flex items-start justify-between gap-2.5">
-                                                    <div className="flex items-start gap-2.5 flex-1 min-w-0">
-                                                        {/* Reorder Buttons */}
-                                                        <div className="flex flex-col gap-0.5 pt-0.5">
-                                                            <button
-                                                                type="button"
-                                                                disabled={q.origIdx === 0}
-                                                                onClick={() => handleMoveQuestion(q.origIdx, -1)}
-                                                                className="text-slate-300 hover:text-slate-700 disabled:opacity-20 cursor-pointer text-xs"
-                                                                title="Move Up"
-                                                            >
-                                                                ▲
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                disabled={q.origIdx === trainingQuestionsList.length - 1}
-                                                                onClick={() => handleMoveQuestion(q.origIdx, 1)}
-                                                                className="text-slate-300 hover:text-slate-700 disabled:opacity-20 cursor-pointer text-xs"
-                                                                title="Move Down"
-                                                            >
-                                                                ▼
-                                                            </button>
-                                                        </div>
-
-                                                        {/* Index Badge */}
-                                                        <span className="text-[10px] font-mono font-black text-slate-400 bg-slate-100 rounded px-1.5 py-0.5 shrink-0 mt-0.5">
-                                                            #{q.origIdx + 1}
-                                                        </span>
-
-                                                        {/* Text Content */}
-                                                        <div className="flex-1 min-w-0">
-                                                            <div className="flex items-center gap-1.5 flex-wrap">
-                                                                <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">
-                                                                    {q.category || 'General'}
-                                                                </span>
-                                                                {q.active === false && (
-                                                                    <span className="text-[9px] font-black uppercase px-1.5 py-0.2 rounded bg-rose-50 text-rose-600 border border-rose-200">
-                                                                        Disabled
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                            <h5 className={'text-xs font-bold mt-1 ' + (q.active === false ? 'line-through text-slate-400' : 'text-slate-900')}>
-                                                                {q.question}
-                                                            </h5>
-                                                            {q.details && (
-                                                                <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                                                                    {q.details}
-                                                                </p>
-                                                            )}
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Right Actions */}
-                                                    <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleToggleQuestionActive(q.id)}
-                                                            className={'text-[9px] font-black uppercase px-2 py-1 rounded-md cursor-pointer transition-all ' + (
-                                                                q.active !== false ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
-                                                            )}
-                                                            title={q.active !== false ? 'Active in new checklists' : 'Disabled from new checklists'}
-                                                        >
-                                                            {q.active !== false ? 'Active' : 'Disabled'}
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleStartEditQuestion(q)}
-                                                            className="text-slate-400 hover:text-indigo-600 p-1.5 rounded-lg hover:bg-indigo-50 transition-all cursor-pointer"
-                                                            title="Edit Question"
-                                                        >
-                                                            <Icon name="edit-2" size={13}/>
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleDeleteQuestion(q.id)}
-                                                            className="text-slate-300 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition-all cursor-pointer"
-                                                            title="Delete Question"
-                                                        >
-                                                            <Icon name="trash-2" size={13}/>
-                                                        </button>
-                                                    </div>
-                                                </div>
+                                {/* Right: Open Question Book for Selected Module */}
+                                <div className="md:col-span-8 flex flex-col gap-2.5 min-w-0">
+                                    {/* Question Book Header + Search */}
+                                    <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200">
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <span className="text-sm">📖</span>
+                                            <div className="min-w-0">
+                                                <h5 className="text-xs font-semibold text-slate-900 truncate">
+                                                    {activeModuleBook === '__ALL__' ? 'All Modules — Complete Question Book' : `${activeModuleBook} — Question Book`}
+                                                </h5>
+                                                <p className="text-[10.5px] text-slate-500">
+                                                    {activeModuleBook === '__ALL__'
+                                                        ? `${trainingQuestionsList.length} total checklist items across ${moduleBooksList.length} modules`
+                                                        : 'Add, edit, reorder, or toggle topics inside this module book'}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div className="relative">
+                                            <input
+                                                type="text"
+                                                value={qSearchTerm}
+                                                onChange={e => setQSearchTerm(e.target.value)}
+                                                placeholder="Search in book..."
+                                                className="bg-slate-50 border border-slate-200 rounded-lg pl-2.5 pr-6 py-1 text-[11px] text-slate-800 outline-none w-40 focus:w-52 focus:bg-white transition-all"
+                                            />
+                                            {qSearchTerm && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setQSearchTerm('')}
+                                                    className="absolute right-1.5 top-1 text-slate-400 hover:text-slate-700 text-xs"
+                                                >
+                                                    ✕
+                                                </button>
                                             )}
                                         </div>
-                                    ))}
-
-                                {trainingQuestionsList.length === 0 && (
-                                    <div className="p-6 text-center text-slate-400 text-xs">
-                                        No training questions configured. Click "Reset 10 Defaults" above to load the standard checklist.
                                     </div>
-                                )}
+
+                                    {/* Quick Add Topic / Question into Open Book */}
+                                    <form onSubmit={handleAddQuestion} className="p-2.5 bg-slate-50/80 rounded-xl border border-slate-200 space-y-2">
+                                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                                            {activeModuleBook === '__ALL__' && (
+                                                <div className="sm:col-span-4">
+                                                    <label className="text-[10px] font-medium text-slate-600 block mb-0.5">Module</label>
+                                                    <input
+                                                        type="text"
+                                                        list="preset-categories-list"
+                                                        value={newQCategory}
+                                                        onChange={e => setNewQCategory(e.target.value)}
+                                                        placeholder="e.g. PTO Module"
+                                                        className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
+                                                    />
+                                                </div>
+                                            )}
+                                            <div className={activeModuleBook === '__ALL__' ? 'sm:col-span-8' : 'sm:col-span-12'}>
+                                                <label className="text-[10px] font-medium text-slate-600 block mb-0.5">
+                                                    {activeModuleBook === '__ALL__' ? 'Topic / Question *' : `Add Topic / Question to "${activeModuleBook}" *`}
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={newQQuestion}
+                                                    onChange={e => setNewQQuestion(e.target.value)}
+                                                    placeholder="e.g. PTO Operation, Mechanical, Pneumatic, Throttle Control..."
+                                                    className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
+                                                />
+                                            </div>
+                                        </div>
+                                        <div className="flex gap-2">
+                                            <input
+                                                type="text"
+                                                value={newQDetails}
+                                                onChange={e => setNewQDetails(e.target.value)}
+                                                placeholder="Details / Acceptance Criteria (optional)..."
+                                                className="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
+                                            />
+                                            <button
+                                                type="submit"
+                                                className="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer shadow-2xs transition-all shrink-0"
+                                            >
+                                                + Add to Book
+                                            </button>
+                                        </div>
+                                        <datalist id="preset-categories-list">
+                                            {moduleBooksList.map(m => <option key={m} value={m} />)}
+                                        </datalist>
+                                    </form>
+
+                                    {/* Questions inside Open Book */}
+                                    <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                                        {trainingQuestionsList
+                                            .map((q, origIdx) => ({ ...q, origIdx }))
+                                            .filter(q => {
+                                                if (activeModuleBook && activeModuleBook !== '__ALL__' && (q.category || 'General Test') !== activeModuleBook) return false;
+                                                if (qSearchTerm.trim()) {
+                                                    const term = qSearchTerm.trim().toLowerCase();
+                                                    const matchQ = (q.question || '').toLowerCase().includes(term);
+                                                    const matchC = (q.category || '').toLowerCase().includes(term);
+                                                    const matchD = (q.details || '').toLowerCase().includes(term);
+                                                    if (!matchQ && !matchC && !matchD) return false;
+                                                }
+                                                return true;
+                                            })
+                                            .map((q, bookIdx) => (
+                                                <div key={q.id || q.origIdx} className="p-2.5 bg-white rounded-xl border border-slate-200 flex flex-col gap-1.5 shadow-2xs hover:border-slate-300 transition-all">
+                                                    {editingQId === q.id ? (
+                                                        <div className="space-y-2 p-1.5 bg-indigo-50/50 rounded-lg border border-indigo-200">
+                                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                                                <div>
+                                                                    <label className="text-[10px] font-medium text-indigo-900 block mb-0.5">Module</label>
+                                                                    <input
+                                                                        type="text"
+                                                                        list="preset-categories-list"
+                                                                        value={editQCategory}
+                                                                        onChange={e => setEditQCategory(e.target.value)}
+                                                                        className="w-full bg-white border border-indigo-300 rounded-md px-2 py-1 text-xs text-slate-800"
+                                                                    />
+                                                                </div>
+                                                                <div className="sm:col-span-2">
+                                                                    <label className="text-[10px] font-medium text-indigo-900 block mb-0.5">Topic / Question</label>
+                                                                    <input
+                                                                        type="text"
+                                                                        value={editQQuestion}
+                                                                        onChange={e => setEditQQuestion(e.target.value)}
+                                                                        className="w-full bg-white border border-indigo-300 rounded-md px-2 py-1 text-xs text-slate-800"
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                            <div>
+                                                                <label className="text-[10px] font-medium text-indigo-900 block mb-0.5">Details / Acceptance Criteria</label>
+                                                                <textarea
+                                                                    rows={2}
+                                                                    value={editQDetails}
+                                                                    onChange={e => setEditQDetails(e.target.value)}
+                                                                    className="w-full bg-white border border-indigo-300 rounded-md px-2 py-1 text-xs text-slate-800"
+                                                                />
+                                                            </div>
+                                                            <div className="flex justify-end gap-2 pt-1">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setEditingQId(null)}
+                                                                    className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1 rounded-md text-[11px] font-medium cursor-pointer"
+                                                                >
+                                                                    Cancel
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleSaveEditQuestion(q.id)}
+                                                                    className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1 rounded-md text-[11px] font-medium cursor-pointer shadow-2xs"
+                                                                >
+                                                                    Save Changes
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    ) : (
+                                                        <div className="flex items-start justify-between gap-2">
+                                                            <div className="flex items-start gap-2 flex-1 min-w-0">
+                                                                <div className="flex flex-col gap-0 pt-0.5">
+                                                                    <button
+                                                                        type="button"
+                                                                        disabled={q.origIdx === 0}
+                                                                        onClick={() => handleMoveQuestion(q.origIdx, -1)}
+                                                                        className="text-slate-300 hover:text-slate-700 disabled:opacity-20 cursor-pointer text-[10px] leading-none"
+                                                                        title="Move Up"
+                                                                    >
+                                                                        ▲
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        disabled={q.origIdx === trainingQuestionsList.length - 1}
+                                                                        onClick={() => handleMoveQuestion(q.origIdx, 1)}
+                                                                        className="text-slate-300 hover:text-slate-700 disabled:opacity-20 cursor-pointer text-[10px] leading-none"
+                                                                        title="Move Down"
+                                                                    >
+                                                                        ▼
+                                                                    </button>
+                                                                </div>
+
+                                                                <span className="text-[10px] font-mono font-semibold text-slate-500 bg-slate-100 rounded px-1.5 py-0.5 shrink-0 mt-0.5">
+                                                                    #{bookIdx + 1}
+                                                                </span>
+
+                                                                <div className="flex-1 min-w-0">
+                                                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                                                        {activeModuleBook === '__ALL__' && (
+                                                                            <span className="text-[10px] font-medium px-1.5 py-0 rounded bg-indigo-50 text-indigo-700 border border-indigo-200/80">
+                                                                                {q.category || 'General'}
+                                                                            </span>
+                                                                        )}
+                                                                        {q.active === false && (
+                                                                            <span className="text-[10px] font-medium px-1.5 py-0 rounded bg-rose-50 text-rose-600 border border-rose-200">
+                                                                                Hidden
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                    <h5 className={'text-xs font-medium ' + (q.active === false ? 'line-through text-slate-400' : 'text-slate-900')}>
+                                                                        {q.question}
+                                                                    </h5>
+                                                                    {q.details && (
+                                                                        <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                                                                            {q.details}
+                                                                        </p>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+
+                                                            <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleToggleQuestionActive(q.id)}
+                                                                    className={'text-[10px] font-medium px-2 py-0.5 rounded-md cursor-pointer transition-all ' + (
+                                                                        q.active !== false ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                                                                    )}
+                                                                >
+                                                                    {q.active !== false ? 'Active' : 'Hidden'}
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleStartEditQuestion(q)}
+                                                                    className="text-slate-400 hover:text-indigo-600 p-1 rounded-md hover:bg-indigo-50 transition-all cursor-pointer"
+                                                                    title="Edit Question"
+                                                                >
+                                                                    <Icon name="edit-2" size={12}/>
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleDeleteQuestion(q.id)}
+                                                                    className="text-slate-300 hover:text-rose-600 p-1 rounded-md hover:bg-rose-50 transition-all cursor-pointer"
+                                                                    title="Delete Question"
+                                                                >
+                                                                    <Icon name="trash-2" size={12}/>
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            ))}
+
+                                        {trainingQuestionsList.filter(q => activeModuleBook === '__ALL__' || (q.category || 'General Test') === activeModuleBook).length === 0 && (
+                                            <div className="p-6 text-center bg-slate-50/70 rounded-xl border border-dashed border-slate-200 text-slate-400 text-xs">
+                                                This module's Question Book is empty. Add your first topic (e.g. <span className="font-medium text-slate-600">PTO Operation</span>, <span className="font-medium text-slate-600">Mechanical</span>, <span className="font-medium text-slate-600">Pneumatic</span>, <span className="font-medium text-slate-600">Throttle Control</span>) above.
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     )}
