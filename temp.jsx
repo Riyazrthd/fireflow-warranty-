@@ -2828,11 +2828,11 @@ const { useState, useEffect, useMemo, useRef, useCallback } = React;
             return ReactDOM.createPortal(
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
                     <div className={`bg-white rounded-2xl shadow-2xl w-full ${maxW} max-h-[90vh] overflow-hidden modal-animate flex flex-col border border-slate-200`}>
-                        <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-                            <h3 className="font-black text-slate-900 uppercase tracking-tight">{title}</h3>
-                            <button onClick={onClose} className="text-slate-400 hover:text-slate-900 text-2xl font-light focus:outline-none cursor-pointer">&times;</button>
+                        <div className="px-5 py-3 border-b border-slate-100 flex justify-between items-center bg-slate-50/70">
+                            <h3 className="text-sm font-semibold text-slate-900 tracking-tight">{title}</h3>
+                            <button onClick={onClose} className="text-slate-400 hover:text-slate-900 text-xl font-light focus:outline-none cursor-pointer">&times;</button>
                         </div>
-                        <div className="p-6 overflow-y-auto flex-1 min-h-0">{children}</div>
+                        <div className="p-4 sm:p-5 overflow-y-auto flex-1 min-h-0">{children}</div>
                     </div>
                 </div>,
                 document.body
@@ -15865,13 +15865,13 @@ ON CONFLICT (id) DO NOTHING;`;
             };
 
             return (
-                <div className="space-y-4">
+                <div className="space-y-3">
                     {/* Tab Navigation */}
-                    <div className="flex gap-2 border-b pb-2 flex-wrap">
+                    <div className="flex gap-1.5 border-b border-slate-200/80 pb-2 flex-wrap">
                         <button
                             type="button"
                             onClick={() => setActiveTab('categories')}
-                            className={'px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ' + (
+                            className={'px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all cursor-pointer ' + (
                                 activeTab === 'categories' ? 'bg-slate-900 text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                             )}
                         >
@@ -15882,42 +15882,42 @@ ON CONFLICT (id) DO NOTHING;`;
                                 <button
                                     type="button"
                                     onClick={() => setActiveTab('handover_docs')}
-                                    className={'px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 ' + (
-                                        activeTab === 'handover_docs' ? 'bg-amber-600 text-white shadow-2xs' : 'bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100'
+                                    className={'px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5 ' + (
+                                        activeTab === 'handover_docs' ? 'bg-amber-600 text-white shadow-2xs' : 'bg-amber-50 text-amber-800 border border-amber-200/80 hover:bg-amber-100'
                                     )}
                                 >
                                     <span>📄 Handover Docs</span>
-                                    <span className="text-[9px] bg-white/20 px-1.5 py-0.2 rounded-full font-extrabold">{masterDocsList.length}</span>
+                                    <span className="text-[10px] bg-white/25 px-1.5 py-0 rounded-full font-semibold">{masterDocsList.length}</span>
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => setActiveTab('training_questions')}
-                                    className={'px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 ' + (
-                                        activeTab === 'training_questions' ? 'bg-indigo-600 text-white shadow-2xs' : 'bg-indigo-50 text-indigo-900 border border-indigo-200 hover:bg-indigo-100'
+                                    className={'px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5 ' + (
+                                        activeTab === 'training_questions' ? 'bg-indigo-600 text-white shadow-2xs' : 'bg-indigo-50 text-indigo-800 border border-indigo-200/80 hover:bg-indigo-100'
                                     )}
                                 >
                                     <span>🎓 Training Questions</span>
-                                    <span className="text-[9px] bg-white/20 px-1.5 py-0.2 rounded-full font-extrabold">{trainingQuestionsList.length}</span>
+                                    <span className="text-[10px] bg-white/25 px-1.5 py-0 rounded-full font-semibold">{trainingQuestionsList.length}</span>
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => setActiveTab('whatsapp_alerts')}
-                                    className={'px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 ' + (
-                                        activeTab === 'whatsapp_alerts' ? 'bg-emerald-600 text-white shadow-2xs' : 'bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100'
+                                    className={'px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5 ' + (
+                                        activeTab === 'whatsapp_alerts' ? 'bg-emerald-600 text-white shadow-2xs' : 'bg-emerald-50 text-emerald-800 border border-emerald-200/80 hover:bg-emerald-100'
                                     )}
                                 >
-                                    <Icon name="message-circle" size={13}/>
+                                    <Icon name="message-circle" size={12}/>
                                     <span>WhatsApp Automation</span>
-                                    <span className="text-[9px] bg-white/25 px-1.5 py-0.2 rounded-full font-extrabold">{waSettings?.enabled ? 'ON' : 'OFF'}</span>
+                                    <span className="text-[10px] bg-white/25 px-1.5 py-0 rounded-full font-semibold">{waSettings?.enabled ? 'ON' : 'OFF'}</span>
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => setActiveTab('trainer_pass')}
-                                    className={'px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1 ' + (
+                                    className={'px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1 ' + (
                                         activeTab === 'trainer_pass' ? 'bg-slate-900 text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                                     )}
                                 >
-                                    <Icon name="key" size={12}/>
+                                    <Icon name="key" size={11}/>
                                     <span>Trainer Password</span>
                                 </button>
                             </>
@@ -15939,15 +15939,15 @@ ON CONFLICT (id) DO NOTHING;`;
                                             setNewCat('');
                                         }
                                     }}
-                                    className="mt-5 bg-slate-900 text-white px-6 py-2.5 rounded-lg text-xs font-black uppercase hover:bg-black transition-all cursor-pointer"
+                                    className="mt-5 bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-medium hover:bg-black transition-all cursor-pointer"
                                 >
                                     Add
                                 </button>
                             </div>
-                            <div className="space-y-2 border-t pt-4 max-h-60 overflow-y-auto">
+                            <div className="space-y-1.5 border-t pt-3 max-h-60 overflow-y-auto">
                                 {categories.map((cat, idx) => (
-                                    <div key={idx} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border group">
-                                        <span className="text-xs font-bold text-slate-700 uppercase">{cat}</span>
+                                    <div key={idx} className="flex items-center justify-between px-3 py-2 bg-slate-50 rounded-lg border border-slate-200/80 group">
+                                        <span className="text-xs font-medium text-slate-700">{cat}</span>
                                         <button
                                             type="button"
                                             onClick={() => onRemoveCategory(cat)}
@@ -15963,27 +15963,27 @@ ON CONFLICT (id) DO NOTHING;`;
 
                     {/* TAB 2: HANDOVER DOCUMENTS MASTER */}
                     {activeTab === 'handover_docs' && accessMode === 'master_admin' && (
-                        <div className="space-y-3.5 fade-up">
-                            <div className="flex justify-between items-center bg-amber-50/70 p-3 rounded-2xl border border-amber-200">
+                        <div className="space-y-2.5 fade-up">
+                            <div className="flex justify-between items-center bg-amber-50/70 p-2.5 rounded-xl border border-amber-200/80">
                                 <div>
-                                    <h4 className="text-xs font-black uppercase text-amber-950 flex items-center gap-1.5">
+                                    <h4 className="text-xs font-semibold text-amber-950 flex items-center gap-1.5">
                                         <Icon name="file-check" size={14}/> Handover Document Master Register
                                     </h4>
-                                    <p className="text-[10px] font-bold text-amber-800 mt-0.5">
+                                    <p className="text-[11px] font-normal text-amber-800/90 mt-0.5">
                                         Configure standard documents selectable by field trainers. Historical certificates remain unchanged.
                                     </p>
                                 </div>
                                 <button
                                     type="button"
                                     onClick={handleResetMasterDocs}
-                                    className="text-[9.5px] font-bold text-amber-900 bg-white px-2.5 py-1 rounded-xl border border-amber-300 hover:bg-amber-50 cursor-pointer transition-all shadow-2xs"
+                                    className="text-[10.5px] font-medium text-amber-900 bg-white px-2.5 py-1 rounded-lg border border-amber-300 hover:bg-amber-50 cursor-pointer transition-all shadow-2xs"
                                 >
                                     ↺ Reset Defaults
                                 </button>
                             </div>
 
                             {/* Add Document Form */}
-                            <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+                            <div className="p-2.5 bg-slate-50/80 rounded-xl border border-slate-200 space-y-2">
                                 <div className="flex gap-2">
                                     <input
                                         type="text"
@@ -15991,12 +15991,12 @@ ON CONFLICT (id) DO NOTHING;`;
                                         value={newDocName}
                                         onChange={e => setNewDocName(e.target.value)}
                                         onKeyDown={e => e.key === 'Enter' && handleAddMasterDoc(e)}
-                                        className="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-slate-900"
+                                        className="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-normal text-slate-900 outline-none focus:ring-2 focus:ring-slate-900"
                                     />
                                     <button
                                         type="button"
                                         onClick={handleAddMasterDoc}
-                                        className="bg-slate-900 hover:bg-black text-white px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer shadow-xs transition-all"
+                                        className="bg-slate-900 hover:bg-black text-white px-4 py-1.5 rounded-lg text-xs font-medium cursor-pointer shadow-xs transition-all"
                                     >
                                         + Add
                                     </button>
@@ -16123,44 +16123,44 @@ ON CONFLICT (id) DO NOTHING;`;
 
                     {/* TAB 4: TRAINING QUESTIONS MASTER */}
                     {activeTab === 'training_questions' && accessMode === 'master_admin' && (
-                        <div className="space-y-3.5 fade-up">
+                        <div className="space-y-2.5 fade-up">
                             {/* Header Banner & Supabase Status */}
-                            <div className="bg-indigo-50/80 p-3.5 rounded-2xl border border-indigo-200 space-y-2">
+                            <div className="bg-indigo-50/60 p-2.5 rounded-xl border border-indigo-200/80 space-y-2">
                                 <div className="flex flex-wrap justify-between items-center gap-2">
                                     <div>
-                                        <h4 className="text-xs font-black uppercase text-indigo-950 flex items-center gap-1.5">
+                                        <h4 className="text-xs font-semibold text-indigo-950 flex items-center gap-1.5">
                                             <span>🎓 Commissioning & Training Checklist Master</span>
                                         </h4>
-                                        <p className="text-[10px] font-bold text-indigo-800 mt-0.5">
+                                        <p className="text-[11px] font-normal text-indigo-700/90 mt-0.5">
                                             Manage standard commissioning tests & operator training points. Field trainers and certificate generators automatically use these questions.
                                         </p>
                                     </div>
-                                    <div className="flex items-center gap-2 flex-wrap">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
                                         {sbQStatus === 'checking' && (
-                                            <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200 animate-pulse">
+                                            <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 border border-blue-200 animate-pulse">
                                                 🔄 Checking Supabase...
                                             </span>
                                         )}
                                         {sbQStatus === 'synced' && (
-                                            <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
-                                                ● Cloud Synced (Supabase Active)
+                                            <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
+                                                ● Cloud Synced
                                             </span>
                                         )}
                                         {sbQStatus === 'table_missing' && (
-                                            <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-1">
-                                                ▲ Local Storage Mode (Table Not Found)
+                                            <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-200 flex items-center gap-1">
+                                                ▲ Local Mode (Table Missing)
                                             </span>
                                         )}
                                         {sbQStatus === 'offline' && (
-                                            <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 border border-slate-300">
-                                                📁 Local Storage Active
+                                            <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 border border-slate-300">
+                                                📁 Local Storage
                                             </span>
                                         )}
 
                                         <button
                                             type="button"
                                             onClick={handleManualSyncQ}
-                                            className="text-[9px] font-extrabold uppercase px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer transition-all shadow-2xs"
+                                            className="text-[10.5px] font-medium px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer transition-all shadow-2xs"
                                             title="Sync with Supabase"
                                         >
                                             🔄 Sync
@@ -16168,7 +16168,7 @@ ON CONFLICT (id) DO NOTHING;`;
                                         <button
                                             type="button"
                                             onClick={handleResetDefaultQuestions}
-                                            className="text-[9px] font-bold uppercase px-2 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                                            className="text-[10.5px] font-medium px-2.5 py-1 rounded-md bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer"
                                             title="Reset to 10 Standard Questions"
                                         >
                                             ↺ Reset 10 Defaults
@@ -16178,9 +16178,9 @@ ON CONFLICT (id) DO NOTHING;`;
 
                                 {/* Table Missing / SQL Setup Helper Banner */}
                                 {sbQStatus === 'table_missing' && (
-                                    <div className="bg-amber-100/90 border border-amber-300 rounded-xl p-2.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
-                                        <div className="text-amber-950 text-[11px]">
-                                            <span className="font-extrabold">⚠️ Cloud Table Note:</span> The <code className="bg-amber-200/80 px-1 py-0.5 rounded text-[10px] font-mono">training_questions</code> table has not been created in Supabase yet. Changes are fully saved locally. Click <span className="font-bold">Copy Setup SQL</span> and execute in Supabase SQL editor to enable cloud sync.
+                                    <div className="bg-amber-50 border border-amber-200 rounded-lg p-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+                                        <div className="text-amber-950 text-[11px] leading-snug">
+                                            <span className="font-semibold">⚠️ Cloud Table Note:</span> The <code className="bg-amber-200/70 px-1 py-0.5 rounded text-[10px] font-mono">training_questions</code> table has not been created in Supabase yet. Changes are saved locally. Click <span className="font-semibold">Copy Setup SQL</span> to enable cloud sync.
                                         </div>
                                         <div className="flex items-center gap-1.5 shrink-0">
                                             <button
@@ -16190,14 +16190,14 @@ ON CONFLICT (id) DO NOTHING;`;
                                                     setCopiedSql(true);
                                                     setTimeout(() => setCopiedSql(false), 3000);
                                                 }}
-                                                className="bg-amber-700 hover:bg-amber-800 text-white font-black px-2.5 py-1 rounded-lg text-[10px] uppercase tracking-wider cursor-pointer shadow-2xs"
+                                                className="bg-amber-700 hover:bg-amber-800 text-white font-medium px-2.5 py-1 rounded-md text-[10.5px] cursor-pointer shadow-2xs"
                                             >
-                                                {copiedSql ? '✓ Copied SQL!' : '📋 Copy Setup SQL'}
+                                                {copiedSql ? '✓ Copied SQL' : '📋 Copy Setup SQL'}
                                             </button>
                                             <button
                                                 type="button"
                                                 onClick={() => setShowSqlPreview(!showSqlPreview)}
-                                                className="bg-white/80 border border-amber-300 text-amber-900 font-bold px-2 py-1 rounded-lg text-[10px] cursor-pointer"
+                                                className="bg-white border border-amber-300 text-amber-900 font-medium px-2 py-1 rounded-md text-[10.5px] cursor-pointer"
                                             >
                                                 {showSqlPreview ? 'Hide' : 'View SQL'}
                                             </button>
@@ -16228,22 +16228,22 @@ ON CONFLICT (id) DO NOTHING;`;
                             </div>
 
                             {/* Add New Question Form */}
-                            <form onSubmit={handleAddQuestion} className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2.5">
+                            <form onSubmit={handleAddQuestion} className="p-2.5 bg-slate-50/80 rounded-xl border border-slate-200 space-y-2">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-600 flex items-center gap-1">
+                                    <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1">
                                         <span>➕ Add New Training Point / Commissioning Question</span>
                                     </span>
                                 </div>
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                                     <div>
-                                        <label className="text-[9px] font-black uppercase tracking-wider text-slate-500 block mb-0.5">Category</label>
+                                        <label className="text-[10.5px] font-medium text-slate-600 block mb-0.5">Category</label>
                                         <input
                                             type="text"
                                             list="preset-categories-list"
                                             value={newQCategory}
                                             onChange={e => setNewQCategory(e.target.value)}
                                             placeholder="e.g. Chassis & Driveline"
-                                            className="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
+                                            className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-normal text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
                                         />
                                         <datalist id="preset-categories-list">
                                             <option value="Chassis & Driveline" />
@@ -16262,29 +16262,29 @@ ON CONFLICT (id) DO NOTHING;`;
                                         </datalist>
                                     </div>
                                     <div className="md:col-span-2">
-                                        <label className="text-[9px] font-black uppercase tracking-wider text-slate-500 block mb-0.5">Question / Test Description *</label>
+                                        <label className="text-[10.5px] font-medium text-slate-600 block mb-0.5">Question / Test Description *</label>
                                         <input
                                             type="text"
                                             value={newQQuestion}
                                             onChange={e => setNewQQuestion(e.target.value)}
                                             placeholder="e.g. Suction Lift & Deep Water Priming Test"
-                                            className="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
+                                            className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-normal text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
                                         />
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="text-[9px] font-black uppercase tracking-wider text-slate-500 block mb-0.5">Details / Acceptance Criteria (Optional)</label>
+                                    <label className="text-[10.5px] font-medium text-slate-600 block mb-0.5">Details / Acceptance Criteria (Optional)</label>
                                     <div className="flex gap-2">
                                         <input
                                             type="text"
                                             value={newQDetails}
                                             onChange={e => setNewQDetails(e.target.value)}
                                             placeholder="e.g. Vacuum build-up within 25-30s from open reservoir/hydrant, primer automatic disengagement."
-                                            className="flex-1 bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
+                                            className="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-normal text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
                                         />
                                         <button
                                             type="submit"
-                                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer shadow-2xs transition-all shrink-0"
+                                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-1.5 rounded-lg text-xs font-medium cursor-pointer shadow-2xs transition-all shrink-0"
                                         >
                                             Add Question
                                         </button>
@@ -16295,11 +16295,11 @@ ON CONFLICT (id) DO NOTHING;`;
                             {/* Search & Filter Bar */}
                             <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200">
                                 <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="text-[10px] font-black uppercase text-slate-500">Filter:</span>
+                                    <span className="text-[11px] font-medium text-slate-500">Filter:</span>
                                     <select
                                         value={qFilterCat}
                                         onChange={e => setQFilterCat(e.target.value)}
-                                        className="bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-700 outline-none"
+                                        className="bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-700 outline-none"
                                     >
                                         <option value="All">All Categories ({trainingQuestionsList.length})</option>
                                         {Array.from(new Set(trainingQuestionsList.map(q => q.category).filter(Boolean))).map(cat => (
@@ -16313,7 +16313,7 @@ ON CONFLICT (id) DO NOTHING;`;
                                         value={qSearchTerm}
                                         onChange={e => setQSearchTerm(e.target.value)}
                                         placeholder="Search questions..."
-                                        className="bg-slate-100 border border-slate-200 rounded-lg pl-2 pr-6 py-1 text-[11px] font-bold text-slate-800 outline-none w-48 focus:w-60 transition-all"
+                                        className="bg-slate-100 border border-slate-200 rounded-lg pl-2.5 pr-6 py-1 text-[11px] font-normal text-slate-800 outline-none w-48 focus:w-60 transition-all"
                                     />
                                     {qSearchTerm && (
                                         <button
