@@ -6054,6 +6054,111 @@ ON CONFLICT (id) DO NOTHING;`;
             return false;
         };
 
+        // ══════════════════════════════════════════════════════
+        // HANDOVER DOCUMENTS MASTER — SUPABASE CLOUD SYNC
+        // ══════════════════════════════════════════════════════
+        const HANDOVER_DOCS_SETUP_SQL = `-- 📄 Setup SQL for Supabase SQL Editor:
+CREATE TABLE IF NOT EXISTS public.handover_documents (
+    id TEXT PRIMARY KEY DEFAULT ('DOC-' || UPPER(SUBSTRING(gen_random_uuid()::TEXT, 1, 6))),
+    name TEXT NOT NULL,
+    mandatory BOOLEAN DEFAULT FALSE,
+    active BOOLEAN DEFAULT TRUE,
+    display_order INTEGER DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::TEXT, NOW()) NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::TEXT, NOW()) NOT NULL
+);
+
+ALTER TABLE public.handover_documents ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow public all on handover_documents" ON public.handover_documents;
+CREATE POLICY "Allow public all on handover_documents" ON public.handover_documents FOR ALL USING (true) WITH CHECK (true);
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_publication_tables
+        WHERE pubname = 'supabase_realtime' AND tablename = 'handover_documents'
+    ) THEN
+        ALTER PUBLICATION supabase_realtime ADD TABLE public.handover_documents;
+    END IF;
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END $$;`;
+
+        const syncHandoverDocsWithSupabase = async () => {
+            const sb = window.SupabaseClient;
+            if (!sb) return { available: false, count: 0, reason: 'No Supabase Client' };
+            try {
+                const { data, error } = await sb.from('handover_documents')
+                    .select('*')
+                    .order('display_order', { ascending: true });
+                if (error) {
+                    return { available: false, error: error.message, code: error.code };
+                }
+                if (Array.isArray(data)) {
+                    if (data.length === 0) {
+                        const local = loadHandoverDocumentsMaster();
+                        const toInsert = local.map((d, idx) => ({
+                            id: d.id || ('DOC-' + (idx + 1)),
+                            name: d.name,
+                            mandatory: !!d.mandatory,
+                            active: d.active !== false,
+                            display_order: idx + 1
+                        }));
+                        const { error: seedErr } = await sb.from('handover_documents').insert(toInsert);
+                        if (!seedErr) {
+                            return { available: true, count: toInsert.length, seeded: true };
+                        }
+                    } else {
+                        const normalized = data.map(d => ({
+                            id: d.id,
+                            name: d.name,
+                            mandatory: !!d.mandatory,
+                            active: d.active !== false
+                        }));
+                        saveHandoverDocumentsMaster(normalized);
+                        return { available: true, count: normalized.length, data: normalized };
+                    }
+                }
+                return { available: true, count: data ? data.length : 0 };
+            } catch (err) {
+                return { available: false, error: err.message };
+            }
+        };
+
+        const saveHandoverDocToSupabase = async (docItem, displayOrder) => {
+            const sb = window.SupabaseClient;
+            if (!sb) return false;
+            try {
+                const payload = {
+                    id: docItem.id,
+                    name: docItem.name,
+                    mandatory: !!docItem.mandatory,
+                    active: docItem.active !== false,
+                    display_order: displayOrder || 0,
+                    updated_at: new Date().toISOString()
+                };
+                const { error } = await sb.from('handover_documents').upsert(payload);
+                if (error) console.warn('Supabase handover doc upsert warning:', error.message);
+                return !error;
+            } catch (e) {
+                console.warn('Supabase handover doc upsert exception:', e);
+                return false;
+            }
+        };
+
+        const deleteHandoverDocFromSupabase = async (docId) => {
+            const sb = window.SupabaseClient;
+            if (!sb) return false;
+            try {
+                const { error } = await sb.from('handover_documents').delete().eq('id', docId);
+                if (error) console.warn('Supabase handover doc delete warning:', error.message);
+                return !error;
+            } catch (e) {
+                console.warn('Supabase handover doc delete exception:', e);
+                return false;
+            }
+        };
+
         // ── Helper: Calculate Training Date for specific Day ──
         const getTrainingDateForDay = (startDateStr, dayNumber) => {
             try {
@@ -15798,6 +15903,47 @@ ON CONFLICT (id) DO NOTHING;`;
             const [copiedSql, setCopiedSql] = useState(false);
             const [showSqlPreview, setShowSqlPreview] = useState(false);
 
+            // Handover Docs Supabase sync status
+            const [sbDocStatus, setSbDocStatus] = useState('idle');
+            const [copiedDocSql, setCopiedDocSql] = useState(false);
+            const [showDocSqlPreview, setShowDocSqlPreview] = useState(false);
+
+            useEffect(() => {
+                if (activeTab === 'handover_docs') {
+                    setSbDocStatus('checking');
+                    syncHandoverDocsWithSupabase().then(res => {
+                        if (res.available) {
+                            setSbDocStatus('synced');
+                            setMasterDocsList(loadHandoverDocumentsMaster());
+                        } else if (res.code === 'PGRST205' || (res.error && res.error.includes('schema cache'))) {
+                            setSbDocStatus('table_missing');
+                        } else {
+                            setSbDocStatus('offline');
+                        }
+                    }).catch(() => setSbDocStatus('offline'));
+                }
+            }, [activeTab]);
+
+            const handleManualSyncDocs = () => {
+                setSbDocStatus('checking');
+                syncHandoverDocsWithSupabase().then(res => {
+                    if (res.available) {
+                        setSbDocStatus('synced');
+                        setMasterDocsList(loadHandoverDocumentsMaster());
+                        alert('Cloud sync complete! ' + res.count + ' handover documents loaded.');
+                    } else if (res.code === 'PGRST205' || (res.error && res.error.includes('schema cache'))) {
+                        setSbDocStatus('table_missing');
+                        alert('Supabase table "handover_documents" does not exist yet. Click Copy Setup SQL and run it in Supabase SQL Editor.');
+                    } else {
+                        setSbDocStatus('offline');
+                        alert('Supabase notice: ' + (res.error || 'Operating in local persistence mode.'));
+                    }
+                }).catch(e => {
+                    setSbDocStatus('offline');
+                    alert('Sync failed: ' + e.message);
+                });
+            };
+
             // Auto-check Supabase status when training_questions tab is viewed
             useEffect(() => {
                 if (activeTab === 'training_questions') {
@@ -16047,20 +16193,31 @@ ON CONFLICT (id) DO NOTHING;`;
                 const updated = [...masterDocsList, newDoc];
                 setMasterDocsList(updated);
                 saveHandoverDocumentsMaster(updated);
+                saveHandoverDocToSupabase(newDoc, updated.length);
                 setNewDocName('');
                 setNewDocMandatory(false);
             };
 
             const handleToggleDocActive = (docId) => {
-                const updated = masterDocsList.map(d => d.id === docId ? { ...d, active: !d.active } : d);
+                const idx = masterDocsList.findIndex(d => d.id === docId);
+                if (idx === -1) return;
+                const updatedItem = { ...masterDocsList[idx], active: !masterDocsList[idx].active };
+                const updated = [...masterDocsList];
+                updated[idx] = updatedItem;
                 setMasterDocsList(updated);
                 saveHandoverDocumentsMaster(updated);
+                saveHandoverDocToSupabase(updatedItem, idx + 1);
             };
 
             const handleToggleDocMandatory = (docId) => {
-                const updated = masterDocsList.map(d => d.id === docId ? { ...d, mandatory: !d.mandatory } : d);
+                const idx = masterDocsList.findIndex(d => d.id === docId);
+                if (idx === -1) return;
+                const updatedItem = { ...masterDocsList[idx], mandatory: !masterDocsList[idx].mandatory };
+                const updated = [...masterDocsList];
+                updated[idx] = updatedItem;
                 setMasterDocsList(updated);
                 saveHandoverDocumentsMaster(updated);
+                saveHandoverDocToSupabase(updatedItem, idx + 1);
             };
 
             const handleMoveDoc = (idx, dir) => {
@@ -16072,13 +16229,19 @@ ON CONFLICT (id) DO NOTHING;`;
                 copy[newIdx] = temp;
                 setMasterDocsList(copy);
                 saveHandoverDocumentsMaster(copy);
+                copy.forEach((item, pos) => saveHandoverDocToSupabase(item, pos + 1));
             };
 
             const handleSaveEditDoc = (docId) => {
                 if (!editDocName.trim()) return;
-                const updated = masterDocsList.map(d => d.id === docId ? { ...d, name: editDocName.trim() } : d);
+                const idx = masterDocsList.findIndex(d => d.id === docId);
+                if (idx === -1) return;
+                const updatedItem = { ...masterDocsList[idx], name: editDocName.trim() };
+                const updated = [...masterDocsList];
+                updated[idx] = updatedItem;
                 setMasterDocsList(updated);
                 saveHandoverDocumentsMaster(updated);
+                saveHandoverDocToSupabase(updatedItem, idx + 1);
                 setEditingDocId(null);
             };
 
@@ -16087,6 +16250,7 @@ ON CONFLICT (id) DO NOTHING;`;
                     const updated = masterDocsList.filter(d => d.id !== docId);
                     setMasterDocsList(updated);
                     saveHandoverDocumentsMaster(updated);
+                    deleteHandoverDocFromSupabase(docId);
                 }
             };
 
@@ -16094,6 +16258,7 @@ ON CONFLICT (id) DO NOTHING;`;
                 if (confirm('Reset Handover Document Master list to default standard items?')) {
                     setMasterDocsList(DEFAULT_HANDOVER_DOCUMENTS_MASTER);
                     saveHandoverDocumentsMaster(DEFAULT_HANDOVER_DOCUMENTS_MASTER);
+                    DEFAULT_HANDOVER_DOCUMENTS_MASTER.forEach((item, pos) => saveHandoverDocToSupabase(item, pos + 1));
                 }
             };
 
@@ -16197,22 +16362,87 @@ ON CONFLICT (id) DO NOTHING;`;
                     {/* TAB 2: HANDOVER DOCUMENTS MASTER */}
                     {activeTab === 'handover_docs' && accessMode === 'master_admin' && (
                         <div className="space-y-2.5 fade-up">
-                            <div className="flex justify-between items-center bg-amber-50/70 p-2.5 rounded-xl border border-amber-200/80">
-                                <div>
-                                    <h4 className="text-xs font-semibold text-amber-950 flex items-center gap-1.5">
-                                        <Icon name="file-check" size={14}/> Handover Document Master Register
-                                    </h4>
-                                    <p className="text-[11px] font-normal text-amber-800/90 mt-0.5">
-                                        Configure standard documents selectable by field trainers. Historical certificates remain unchanged.
-                                    </p>
+                            <div className="bg-amber-50/70 p-2.5 rounded-xl border border-amber-200/80 space-y-2">
+                                <div className="flex flex-wrap justify-between items-center gap-2">
+                                    <div>
+                                        <h4 className="text-xs font-semibold text-amber-950 flex items-center gap-1.5">
+                                            <Icon name="file-check" size={14}/> Handover Document Master Register
+                                        </h4>
+                                        <p className="text-[11px] font-normal text-amber-800/90 mt-0.5">
+                                            Configure standard documents selectable by field trainers. Historical certificates remain unchanged.
+                                        </p>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                        {sbDocStatus === 'checking' && (
+                                            <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 border border-blue-200 animate-pulse">
+                                                🔄 Checking...
+                                            </span>
+                                        )}
+                                        {sbDocStatus === 'synced' && (
+                                            <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                                ● Cloud Synced
+                                            </span>
+                                        )}
+                                        {sbDocStatus === 'table_missing' && (
+                                            <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300">
+                                                ▲ Local Mode (Table Missing)
+                                            </span>
+                                        )}
+                                        {sbDocStatus === 'offline' && (
+                                            <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 border border-slate-300">
+                                                📁 Local Storage
+                                            </span>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={handleManualSyncDocs}
+                                            className="text-[10.5px] font-medium px-2.5 py-1 rounded-md bg-amber-700 hover:bg-amber-800 text-white cursor-pointer transition-all shadow-2xs"
+                                        >
+                                            🔄 Sync
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={handleResetMasterDocs}
+                                            className="text-[10.5px] font-medium text-amber-900 bg-white px-2.5 py-1 rounded-md border border-amber-300 hover:bg-amber-50 cursor-pointer transition-all shadow-2xs"
+                                        >
+                                            ↺ Reset Defaults
+                                        </button>
+                                    </div>
                                 </div>
-                                <button
-                                    type="button"
-                                    onClick={handleResetMasterDocs}
-                                    className="text-[10.5px] font-medium text-amber-900 bg-white px-2.5 py-1 rounded-lg border border-amber-300 hover:bg-amber-50 cursor-pointer transition-all shadow-2xs"
-                                >
-                                    ↺ Reset Defaults
-                                </button>
+
+                                {sbDocStatus === 'table_missing' && (
+                                    <div className="bg-amber-100/80 border border-amber-300 rounded-lg p-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+                                        <div className="text-amber-950 text-[11px] leading-snug">
+                                            <span className="font-semibold">⚠️ Cloud Table Note:</span> The <code className="bg-amber-200/70 px-1 py-0.5 rounded text-[10px] font-mono">handover_documents</code> table is not in Supabase yet. Click <span className="font-semibold">Copy Setup SQL</span> and run in Supabase SQL Editor.
+                                        </div>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    navigator.clipboard.writeText(HANDOVER_DOCS_SETUP_SQL);
+                                                    setCopiedDocSql(true);
+                                                    setTimeout(() => setCopiedDocSql(false), 3000);
+                                                }}
+                                                className="bg-amber-700 hover:bg-amber-800 text-white font-medium px-2.5 py-1 rounded-md text-[10.5px] cursor-pointer shadow-2xs"
+                                            >
+                                                {copiedDocSql ? '✓ Copied SQL' : '📋 Copy Setup SQL'}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowDocSqlPreview(!showDocSqlPreview)}
+                                                className="bg-white border border-amber-300 text-amber-900 font-medium px-2 py-1 rounded-md text-[10.5px] cursor-pointer"
+                                            >
+                                                {showDocSqlPreview ? 'Hide' : 'View SQL'}
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {showDocSqlPreview && (
+                                    <pre className="bg-slate-900 text-emerald-300 p-2.5 rounded-lg text-[10px] font-mono overflow-x-auto max-h-36 border border-slate-700 select-all">
+                                        {HANDOVER_DOCS_SETUP_SQL}
+                                    </pre>
+                                )}
                             </div>
 
                             {/* Add Document Form */}
