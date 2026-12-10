@@ -5941,6 +5941,150 @@ ON CONFLICT (id) DO NOTHING;`;
         };
 
         // ══════════════════════════════════════════════════════
+        // OFFLINE-FIRST DEMONSTRATION & HANDOVER RECORD CLOUD SYNC
+        // ══════════════════════════════════════════════════════
+        const DEMO_SYNC_QUEUE_KEY = 'ff_demo_sync_queue';
+
+        const loadDemoSyncQueue = () => {
+            try {
+                const raw = localStorage.getItem(DEMO_SYNC_QUEUE_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch(e) { return []; }
+        };
+
+        const saveDemoSyncQueue = (queue) => {
+            try {
+                localStorage.setItem(DEMO_SYNC_QUEUE_KEY, JSON.stringify(Array.from(new Set(queue || []))));
+            } catch(e) {}
+        };
+
+        const mapDemoRecordFromDb = (row) => {
+            if (!row) return null;
+            const payload = (row.data && typeof row.data === 'object') ? row.data : {};
+            return {
+                ...payload,
+                id: row.id || payload.id,
+                truckId: row.truck_id || payload.truckId,
+                customerId: row.customer_id || payload.customerId,
+                certNo: row.record_no || payload.certNo,
+                status: row.status || payload.status || 'Draft',
+                currentDay: row.current_day || payload.currentDay || 1,
+                trainingDays: String(row.training_days || payload.trainingDays || '1'),
+                startDate: row.start_date || payload.startDate,
+                commissioningDate: row.commissioning_date || payload.commissioningDate,
+                stationLocation: row.station_location || payload.stationLocation,
+                commissioningEngineer: row.engineer_name || payload.commissioningEngineer,
+                receivingOfficer: row.receiving_officer || payload.receivingOfficer,
+                remarks: row.remarks !== undefined ? row.remarks : payload.remarks,
+                updatedAt: row.updated_at || payload.updatedAt,
+                syncStatus: 'synced'
+            };
+        };
+
+        const upsertDemoRecordToSupabase = async (record) => {
+            if (!record || !record.truckId) return { synced: false, queued: false };
+            const queue = loadDemoSyncQueue();
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                saveDemoSyncQueue([...queue, record.truckId]);
+                return { synced: false, queued: true, reason: 'offline' };
+            }
+            const sb = window.SupabaseClient;
+            if (!sb) {
+                saveDemoSyncQueue([...queue, record.truckId]);
+                return { synced: false, queued: true, reason: 'no_client' };
+            }
+            try {
+                const row = {
+                    id: record.id || ('DEMO-' + record.truckId),
+                    truck_id: record.truckId,
+                    customer_id: record.customerId || null,
+                    record_no: record.certNo || null,
+                    status: record.status || 'Draft',
+                    current_day: parseInt(record.currentDay) || 1,
+                    training_days: parseInt(record.trainingDays) || 1,
+                    start_date: record.startDate || null,
+                    commissioning_date: record.commissioningDate || null,
+                    station_location: record.stationLocation || null,
+                    engineer_name: record.commissioningEngineer || null,
+                    receiving_officer: record.receivingOfficer || null,
+                    remarks: record.remarks || null,
+                    data: { ...record, syncStatus: 'synced' },
+                    updated_at: new Date().toISOString()
+                };
+                const { error } = await sb.from('demonstration_records').upsert(row, { onConflict: 'truck_id' });
+                if (error) {
+                    console.warn('Demonstration record cloud sync queued (will retry when online):', error.message);
+                    saveDemoSyncQueue([...queue, record.truckId]);
+                    return { synced: false, queued: true, error: error.message };
+                }
+                saveDemoSyncQueue(queue.filter(id => id !== record.truckId));
+                return { synced: true, queued: false };
+            } catch (err) {
+                saveDemoSyncQueue([...queue, record.truckId]);
+                return { synced: false, queued: true, error: err.message };
+            }
+        };
+
+        const flushDemoSyncQueue = async (setCommCertsFn) => {
+            const queue = loadDemoSyncQueue();
+            if (queue.length === 0) return { flushed: 0, remaining: 0 };
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) return { flushed: 0, remaining: queue.length };
+            const local = loadSavedCommissioningCerts();
+            let flushed = 0;
+            const syncedIds = [];
+            for (const truckId of queue) {
+                const rec = local.find(c => c.truckId === truckId);
+                if (!rec) {
+                    syncedIds.push(truckId);
+                    continue;
+                }
+                const res = await upsertDemoRecordToSupabase(rec);
+                if (res.synced) {
+                    flushed++;
+                    syncedIds.push(truckId);
+                }
+            }
+            if (syncedIds.length > 0) {
+                const updated = loadSavedCommissioningCerts().map(c =>
+                    syncedIds.includes(c.truckId) ? { ...c, syncStatus: 'synced' } : c
+                );
+                saveCommissioningCertsToStorage(updated);
+                if (typeof setCommCertsFn === 'function') {
+                    setCommCertsFn(updated);
+                }
+            }
+            return { flushed, remaining: loadDemoSyncQueue().length };
+        };
+
+        const fetchDemoRecordsFromSupabase = async () => {
+            const sb = window.SupabaseClient;
+            if (!sb || (typeof navigator !== 'undefined' && navigator.onLine === false)) return null;
+            try {
+                const { data, error } = await sb.from('demonstration_records')
+                    .select('*')
+                    .order('updated_at', { ascending: false });
+                if (error || !Array.isArray(data)) return null;
+                const remoteList = data.map(mapDemoRecordFromDb).filter(Boolean);
+                const queue = loadDemoSyncQueue();
+                const local = loadSavedCommissioningCerts();
+                const mergedMap = new Map();
+                remoteList.forEach(r => mergedMap.set(r.truckId, r));
+                // Preserve any unsynced local offline edits over remote
+                local.forEach(l => {
+                    if (queue.includes(l.truckId) || !mergedMap.has(l.truckId)) {
+                        mergedMap.set(l.truckId, l);
+                    }
+                });
+                const merged = Array.from(mergedMap.values());
+                saveCommissioningCertsToStorage(merged);
+                return merged;
+            } catch (e) {
+                return null;
+            }
+        };
+
+        // ══════════════════════════════════════════════════════
         // ══════════════════════════════════════════════════════
         // 💬 AUTOMATED WHATSAPP DISPATCH ENGINE (OPTION 1: SCAN-QR)
         // ══════════════════════════════════════════════════════
@@ -7514,7 +7658,7 @@ END $$;`;
             };
 
             // ── SAVE / RESUME HANDLER ──
-            const handleSave = (targetStatus = 'Draft', isExit = false) => {
+            const handleSave = async (targetStatus = 'Draft', isExit = false) => {
                 const updatedDayStatuses = { ...dayStatuses };
                 if (currentDayAttendees.length > 0) {
                     updatedDayStatuses[trainingDay] = 'Completed';
@@ -7536,8 +7680,9 @@ END $$;`;
                     }));
 
                 const newCert = {
-                    id: cert?.id || 'COMM-' + Date.now(),
+                    id: cert?.id || 'DEMO-' + Date.now(),
                     truckId: truck.id,
+                    customerId: truck.customerId || customer?.id || null,
                     certNo: certNo.trim(),
                     status: targetStatus,
                     programLocked: true,
@@ -7568,13 +7713,18 @@ END $$;`;
                 };
 
                 saveTr(commissioningEngineer.trim());
-                onSaveCert(newCert);
+                const syncRes = await onSaveCert(newCert);
 
                 if (targetStatus === 'Finalized') {
-                    alert('🎉 Commissioning & Multi-Day Training Certificate FINALIZED & ISSUED!');
+                    if (syncRes && syncRes.synced) {
+                        alert('✅ Apparatus Demonstration & Handover Record submitted & synced to cloud!');
+                    } else {
+                        alert('📴 Apparatus Demonstration & Handover Record saved offline on this device! It will automatically sync to the cloud when internet connectivity returns.');
+                    }
                     onClose();
                 } else if (isExit) {
-                    alert('💾 Day ' + trainingDay + ' attendance (' + currentDayAttendees.length + ' Present) saved successfully!');
+                    const msgEnd = (syncRes && syncRes.synced) ? ' & synced to cloud!' : ' locally (will auto-sync when online).';
+                    alert('💾 Day ' + trainingDay + ' attendance (' + currentDayAttendees.length + ' Present) saved' + msgEnd);
                     onClose();
                 }
             };
@@ -8667,7 +8817,7 @@ END $$;`;
                                     {/* Comprehensive Multi-Day Validation Status Box */}
                                     <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2">
                                         <h5 className="text-[10px] font-semibold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
-                                            <Icon name="check-circle" size={13}/> Final Certificate Audit Checklist
+                                            <Icon name="check-circle" size={13}/> Final Demonstration &amp; Handover Audit
                                         </h5>
                                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px]">
                                             <div className="p-2 bg-white rounded-xl border border-slate-200">
@@ -8741,22 +8891,13 @@ END $$;`;
                                         Save &amp; Next <Icon name="arrow-right" size={14}/>
                                     </button>
                                 ) : (
-                                    <>
-                                        <button
-                                            type="button"
-                                            onClick={handlePrintDirect}
-                                            className="flex items-center justify-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2 rounded-2xl font-medium text-xs uppercase tracking-wider cursor-pointer transition-all shadow-xs"
-                                        >
-                                            <Icon name="printer" size={13}/> Print PDF
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={handleAttemptFinalize}
-                                            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-2xl font-medium text-xs uppercase tracking-wider cursor-pointer transition-all shadow-lg"
-                                        >
-                                            <Icon name="check-circle" size={13}/> 🎓 Complete &amp; Issue Certificate
-                                        </button>
-                                    </>
+                                    <button
+                                        type="button"
+                                        onClick={handleAttemptFinalize}
+                                        className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-2xl font-medium text-xs uppercase tracking-wider cursor-pointer transition-all shadow-lg"
+                                    >
+                                        <Icon name="check-circle" size={13}/> ✓ Finish &amp; Submit
+                                    </button>
                                 )}
                             </div>
                         </div>
@@ -8805,7 +8946,8 @@ END $$;`;
             const attendeesList = summaryAttendees.length > 0 ? summaryAttendees : (cert.attendees || []);
             const selectedDocsList = cert.selectedHandoverDocuments || cert.handoverSnapshot?.documents || [];
             const photosByDay = cert.photosByDay || (cert.groupPhoto ? { 1: cert.groupPhoto } : {});
-            const questionsList = (cert.questions && cert.questions.length > 0) ? cert.questions : loadTrainingQuestionsMaster().filter(q => q.active !== false);
+            const rawQuestionsList = (cert.questions && cert.questions.length > 0) ? cert.questions : loadTrainingQuestionsMaster().filter(q => q.active !== false);
+            const questionsList = rawQuestionsList.filter(q => !q.skipped && (q.mandatory !== false || q.completed));
 
             return (
                 <div className="fixed inset-0 z-60 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 text-slate-800 overflow-hidden font-sans">
@@ -8820,26 +8962,26 @@ END $$;`;
                                 <div>
                                     <div className="flex items-center gap-2">
                                         <h3 className="text-sm font-bold uppercase tracking-wider text-slate-900 font-serif">
-                                            Certificate of Commissioning &amp; Training
+                                            Apparatus Demonstration &amp; Handover Record
                                         </h3>
                                         <span className="text-[9px] font-semibold uppercase px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                            ✓ {cert.status || 'Finalized & Issued'}
+                                            ✓ {cert.status || 'Finalized'}
                                         </span>
                                     </div>
                                     <p className="text-[10px] text-slate-500 font-medium">
-                                        Official Credential · <span className="font-semibold text-slate-700">{cert.certNo}</span> · {customer?.name || 'Customer Organization'}
+                                        Record No. <span className="font-semibold text-slate-700">{cert.certNo}</span> · {customer?.name || 'Customer Organization'}
                                     </p>
                                 </div>
                             </div>
 
                             <div className="flex items-center gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => printCommissioningCertificatePdf(cert, truck, customer)}
-                                    className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-semibold tracking-wider flex items-center gap-2 shadow-sm cursor-pointer transition-all"
-                                >
-                                    <Icon name="printer" size={13}/> Download PDF Soft Copy
-                                </button>
+                                <span className={'text-[10px] font-medium px-2.5 py-1 rounded-full border ' + (
+                                    cert.syncStatus === 'synced'
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                        : 'bg-amber-50 text-amber-800 border-amber-200'
+                                )}>
+                                    {cert.syncStatus === 'synced' ? '● Cloud Synced' : '▲ Saved Offline (Pending Sync)'}
+                                </span>
                                 <button
                                     type="button"
                                     onClick={onClose}
@@ -8858,10 +9000,10 @@ END $$;`;
                                     Indus Fire Safety Pvt. Ltd. — ISO 9001:2015 Accredited
                                 </span>
                                 <h4 className="text-base font-bold uppercase tracking-wider text-slate-900 font-serif">
-                                    Apparatus Handover &amp; Operational Clearance
+                                    Apparatus Demonstration &amp; Handover Record
                                 </h4>
                                 <p className="text-[11px] italic text-slate-600 font-serif max-w-2xl mx-auto leading-relaxed">
-                                    This certifies that the fire apparatus detailed below has been formally commissioned in full compliance with OEM standards, and certified operational and maintenance training has been conferred upon the designated crew.
+                                    Official digital demonstration, operational training, and site handover record for the fire apparatus detailed below.
                                 </p>
                                 <div className="pt-1">
                                     <span className="font-serif text-sm font-bold text-slate-900 border-b border-[#C5A059] pb-0.5 uppercase tracking-wide">
@@ -8978,22 +9120,15 @@ END $$;`;
                         {/* Modal Footer Controls */}
                         <div className="relative z-10 px-6 py-3 border-t border-slate-100 flex justify-between items-center bg-slate-50/50">
                             <span className="text-[10px] text-slate-400 font-medium">
-                                Indus Fire Safety Pvt. Ltd. · Official Digital Training Record
+                                Indus Fire Safety Pvt. Ltd. · Digital Demonstration &amp; Handover Record
                             </span>
                             <div className="flex gap-2">
                                 <button
                                     type="button"
                                     onClick={onClose}
-                                    className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all"
+                                    className="bg-slate-900 hover:bg-black text-white px-5 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all"
                                 >
                                     Close
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => printCommissioningCertificatePdf(cert, truck, customer)}
-                                    className="bg-slate-900 hover:bg-slate-800 text-white px-5 py-2 rounded-xl text-xs font-semibold tracking-wider flex items-center gap-1.5 shadow-sm cursor-pointer transition-all"
-                                >
-                                    <Icon name="printer" size={13}/> Download PDF Soft Copy
                                 </button>
                             </div>
                         </div>
@@ -9002,7 +9137,7 @@ END $$;`;
             );
         };
         // ── Customer Portal ──
-        const CustomerPortal = ({ trucks, customers, complaints, categories, pmRecords = [], onSavePmRecord, commCerts = [], onSaveCommCert, setComplaints, feedbacks, setFeedbacks, user, initialPo = '', initialTicket = '', getQrImageUrl, onAdminLogin, onOpenMasterAuth, onOpenAgmAuth, deliverySubmissions = [] }) => {
+        const CustomerPortal = ({ trucks, customers, complaints, categories, pmRecords = [], onSavePmRecord, commCerts = [], onSaveCommCert, isOnline = true, pendingDemoSyncCount = 0, onSyncDemoQueue, setComplaints, feedbacks, setFeedbacks, user, initialPo = '', initialTicket = '', getQrImageUrl, onAdminLogin, onOpenMasterAuth, onOpenAgmAuth, deliverySubmissions = [] }) => {
             const [selectedPmMilestone, setSelectedPmMilestone] = useState(null);
             const [selectedCommissioningTruck, setSelectedCommissioningTruck] = useState(null);
             const [customerViewSoftCopyCert, setCustomerViewSoftCopyCert] = useState(null);
@@ -9023,6 +9158,7 @@ END $$;`;
             // Mode: 'portal' (Customer Search) vs 'login' (Dedicated Staff/Admin Login View)
             // Forcefully default to 'portal' on initial load or refresh
             const [portalMode, setPortalMode] = useState('portal');
+            const [viewingCertModal, setViewingCertModal] = useState(null);
 
             // Dedicated Staff Login State
             const [loginInput, setLoginInput] = useState('');
@@ -10120,7 +10256,7 @@ END $$;`;
                                         title="Access Commissioning & Training Wizard for Field Engineers"
                                     >
                                         <Icon name="award" size={10} className={isTrainerMode ? 'text-white' : 'text-amber-500'}/>
-                                        <span>Training / Commissioning</span>
+                                        <span>Demonstration &amp; Handover</span>
                                     </button>
 
                                     <button
@@ -10243,17 +10379,38 @@ END $$;`;
                                     <div className="flex items-center gap-2.5">
                                         <img src="./logo.png" alt="Indus Fire Safety Logo" className="w-8 h-8 rounded-full object-contain border border-amber-300 shadow-2xs bg-white shrink-0" />
                                         <div>
-                                            <div className="flex items-center gap-2">
+                                            <div className="flex items-center gap-2 flex-wrap">
                                                 <h2 className="text-xs font-semibold text-slate-900 uppercase tracking-tight">
-                                                    Field Trainer Commissioning Hub
+                                                    Field Trainer Demonstration &amp; Handover Hub
                                                 </h2>
                                                 <span className="inline-flex items-center gap-1 text-[9px] font-medium uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                                                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                                                     Authorized Session
                                                 </span>
+                                                <span className={'inline-flex items-center gap-1 text-[9px] font-medium px-2 py-0.5 rounded-full border ' + (
+                                                    !isOnline || pendingDemoSyncCount > 0
+                                                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                )}>
+                                                    <span className={'w-1.5 h-1.5 rounded-full ' + (!isOnline || pendingDemoSyncCount > 0 ? 'bg-amber-500' : 'bg-emerald-500')}></span>
+                                                    {!isOnline
+                                                        ? `Offline Mode (${pendingDemoSyncCount} Pending Sync)`
+                                                        : pendingDemoSyncCount > 0
+                                                            ? `${pendingDemoSyncCount} Pending Cloud Sync`
+                                                            : 'Cloud Synced'}
+                                                </span>
+                                                {pendingDemoSyncCount > 0 && isOnline && typeof onSyncDemoQueue === 'function' && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => onSyncDemoQueue()}
+                                                        className="text-[9.5px] font-medium px-2 py-0.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer"
+                                                    >
+                                                        🔄 Sync Now
+                                                    </button>
+                                                )}
                                             </div>
                                             <p className="text-[10px] font-medium text-slate-500">
-                                                Multi-Day Operator Training &amp; Apparatus Handover System
+                                                Multi-Day Apparatus Demonstration &amp; Site Handover System (Offline-Ready)
                                             </p>
                                         </div>
                                     </div>
@@ -10560,10 +10717,10 @@ END $$;`;
                                                         {existingCert.status === 'Finalized' && (
                                                             <button
                                                                 type="button"
-                                                                onClick={() => printCommissioningCertificatePdf(existingCert, selectedTrainerTruck, selectedTrainerCustomer)}
+                                                                onClick={() => setViewingCertModal({ cert: existingCert, truck: selectedTrainerTruck, customer: selectedTrainerCustomer })}
                                                                 className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-[10.5px] font-medium uppercase tracking-wider flex items-center gap-1.5 shadow-2xs cursor-pointer transition-all"
                                                             >
-                                                                <Icon name="printer" size={12}/> Print / View Certificate
+                                                                <Icon name="eye" size={12}/> View Handover Record
                                                             </button>
                                                         )}
                                                         <button
@@ -10593,7 +10750,7 @@ END $$;`;
                                                             Ready to Initiate Handover &amp; Training
                                                         </h4>
                                                         <p className="text-[9.5px] font-semibold text-slate-500 mt-0.5">
-                                                            Multi-day operator checklist, attendance, and handover certificate wizard.
+                                                            Multi-day operator demonstration, checklist, and handover record wizard.
                                                         </p>
                                                     </div>
                                                     <button
@@ -11235,6 +11392,14 @@ END $$;`;
                             cert={selectedCommissioningTruck.cert || (commCerts || []).find(c => c.truckId === (selectedCommissioningTruck.truck || selectedCommissioningTruck).id)}
                             onSaveCert={onSaveCommCert}
                             onClose={() => setSelectedCommissioningTruck(null)}
+                        />
+                    )}
+                    {viewingCertModal && (
+                        <CustomerTrainingSoftCopyModal
+                            cert={viewingCertModal.cert}
+                            truck={viewingCertModal.truck}
+                            customer={viewingCertModal.customer}
+                            onClose={() => setViewingCertModal(null)}
                         />
                     )}
                 </div>
@@ -21439,13 +21604,49 @@ Return ONLY a valid JSON object with the allowed keys found.`;
         const [pmRecords, setPmRecords] = useState(() => loadSavedPmRecords());
         const [commCerts, setCommCerts] = useState(() => loadSavedCommissioningCerts());
         const [selectedCommissioningTruck, setSelectedCommissioningTruck] = useState(null);
+        const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine !== false : true));
+        const [pendingDemoSyncCount, setPendingDemoSyncCount] = useState(() => loadDemoSyncQueue().length);
 
-        const handleSaveCommCert = (newCert) => {
+        const refreshDemoSyncState = async () => {
+            const res = await flushDemoSyncQueue(setCommCerts);
+            const remote = await fetchDemoRecordsFromSupabase();
+            if (Array.isArray(remote)) setCommCerts(remote);
+            setPendingDemoSyncCount(loadDemoSyncQueue().length);
+            return res;
+        };
+
+        useEffect(() => {
+            const onOnline = () => {
+                setIsOnline(true);
+                refreshDemoSyncState();
+            };
+            const onOffline = () => setIsOnline(false);
+            window.addEventListener('online', onOnline);
+            window.addEventListener('offline', onOffline);
+            refreshDemoSyncState();
+            return () => {
+                window.removeEventListener('online', onOnline);
+                window.removeEventListener('offline', onOffline);
+            };
+        }, []);
+
+        const handleSaveCommCert = async (newCert) => {
+            const localRec = { ...newCert, syncStatus: 'pending', updatedAt: new Date().toISOString() };
             setCommCerts(prev => {
-                const updated = [newCert, ...prev.filter(c => c.truckId !== newCert.truckId)];
+                const updated = [localRec, ...prev.filter(c => c.truckId !== localRec.truckId)];
                 saveCommissioningCertsToStorage(updated);
                 return updated;
             });
+            const res = await upsertDemoRecordToSupabase(localRec);
+            if (res.synced) {
+                setCommCerts(prev => {
+                    const syncedList = prev.map(c => c.truckId === localRec.truckId ? { ...c, syncStatus: 'synced' } : c);
+                    saveCommissioningCertsToStorage(syncedList);
+                    return syncedList;
+                });
+            }
+            setPendingDemoSyncCount(loadDemoSyncQueue().length);
+            return res;
         };
 
         const handleSavePmRecord = (newRecord) => {
@@ -23057,6 +23258,23 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 setDeliverySubmissions(prev => prev.map(s => s.id === mapped.id ? { ...s, ...mapped } : s));
                             } else if (payload.eventType === 'DELETE') {
                                 setDeliverySubmissions(prev => prev.filter(s => s.id !== payload.old?.id));
+                            }
+                        }
+                    )
+                    .on(
+                        'postgres_changes',
+                        { event: '*', schema: 'public', table: 'demonstration_records' },
+                        (payload) => {
+                            if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+                                const mapped = mapDemoRecordFromDb(payload.new);
+                                if (!mapped) return;
+                                const queue = loadDemoSyncQueue();
+                                if (queue.includes(mapped.truckId)) return; // keep unsynced offline edit
+                                setCommCerts(prev => {
+                                    const updated = [mapped, ...prev.filter(c => c.truckId !== mapped.truckId)];
+                                    saveCommissioningCertsToStorage(updated);
+                                    return updated;
+                                });
                             }
                         }
                     )
@@ -24931,6 +25149,9 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         onSavePmRecord={handleSavePmRecord}
                         commCerts={commCerts}
                         onSaveCommCert={handleSaveCommCert}
+                        isOnline={isOnline}
+                        pendingDemoSyncCount={pendingDemoSyncCount}
+                        onSyncDemoQueue={refreshDemoSyncState}
                         setComplaints={setComplaints} 
                         feedbacks={feedbacks} 
                         setFeedbacks={setFeedbacks} 
