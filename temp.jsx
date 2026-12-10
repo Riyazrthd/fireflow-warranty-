@@ -9144,86 +9144,206 @@ END $$;`;
                         doc.setFontSize(6.8);
                         doc.text('DIGITAL HANDOVER VERIFIED', qrX + qrW / 2, 190.4, { align: 'center' });
 
-                        // ── 4. RIGHT-CENTER TABLES: 02 ATTENDANCE, 03 DOCS, 04 SIGN-OFF (136..222mm) ──
-                        const col2X = 136;
-                        const col2W = 86;
-                        let rightY = 47;
+                        // ── 4 & 5. ADAPTIVE SINGLE-PAGE OR MULTI-PAGE TABLES ──
+                        const isExtendedLayout = questionsList.length > 13 || attendeesList.length > 7;
 
-                        doc.autoTable({
-                            startY: rightY,
-                            margin: { left: col2X, right: pageW - (col2X + col2W) },
-                            tableWidth: col2W,
-                            head: [
-                                [{ content: `02 // OPERATIONS CREW ATTENDANCE (${attendeesList.length})`, colSpan: 3, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 7.2, cellPadding: 2 } }],
-                                [{ content: 'CREW MEMBER' }, { content: 'ROLE' }, { content: 'ATTENDANCE', styles: { halign: 'right' } }]
-                            ],
-                            body: attendeesList.length > 0
-                                ? attendeesList.map(a => [a.name || '-', a.designation || 'Operator', a.attendanceDisplay || 'Present'])
-                                : [['-', 'No attendance recorded', '-']],
-                            theme: 'grid',
-                            headStyles: { fillColor: [248, 250, 252], textColor: [71, 85, 105], fontStyle: 'bold', fontSize: 6.5, cellPadding: 1.5 },
-                            styles: { fontSize: 6.8, cellPadding: 1.5, fillColor: [255, 255, 255], textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2 },
-                            columnStyles: { 2: { halign: 'right', textColor: [4, 120, 87], fontStyle: 'bold' } }
-                        });
-                        rightY = (doc.lastAutoTable?.finalY || rightY + 25) + 3.5;
+                        if (!isExtendedLayout) {
+                            // Compact Single-Page Layout (matches Technical Passport)
+                            const col2X = 136;
+                            const col2W = 86;
+                            let rightY = 47;
 
-                        if (selectedDocsList.length > 0) {
                             doc.autoTable({
                                 startY: rightY,
                                 margin: { left: col2X, right: pageW - (col2X + col2W) },
                                 tableWidth: col2W,
-                                head: [[{ content: `03 // HANDOVER DOCUMENTS (${selectedDocsList.length} ITEMS)`, colSpan: 2, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 7.2, cellPadding: 2 } }]],
-                                body: selectedDocsList.map((d, i) => [`${i + 1}. ${d.name}${d.refNo ? ' (' + d.refNo + ')' : ''}`, 'Handed Over']),
+                                head: [
+                                    [{ content: `02 // OPERATIONS CREW ATTENDANCE (${attendeesList.length})`, colSpan: 3, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 7.2, cellPadding: 2 } }],
+                                    [{ content: 'CREW MEMBER' }, { content: 'ROLE' }, { content: 'ATTENDANCE', styles: { halign: 'right' } }]
+                                ],
+                                body: attendeesList.length > 0
+                                    ? attendeesList.map(a => [a.name || '-', a.designation || 'Operator', a.attendanceDisplay || 'Present'])
+                                    : [['-', 'No attendance recorded', '-']],
                                 theme: 'grid',
+                                headStyles: { fillColor: [248, 250, 252], textColor: [71, 85, 105], fontStyle: 'bold', fontSize: 6.5, cellPadding: 1.5 },
                                 styles: { fontSize: 6.8, cellPadding: 1.5, fillColor: [255, 255, 255], textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2 },
-                                columnStyles: { 1: { cellWidth: 20, halign: 'right', textColor: [4, 120, 87], fontStyle: 'bold' } }
+                                columnStyles: { 2: { halign: 'right', textColor: [4, 120, 87], fontStyle: 'bold' } }
                             });
                             rightY = (doc.lastAutoTable?.finalY || rightY + 25) + 3.5;
-                        }
 
-                        doc.autoTable({
-                            startY: rightY,
-                            margin: { left: col2X, right: pageW - (col2X + col2W) },
-                            tableWidth: col2W,
-                            head: [[{ content: '04 // HANDOVER SUMMARY & SIGN-OFF', colSpan: 3, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 7.2, cellPadding: 2 } }]],
-                            body: [
-                                [{ content: cert.remarks || 'Apparatus demonstration, operational walkthrough, and handover documentation completed at client site.', colSpan: 3, styles: { textColor: [71, 85, 105], fontSize: 6.8 } }],
-                                [
-                                    `ENGINEER\n${cert.commissioningEngineer || 'Lead Engineer'}`,
-                                    `LEAD OPERATOR\n${attendeesList[0]?.name || 'Operator'}`,
-                                    `RECEIVING OFFICER\n${cert.receivingOfficer || 'CFO'}`
-                                ]
-                            ],
-                            theme: 'grid',
-                            styles: { fontSize: 6.8, cellPadding: 1.8, fillColor: [255, 255, 255], textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2 }
-                        });
-
-                        // ── 5. LEFT CHECKLIST TABLE: 01 // DEMONSTRATION & OPERATIONAL CHECKLIST (10..132mm) ──
-                        doc.setPage(1);
-                        doc.autoTable({
-                            startY: 47,
-                            margin: { left: 10, right: pageW - 132, top: 15, bottom: 16 },
-                            tableWidth: 122,
-                            head: [
-                                [{ content: `01 // DEMONSTRATION & OPERATIONAL CHECKLIST (${questionsList.length} ITEMS)`, colSpan: 4, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 7.2, cellPadding: 2 } }],
-                                [{ content: '#', styles: { halign: 'center' } }, { content: 'MODULE' }, { content: 'VERIFICATION TOPIC' }, { content: 'STATUS', styles: { halign: 'center' } }]
-                            ],
-                            body: questionsList.map((q, idx) => [
-                                String(idx + 1),
-                                q.category || 'System',
-                                q.question || '',
-                                q.completedOnDay ? `Day ${q.completedOnDay}` : 'Done'
-                            ]),
-                            theme: 'grid',
-                            headStyles: { fillColor: [248, 250, 252], textColor: [71, 85, 105], fontStyle: 'bold', fontSize: 6.5, cellPadding: 1.5 },
-                            styles: { fontSize: 6.8, cellPadding: 1.5, fillColor: [255, 255, 255], textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2, overflow: 'linebreak' },
-                            columnStyles: {
-                                0: { cellWidth: 7, halign: 'center', textColor: [100, 116, 139] },
-                                1: { cellWidth: 26, fontStyle: 'bold', textColor: [11, 107, 99] },
-                                2: { cellWidth: 75 },
-                                3: { cellWidth: 14, halign: 'center', fontStyle: 'bold', textColor: [4, 120, 87] }
+                            if (selectedDocsList.length > 0) {
+                                doc.autoTable({
+                                    startY: rightY,
+                                    margin: { left: col2X, right: pageW - (col2X + col2W) },
+                                    tableWidth: col2W,
+                                    head: [[{ content: `03 // HANDOVER DOCUMENTS (${selectedDocsList.length} ITEMS)`, colSpan: 2, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 7.2, cellPadding: 2 } }]],
+                                    body: selectedDocsList.map((d, i) => [`${i + 1}. ${d.name}${d.refNo ? ' (' + d.refNo + ')' : ''}`, 'Handed Over']),
+                                    theme: 'grid',
+                                    styles: { fontSize: 6.8, cellPadding: 1.5, fillColor: [255, 255, 255], textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2 },
+                                    columnStyles: { 1: { cellWidth: 20, halign: 'right', textColor: [4, 120, 87], fontStyle: 'bold' } }
+                                });
+                                rightY = (doc.lastAutoTable?.finalY || rightY + 25) + 3.5;
                             }
-                        });
+
+                            doc.autoTable({
+                                startY: rightY,
+                                margin: { left: col2X, right: pageW - (col2X + col2W) },
+                                tableWidth: col2W,
+                                head: [[{ content: '04 // HANDOVER SUMMARY & SIGN-OFF', colSpan: 3, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 7.2, cellPadding: 2 } }]],
+                                body: [
+                                    [{ content: cert.remarks || 'Apparatus demonstration, operational walkthrough, and handover documentation completed at client site.', colSpan: 3, styles: { textColor: [71, 85, 105], fontSize: 6.8 } }],
+                                    [
+                                        `ENGINEER\n${cert.commissioningEngineer || 'Lead Engineer'}`,
+                                        `LEAD OPERATOR\n${attendeesList[0]?.name || 'Operator'}`,
+                                        `RECEIVING OFFICER\n${cert.receivingOfficer || 'CFO'}`
+                                    ]
+                                ],
+                                theme: 'grid',
+                                styles: { fontSize: 6.8, cellPadding: 1.8, fillColor: [255, 255, 255], textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2 }
+                            });
+
+                            // Left Checklist Table (10..132mm)
+                            doc.setPage(1);
+                            doc.autoTable({
+                                startY: 47,
+                                margin: { left: 10, right: pageW - 132, top: 15, bottom: 16 },
+                                tableWidth: 122,
+                                head: [
+                                    [{ content: `01 // DEMONSTRATION & OPERATIONAL CHECKLIST (${questionsList.length} ITEMS)`, colSpan: 4, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 7.2, cellPadding: 2 } }],
+                                    [{ content: '#', styles: { halign: 'center' } }, { content: 'MODULE' }, { content: 'VERIFICATION TOPIC' }, { content: 'STATUS', styles: { halign: 'center' } }]
+                                ],
+                                body: questionsList.map((q, idx) => [
+                                    String(idx + 1),
+                                    q.category || 'System',
+                                    q.question || '',
+                                    q.completedOnDay ? `Day ${q.completedOnDay}` : 'Done'
+                                ]),
+                                theme: 'grid',
+                                headStyles: { fillColor: [248, 250, 252], textColor: [71, 85, 105], fontStyle: 'bold', fontSize: 6.5, cellPadding: 1.5 },
+                                styles: { fontSize: 6.8, cellPadding: 1.5, fillColor: [255, 255, 255], textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2, overflow: 'linebreak' },
+                                columnStyles: {
+                                    0: { cellWidth: 7, halign: 'center', textColor: [100, 116, 139] },
+                                    1: { cellWidth: 26, fontStyle: 'bold', textColor: [11, 107, 99] },
+                                    2: { cellWidth: 75 },
+                                    3: { cellWidth: 14, halign: 'center', fontStyle: 'bold', textColor: [4, 120, 87] }
+                                }
+                            });
+                        } else {
+                            // Extended Multi-Page Layout:
+                            // Page 1 = Header + 4 KPIs + QR Panel + 02 Attendance (10..118mm) + 03 Docs & 04 Sign-Off (122..222mm)
+                            // Page 2+ = Mini Client/PO Header + Full-Width (277mm) 01 // Demonstration & Operational Checklist
+                            doc.autoTable({
+                                startY: 47,
+                                margin: { left: 10, right: pageW - 118, top: 19, bottom: 16 },
+                                tableWidth: 108,
+                                head: [
+                                    [{ content: `02 // OPERATIONS CREW ATTENDANCE (${attendeesList.length})`, colSpan: 4, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 7.2, cellPadding: 2 } }],
+                                    [{ content: '#', styles: { halign: 'center' } }, { content: 'CREW MEMBER' }, { content: 'ROLE' }, { content: 'ATTENDANCE', styles: { halign: 'right' } }]
+                                ],
+                                body: attendeesList.length > 0
+                                    ? attendeesList.map((a, idx) => [String(idx + 1), a.name || '-', a.designation || 'Operator', a.attendanceDisplay || 'Present'])
+                                    : [['-', '-', 'No attendance recorded', '-']],
+                                theme: 'grid',
+                                headStyles: { fillColor: [248, 250, 252], textColor: [71, 85, 105], fontStyle: 'bold', fontSize: 6.5, cellPadding: 1.4 },
+                                styles: { fontSize: 6.8, cellPadding: 1.4, fillColor: [255, 255, 255], textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2 },
+                                columnStyles: {
+                                    0: { cellWidth: 7, halign: 'center', textColor: [100, 116, 139] },
+                                    3: { halign: 'right', textColor: [4, 120, 87], fontStyle: 'bold' }
+                                }
+                            });
+
+                            doc.setPage(1);
+                            const midX = 122;
+                            const midW = 100;
+                            let midY = 47;
+                            if (selectedDocsList.length > 0) {
+                                doc.autoTable({
+                                    startY: midY,
+                                    margin: { left: midX, right: pageW - (midX + midW) },
+                                    tableWidth: midW,
+                                    head: [[{ content: `03 // HANDOVER DOCUMENTS (${selectedDocsList.length} ITEMS)`, colSpan: 2, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 7.2, cellPadding: 2 } }]],
+                                    body: selectedDocsList.map((d, i) => [`${i + 1}. ${d.name}${d.refNo ? ' (' + d.refNo + ')' : ''}`, 'Handed Over']),
+                                    theme: 'grid',
+                                    styles: { fontSize: 6.8, cellPadding: 1.5, fillColor: [255, 255, 255], textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2 },
+                                    columnStyles: { 1: { cellWidth: 22, halign: 'right', textColor: [4, 120, 87], fontStyle: 'bold' } }
+                                });
+                                midY = (doc.lastAutoTable?.finalY || midY + 25) + 4;
+                            }
+
+                            doc.autoTable({
+                                startY: midY,
+                                margin: { left: midX, right: pageW - (midX + midW) },
+                                tableWidth: midW,
+                                head: [[{ content: '04 // HANDOVER SUMMARY & SIGN-OFF', colSpan: 3, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 7.2, cellPadding: 2 } }]],
+                                body: [
+                                    [{ content: cert.remarks || 'Apparatus demonstration, operational walkthrough, and handover documentation completed at client site.', colSpan: 3, styles: { textColor: [71, 85, 105], fontSize: 7 } }],
+                                    [
+                                        `ENGINEER\n${cert.commissioningEngineer || 'Lead Engineer'}`,
+                                        `LEAD OPERATOR\n${attendeesList[0]?.name || 'Operator'}`,
+                                        `RECEIVING OFFICER\n${cert.receivingOfficer || 'CFO'}`
+                                    ]
+                                ],
+                                theme: 'grid',
+                                styles: { fontSize: 7, cellPadding: 2, fillColor: [255, 255, 255], textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2 }
+                            });
+
+                            doc.setPage(1);
+                            doc.setFontSize(7.2);
+                            doc.setTextColor(11, 107, 99);
+                            doc.setFont('helvetica', 'bold');
+                            doc.text(`Continued on Page 2: Full Demonstration & Operational Checklist (${questionsList.length} Verified Items) →`, 10, 195);
+
+                            // Start Full-Width Checklist on a fresh page after any Page 1 overflow
+                            const lastPageBeforeChecklist = doc.internal.getNumberOfPages();
+                            doc.setPage(lastPageBeforeChecklist);
+                            doc.addPage('a4', 'landscape');
+
+                            const drawContinuationHeader = () => {
+                                doc.setFillColor(255, 255, 255);
+                                doc.rect(0, 0, pageW, 17, 'F');
+                                doc.setFillColor(13, 148, 136);
+                                doc.rect(0, 0, pageW, 1.0, 'F');
+                                doc.roundedRect(10, 3.8, 1.8, 9.5, 0.8, 0.8, 'F');
+                                doc.setTextColor(15, 23, 42);
+                                doc.setFont('helvetica', 'bold');
+                                doc.setFontSize(10.5);
+                                doc.text(`CLIENT: ${clientTitle.length > 58 ? clientTitle.slice(0, 56) + '...' : clientTitle}`, 14.5, 8.2);
+                                doc.setTextColor(100, 116, 139);
+                                doc.setFont('helvetica', 'normal');
+                                doc.setFontSize(7.5);
+                                doc.text(`PO: ${(truck.poNo || 'N/A').toUpperCase()}  |  Record: ${cert.certNo || 'N/A'}  |  ${truck.tenderType || 'Fire Tender'}`, 14.5, 12.6);
+                                doc.setDrawColor(203, 213, 225);
+                                doc.line(10, 15.2, pageW - 10, 15.2);
+                            };
+
+                            doc.autoTable({
+                                startY: 18.5,
+                                margin: { left: 10, right: 10, top: 18.5, bottom: 16 },
+                                tableWidth: 277,
+                                head: [
+                                    [{ content: `01 // DEMONSTRATION & OPERATIONAL CHECKLIST (${questionsList.length} ITEMS)`, colSpan: 4, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 7.5, cellPadding: 2.2 } }],
+                                    [{ content: '#', styles: { halign: 'center' } }, { content: 'MODULE' }, { content: 'VERIFICATION TOPIC' }, { content: 'STATUS', styles: { halign: 'center' } }]
+                                ],
+                                body: questionsList.map((q, idx) => [
+                                    String(idx + 1),
+                                    q.category || 'System',
+                                    q.question || '',
+                                    q.completedOnDay ? `✓ Day ${q.completedOnDay}` : '✓ Done'
+                                ]),
+                                theme: 'grid',
+                                headStyles: { fillColor: [248, 250, 252], textColor: [71, 85, 105], fontStyle: 'bold', fontSize: 6.8, cellPadding: 1.6 },
+                                styles: { fontSize: 7.2, cellPadding: 1.6, fillColor: [255, 255, 255], textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2, overflow: 'linebreak' },
+                                columnStyles: {
+                                    0: { cellWidth: 10, halign: 'center', textColor: [100, 116, 139] },
+                                    1: { cellWidth: 48, fontStyle: 'bold', textColor: [11, 107, 99] },
+                                    2: { cellWidth: 195 },
+                                    3: { cellWidth: 24, halign: 'center', fontStyle: 'bold', textColor: [4, 120, 87] }
+                                },
+                                didDrawPage: () => {
+                                    drawContinuationHeader();
+                                }
+                            });
+                        }
 
                         // ── 6. FOOTER ON ALL PAGES ──
                         const totalPages = doc.internal.getNumberOfPages();
