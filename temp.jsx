@@ -8984,6 +8984,22 @@ END $$;`;
                         console.warn('QR preload note (continuing without embedded QR image):', qrErr);
                     }
 
+                    let watermarkDataUrl = null;
+                    try {
+                        const wmResp = await fetch('./handover_watermark.png');
+                        if (wmResp.ok) {
+                            const wmBlob = await wmResp.blob();
+                            watermarkDataUrl = await new Promise((resolve) => {
+                                const reader = new FileReader();
+                                reader.onloadend = () => resolve(reader.result);
+                                reader.onerror = () => resolve(null);
+                                reader.readAsDataURL(wmBlob);
+                            });
+                        }
+                    } catch (wmErr) {
+                        console.warn('Watermark preload note:', wmErr);
+                    }
+
                     if (window.jspdf && window.jspdf.jsPDF) {
                         const doc = new window.jspdf.jsPDF('landscape', 'mm', 'a4'); // 297 x 210 mm
                         const pageW = doc.internal.pageSize.getWidth();
@@ -9030,10 +9046,9 @@ END $$;`;
                             doc.setFontSize(8.5);
                             doc.text(`PO: ${(truck.poNo || 'N/A').toUpperCase()}`, pageW - 51, 10.8, { align: 'center' });
 
-                            if (cert.syncStatus === 'synced') doc.setTextColor(4, 120, 87);
-                            else doc.setTextColor(180, 83, 9);
+                            doc.setTextColor(4, 120, 87);
                             doc.setFontSize(7.8);
-                            doc.text(`${(cert.status || 'FINALIZED').toUpperCase()} · ${cert.syncStatus === 'synced' ? 'CLOUD SYNCED' : 'SAVED OFFLINE'}`, pageW - 51, 17.2, { align: 'center' });
+                            doc.text('HANDOVER COMPLETED', pageW - 51, 17.2, { align: 'center' });
                         };
 
                         const drawQrPanel = () => {
@@ -9371,11 +9386,21 @@ END $$;`;
                             }
                         }
 
-                        // ── 6. FOOTER ON ALL PAGES ──
+                        // ── 6. WATERMARK + FOOTER ON ALL PAGES ──
                         const totalPages = doc.internal.getNumberOfPages();
                         const genStamp = `${new Date().toLocaleDateString('en-GB')} ${new Date().toLocaleTimeString()}`;
                         for (let p = 1; p <= totalPages; p++) {
                             doc.setPage(p);
+                            if (watermarkDataUrl) {
+                                try {
+                                    doc.saveGraphicsState();
+                                    if (typeof doc.GState === 'function') {
+                                        doc.setGState(new doc.GState({ opacity: 0.13 }));
+                                    }
+                                    doc.addImage(watermarkDataUrl, 'PNG', 26, 98, 180, 60);
+                                    doc.restoreGraphicsState();
+                                } catch (e) { /* ignore GState fallback */ }
+                            }
                             doc.setDrawColor(226, 232, 240);
                             doc.line(10, 199, pageW - 10, 199);
                             doc.setFontSize(7.0);
@@ -9441,8 +9466,9 @@ END $$;`;
                         </div>
 
                         {/* Pure White Landscape Body: Left/Center (9 cols) + Right QR Panel (3 cols) */}
-                        <div className="flex-1 overflow-y-auto p-4 bg-white text-xs">
-                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+                        <div className="relative flex-1 overflow-y-auto p-4 bg-white text-xs">
+                            <img src="./handover_watermark.png" alt="" aria-hidden="true" className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[78%] max-w-3xl opacity-[0.10] object-contain z-0" />
+                            <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
                                 {/* Main Content Area (9/12) */}
                                 <div className="lg:col-span-9 space-y-3">
                                     {/* 4-Card Telemetry KPI Strip */}
