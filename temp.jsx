@@ -9291,7 +9291,7 @@ END $$;`;
                             doc.setFontSize(7.2);
                             doc.setTextColor(11, 107, 99);
                             doc.setFont('helvetica', 'bold');
-                            doc.text(`Continued on Page 2: Full Demonstration & Operational Checklist (${questionsList.length} Verified Items) →`, 10, 195);
+                            doc.text(`Continued on Page 2: Full Demonstration & Operational Checklist (${questionsList.length} Verified Items) >>`, 10, 195);
 
                             // Start Full-Width Checklist on a fresh page after any Page 1 overflow
                             const lastPageBeforeChecklist = doc.internal.getNumberOfPages();
@@ -9328,7 +9328,7 @@ END $$;`;
                                     String(idx + 1),
                                     q.category || 'System',
                                     q.question || '',
-                                    q.completedOnDay ? `✓ Day ${q.completedOnDay}` : '✓ Done'
+                                    q.completedOnDay ? `Day ${q.completedOnDay}` : 'Done'
                                 ]),
                                 theme: 'grid',
                                 headStyles: { fillColor: [248, 250, 252], textColor: [71, 85, 105], fontStyle: 'bold', fontSize: 6.8, cellPadding: 1.6 },
