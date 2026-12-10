@@ -9231,10 +9231,10 @@ END $$;`;
                         } else {
                             // Extended Multi-Page Layout:
                             // Page 1 = Header + 4 KPIs + QR Panel + 02 Attendance (10..118mm) + 03 Docs & 04 Sign-Off (122..222mm)
-                            // Page 2+ = Mini Client/PO Header + Full-Width (277mm) 01 // Demonstration & Operational Checklist
+                            //          + 01 // Checklist starts immediately below in remaining Page 1 space (10..222mm) and flows to Page 2+!
                             doc.autoTable({
                                 startY: 47,
-                                margin: { left: 10, right: pageW - 118, top: 19, bottom: 16 },
+                                margin: { left: 10, right: pageW - 118, top: 18.5, bottom: 16 },
                                 tableWidth: 108,
                                 head: [
                                     [{ content: `02 // OPERATIONS CREW ATTENDANCE (${attendeesList.length})`, colSpan: 4, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 7.2, cellPadding: 2 } }],
@@ -9251,6 +9251,8 @@ END $$;`;
                                     3: { halign: 'right', textColor: [4, 120, 87], fontStyle: 'bold' }
                                 }
                             });
+                            const attEndPage = doc.internal.getNumberOfPages();
+                            const attEndY = doc.lastAutoTable?.finalY || 120;
 
                             doc.setPage(1);
                             const midX = 122;
@@ -9286,17 +9288,8 @@ END $$;`;
                                 theme: 'grid',
                                 styles: { fontSize: 7, cellPadding: 2, fillColor: [255, 255, 255], textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2 }
                             });
-
-                            doc.setPage(1);
-                            doc.setFontSize(7.2);
-                            doc.setTextColor(11, 107, 99);
-                            doc.setFont('helvetica', 'bold');
-                            doc.text(`Continued on Page 2: Full Demonstration & Operational Checklist (${questionsList.length} Verified Items) >>`, 10, 195);
-
-                            // Start Full-Width Checklist on a fresh page after any Page 1 overflow
-                            const lastPageBeforeChecklist = doc.internal.getNumberOfPages();
-                            doc.setPage(lastPageBeforeChecklist);
-                            doc.addPage('a4', 'landscape');
+                            const rightEndPage = doc.internal.getNumberOfPages();
+                            const rightEndY = doc.lastAutoTable?.finalY || midY + 35;
 
                             const drawContinuationHeader = () => {
                                 doc.setFillColor(255, 255, 255);
@@ -9316,12 +9309,28 @@ END $$;`;
                                 doc.line(10, 15.2, pageW - 10, 15.2);
                             };
 
+                            // Start 01 // Checklist right below 02/03/04 on Page 1 (if space >= 24mm), eliminating blank space!
+                            let checklistStartY = 18.5;
+                            let checklistWidth = 212;
+                            let checklistRightMargin = pageW - 222;
+                            if (attEndPage === 1 && rightEndPage === 1 && Math.max(attEndY, rightEndY) <= 172) {
+                                doc.setPage(1);
+                                checklistStartY = Math.max(attEndY, rightEndY) + 4;
+                            } else {
+                                doc.setPage(Math.max(attEndPage, rightEndPage));
+                                doc.addPage('a4', 'landscape');
+                                drawContinuationHeader();
+                                checklistWidth = 277;
+                                checklistRightMargin = 10;
+                            }
+
+                            const startChecklistPage = doc.internal.getNumberOfPages();
                             doc.autoTable({
-                                startY: 18.5,
-                                margin: { left: 10, right: 10, top: 18.5, bottom: 16 },
-                                tableWidth: 277,
+                                startY: checklistStartY,
+                                margin: { left: 10, right: checklistRightMargin, top: 18.5, bottom: 16 },
+                                tableWidth: checklistWidth,
                                 head: [
-                                    [{ content: `01 // DEMONSTRATION & OPERATIONAL CHECKLIST (${questionsList.length} ITEMS)`, colSpan: 4, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 7.5, cellPadding: 2.2 } }],
+                                    [{ content: `01 // DEMONSTRATION & OPERATIONAL CHECKLIST (${questionsList.length} ITEMS)`, colSpan: 4, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 7.2, cellPadding: 2 } }],
                                     [{ content: '#', styles: { halign: 'center' } }, { content: 'MODULE' }, { content: 'VERIFICATION TOPIC' }, { content: 'STATUS', styles: { halign: 'center' } }]
                                 ],
                                 body: questionsList.map((q, idx) => [
@@ -9331,16 +9340,18 @@ END $$;`;
                                     q.completedOnDay ? `Day ${q.completedOnDay}` : 'Done'
                                 ]),
                                 theme: 'grid',
-                                headStyles: { fillColor: [248, 250, 252], textColor: [71, 85, 105], fontStyle: 'bold', fontSize: 6.8, cellPadding: 1.6 },
-                                styles: { fontSize: 7.2, cellPadding: 1.6, fillColor: [255, 255, 255], textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2, overflow: 'linebreak' },
+                                headStyles: { fillColor: [248, 250, 252], textColor: [71, 85, 105], fontStyle: 'bold', fontSize: 6.6, cellPadding: 1.5 },
+                                styles: { fontSize: 6.9, cellPadding: 1.5, fillColor: [255, 255, 255], textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2, overflow: 'linebreak' },
                                 columnStyles: {
-                                    0: { cellWidth: 10, halign: 'center', textColor: [100, 116, 139] },
-                                    1: { cellWidth: 48, fontStyle: 'bold', textColor: [11, 107, 99] },
-                                    2: { cellWidth: 195 },
-                                    3: { cellWidth: 24, halign: 'center', fontStyle: 'bold', textColor: [4, 120, 87] }
+                                    0: { cellWidth: 8, halign: 'center', textColor: [100, 116, 139] },
+                                    1: { cellWidth: checklistWidth === 277 ? 48 : 38, fontStyle: 'bold', textColor: [11, 107, 99] },
+                                    2: { cellWidth: checklistWidth === 277 ? 197 : 148 },
+                                    3: { cellWidth: checklistWidth === 277 ? 24 : 18, halign: 'center', fontStyle: 'bold', textColor: [4, 120, 87] }
                                 },
-                                didDrawPage: () => {
-                                    drawContinuationHeader();
+                                didDrawPage: (data) => {
+                                    if (data.pageNumber > 1 && (startChecklistPage > 1 || data.pageNumber > startChecklistPage)) {
+                                        drawContinuationHeader();
+                                    }
                                 }
                             });
                         }
