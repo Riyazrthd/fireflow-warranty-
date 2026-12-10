@@ -8989,50 +8989,136 @@ END $$;`;
                         const pageW = doc.internal.pageSize.getWidth();
                         const pageH = doc.internal.pageSize.getHeight();
 
-                        // Pure white background
+                        // Pure white background helper & reusable Header + QR Panel for Page 1 and continuation pages
+                        const clientTitle = (customer?.name || cert.customerName || 'VALUED CLIENT').toUpperCase();
+                        const subLine = `${truck.tenderType || 'Fire Tender'}  |  ${truck.chassisMake || chassisOem.brand}${truck.modelNo ? ' (' + truck.modelNo + ')' : ''}  |  Record: ${cert.certNo || 'N/A'}`;
+                        const qrX = 226;
+                        const qrW = 61;
+
+                        const drawDocumentHeader = () => {
+                            doc.setFillColor(255, 255, 255);
+                            doc.rect(0, 0, pageW, 25.5, 'F');
+                            doc.setFillColor(13, 148, 136);
+                            doc.rect(0, 0, pageW, 1.0, 'F');
+                            doc.setDrawColor(203, 213, 225);
+                            doc.setLineWidth(0.3);
+                            doc.line(10, 24.5, pageW - 10, 24.5);
+
+                            doc.setFillColor(13, 148, 136);
+                            doc.roundedRect(10, 5, 2.2, 16, 1, 1, 'F');
+                            doc.setTextColor(11, 107, 99);
+                            doc.setFont('helvetica', 'bold');
+                            doc.setFontSize(8);
+                            doc.text('INDUS FIRE SAFETY PVT. LTD.  //  FIREFLOW DEMONSTRATION & HANDOVER RECORD', 15.5, 8.8);
+
+                            doc.setTextColor(15, 23, 42);
+                            doc.setFont('helvetica', 'bold');
+                            doc.setFontSize(15.5);
+                            doc.text(clientTitle.length > 52 ? clientTitle.slice(0, 50) + '...' : clientTitle, 15.5, 15.4);
+
+                            doc.setTextColor(100, 116, 139);
+                            doc.setFont('helvetica', 'normal');
+                            doc.setFontSize(8.5);
+                            doc.text(subLine.length > 88 ? subLine.slice(0, 86) + '...' : subLine, 15.5, 20.8);
+
+                            doc.setFillColor(248, 250, 252);
+                            doc.setDrawColor(203, 213, 225);
+                            doc.setLineWidth(0.25);
+                            doc.roundedRect(pageW - 92, 5, 82, 16, 2, 2, 'FD');
+                            doc.setTextColor(11, 107, 99);
+                            doc.setFont('helvetica', 'bold');
+                            doc.setFontSize(8.5);
+                            doc.text(`PO: ${(truck.poNo || 'N/A').toUpperCase()}`, pageW - 51, 10.8, { align: 'center' });
+
+                            if (cert.syncStatus === 'synced') doc.setTextColor(4, 120, 87);
+                            else doc.setTextColor(180, 83, 9);
+                            doc.setFontSize(7.8);
+                            doc.text(`${(cert.status || 'FINALIZED').toUpperCase()} · ${cert.syncStatus === 'synced' ? 'CLOUD SYNCED' : 'SAVED OFFLINE'}`, pageW - 51, 17.2, { align: 'center' });
+                        };
+
+                        const drawQrPanel = () => {
+                            doc.setFillColor(255, 255, 255);
+                            doc.setDrawColor(203, 213, 225);
+                            doc.setLineWidth(0.35);
+                            doc.roundedRect(qrX, 28.5, qrW, 167.5, 3, 3, 'FD');
+                            doc.setLineWidth(0.2);
+
+                            doc.setFillColor(240, 253, 250);
+                            doc.setDrawColor(153, 246, 228);
+                            doc.roundedRect(qrX + 5, 34, qrW - 10, 7, 1.5, 1.5, 'FD');
+                            doc.setTextColor(11, 107, 99);
+                            doc.setFont('helvetica', 'bold');
+                            doc.setFontSize(7.5);
+                            doc.text('DIRECT CLIENT QR ACCESS', qrX + qrW / 2, 38.7, { align: 'center' });
+
+                            doc.setTextColor(71, 85, 105);
+                            doc.setFontSize(7.5);
+                            doc.text('SCAN TO OPEN PORTAL', qrX + qrW / 2, 47, { align: 'center' });
+
+                            doc.setFillColor(255, 255, 255);
+                            doc.setDrawColor(226, 232, 240);
+                            doc.roundedRect(qrX + 7.5, 51, 46, 46, 2.5, 2.5, 'FD');
+                            if (qrDataUrl) {
+                                doc.addImage(qrDataUrl, 'PNG', qrX + 9.5, 53, 42, 42);
+                            } else {
+                                doc.setTextColor(15, 23, 42);
+                                doc.setFontSize(7);
+                                doc.text('QR READY ONLINE', qrX + qrW / 2, 73, { align: 'center' });
+                                doc.text(truck.poNo || 'PO', qrX + qrW / 2, 78, { align: 'center' });
+                            }
+
+                            doc.setTextColor(15, 23, 42);
+                            doc.setFont('helvetica', 'bold');
+                            doc.setFontSize(8);
+                            doc.text('INSTANT CLIENT LINK', qrX + qrW / 2, 106, { align: 'center' });
+
+                            doc.setTextColor(100, 116, 139);
+                            doc.setFont('helvetica', 'normal');
+                            doc.setFontSize(7);
+                            const scanLines = doc.splitTextToSize(
+                                'Point any mobile camera or QR scanner at this code to open this client & handover record in FireFlow.',
+                                qrW - 10
+                            );
+                            doc.text(scanLines, qrX + qrW / 2, 112, { align: 'center' });
+
+                            doc.setDrawColor(226, 232, 240);
+                            doc.line(qrX + 6, 130, qrX + qrW - 6, 130);
+
+                            const panelSpecs = [
+                                ['PO REF', (truck.poNo || 'N/A').toUpperCase()],
+                                ['RECORD NO', (cert.certNo || 'N/A').toUpperCase()],
+                                ['CHASSIS & SR', `${truck.chassisMake || chassisOem.brand} (${truck.chassisSrNo || 'N/A'})`],
+                                ['PUMP', `${truck.pumpMake || pumpOem.brand} ${truck.pumpLpm ? truck.pumpLpm + ' LPM' : ''}`.trim()],
+                                ['STATION', cert.stationLocation || customer?.city || 'Client Site'],
+                                ['DELIVERY DATE', formatDateDDMMYYYY(truck.deliveryDate) || 'N/A']
+                            ];
+                            let py = 134;
+                            panelSpecs.forEach(([lbl, val]) => {
+                                doc.setTextColor(11, 107, 99);
+                                doc.setFont('helvetica', 'bold');
+                                doc.setFontSize(6.5);
+                                doc.text(lbl, qrX + 6, py);
+                                doc.setTextColor(15, 23, 42);
+                                doc.setFont('helvetica', 'normal');
+                                doc.setFontSize(7.5);
+                                const vStr = String(val);
+                                doc.text(vStr.length > 26 ? vStr.slice(0, 24) + '..' : vStr, qrX + 6, py + 3.6);
+                                py += 8.5;
+                            });
+
+                            doc.setFillColor(236, 253, 245);
+                            doc.setDrawColor(167, 243, 208);
+                            doc.roundedRect(qrX + 6, 186, qrW - 12, 6.5, 1.5, 1.5, 'FD');
+                            doc.setTextColor(4, 120, 87);
+                            doc.setFont('helvetica', 'bold');
+                            doc.setFontSize(6.8);
+                            doc.text('DIGITAL HANDOVER VERIFIED', qrX + qrW / 2, 190.4, { align: 'center' });
+                        };
+
+                        // Page 1 Background, Header, 4 KPIs, and QR Panel
                         doc.setFillColor(255, 255, 255);
                         doc.rect(0, 0, pageW, pageH, 'F');
-
-                        // ── 1. HEADER WITH TEAL ACCENT LINE (0 - 24.5mm) ──
-                        doc.setFillColor(13, 148, 136);
-                        doc.rect(0, 0, pageW, 1.0, 'F');
-                        doc.setDrawColor(203, 213, 225);
-                        doc.setLineWidth(0.3);
-                        doc.line(10, 24.5, pageW - 10, 24.5);
-
-                        doc.setFillColor(13, 148, 136);
-                        doc.roundedRect(10, 5, 2.2, 16, 1, 1, 'F');
-                        doc.setTextColor(11, 107, 99);
-                        doc.setFont('helvetica', 'bold');
-                        doc.setFontSize(8);
-                        doc.text('INDUS FIRE SAFETY PVT. LTD.  //  FIREFLOW DEMONSTRATION & HANDOVER RECORD', 15.5, 8.8);
-
-                        doc.setTextColor(15, 23, 42);
-                        doc.setFont('helvetica', 'bold');
-                        doc.setFontSize(15.5);
-                        const clientTitle = (customer?.name || cert.customerName || 'VALUED CLIENT').toUpperCase();
-                        doc.text(clientTitle.length > 52 ? clientTitle.slice(0, 50) + '...' : clientTitle, 15.5, 15.4);
-
-                        doc.setTextColor(100, 116, 139);
-                        doc.setFont('helvetica', 'normal');
-                        doc.setFontSize(8.5);
-                        const subLine = `${truck.tenderType || 'Fire Tender'}  |  ${truck.chassisMake || chassisOem.brand}${truck.modelNo ? ' (' + truck.modelNo + ')' : ''}  |  Record: ${cert.certNo || 'N/A'}`;
-                        doc.text(subLine.length > 88 ? subLine.slice(0, 86) + '...' : subLine, 15.5, 20.8);
-
-                        // Right PO & Status Pill
-                        doc.setFillColor(248, 250, 252);
-                        doc.setDrawColor(203, 213, 225);
-                        doc.setLineWidth(0.25);
-                        doc.roundedRect(pageW - 92, 5, 82, 16, 2, 2, 'FD');
-                        doc.setTextColor(11, 107, 99);
-                        doc.setFont('helvetica', 'bold');
-                        doc.setFontSize(8.5);
-                        doc.text(`PO: ${(truck.poNo || 'N/A').toUpperCase()}`, pageW - 51, 10.8, { align: 'center' });
-
-                        if (cert.syncStatus === 'synced') doc.setTextColor(4, 120, 87);
-                        else doc.setTextColor(180, 83, 9);
-                        doc.setFontSize(7.8);
-                        doc.text(`${(cert.status || 'FINALIZED').toUpperCase()} · ${cert.syncStatus === 'synced' ? 'CLOUD SYNCED' : 'SAVED OFFLINE'}`, pageW - 51, 17.2, { align: 'center' });
+                        drawDocumentHeader();
 
                         // ── 2. 4-CARD KPI STRIP (28.5 - 44mm) ──
                         const kpis = [
@@ -9065,84 +9151,7 @@ END $$;`;
                         });
 
                         // ── 3. RIGHT-SIDE CLEAN WHITE QR SCANNER PANEL (226 - 287mm, height 28.5 - 196mm) ──
-                        const qrX = 226;
-                        const qrW = 61;
-                        doc.setFillColor(255, 255, 255);
-                        doc.setDrawColor(203, 213, 225);
-                        doc.setLineWidth(0.35);
-                        doc.roundedRect(qrX, 28.5, qrW, 167.5, 3, 3, 'FD');
-                        doc.setLineWidth(0.2);
-
-                        doc.setFillColor(240, 253, 250);
-                        doc.setDrawColor(153, 246, 228);
-                        doc.roundedRect(qrX + 5, 34, qrW - 10, 7, 1.5, 1.5, 'FD');
-                        doc.setTextColor(11, 107, 99);
-                        doc.setFont('helvetica', 'bold');
-                        doc.setFontSize(7.5);
-                        doc.text('DIRECT CLIENT QR ACCESS', qrX + qrW / 2, 38.7, { align: 'center' });
-
-                        doc.setTextColor(71, 85, 105);
-                        doc.setFontSize(7.5);
-                        doc.text('SCAN TO OPEN PORTAL', qrX + qrW / 2, 47, { align: 'center' });
-
-                        doc.setFillColor(255, 255, 255);
-                        doc.setDrawColor(226, 232, 240);
-                        doc.roundedRect(qrX + 7.5, 51, 46, 46, 2.5, 2.5, 'FD');
-                        if (qrDataUrl) {
-                            doc.addImage(qrDataUrl, 'PNG', qrX + 9.5, 53, 42, 42);
-                        } else {
-                            doc.setTextColor(15, 23, 42);
-                            doc.setFontSize(7);
-                            doc.text('QR READY ONLINE', qrX + qrW / 2, 73, { align: 'center' });
-                            doc.text(truck.poNo || 'PO', qrX + qrW / 2, 78, { align: 'center' });
-                        }
-
-                        doc.setTextColor(15, 23, 42);
-                        doc.setFont('helvetica', 'bold');
-                        doc.setFontSize(8);
-                        doc.text('INSTANT CLIENT LINK', qrX + qrW / 2, 106, { align: 'center' });
-
-                        doc.setTextColor(100, 116, 139);
-                        doc.setFont('helvetica', 'normal');
-                        doc.setFontSize(7);
-                        const scanLines = doc.splitTextToSize(
-                            'Point any mobile camera or QR scanner at this code to open this client & handover record in FireFlow.',
-                            qrW - 10
-                        );
-                        doc.text(scanLines, qrX + qrW / 2, 112, { align: 'center' });
-
-                        doc.setDrawColor(226, 232, 240);
-                        doc.line(qrX + 6, 130, qrX + qrW - 6, 130);
-
-                        const panelSpecs = [
-                            ['PO REF', (truck.poNo || 'N/A').toUpperCase()],
-                            ['RECORD NO', (cert.certNo || 'N/A').toUpperCase()],
-                            ['CHASSIS & SR', `${truck.chassisMake || chassisOem.brand} (${truck.chassisSrNo || 'N/A'})`],
-                            ['PUMP', `${truck.pumpMake || pumpOem.brand} ${truck.pumpLpm ? truck.pumpLpm + ' LPM' : ''}`.trim()],
-                            ['STATION', cert.stationLocation || customer?.city || 'Client Site'],
-                            ['DELIVERY DATE', formatDateDDMMYYYY(truck.deliveryDate) || 'N/A']
-                        ];
-                        let py = 134;
-                        panelSpecs.forEach(([lbl, val]) => {
-                            doc.setTextColor(11, 107, 99);
-                            doc.setFont('helvetica', 'bold');
-                            doc.setFontSize(6.5);
-                            doc.text(lbl, qrX + 6, py);
-                            doc.setTextColor(15, 23, 42);
-                            doc.setFont('helvetica', 'normal');
-                            doc.setFontSize(7.5);
-                            const vStr = String(val);
-                            doc.text(vStr.length > 26 ? vStr.slice(0, 24) + '..' : vStr, qrX + 6, py + 3.6);
-                            py += 8.5;
-                        });
-
-                        doc.setFillColor(236, 253, 245);
-                        doc.setDrawColor(167, 243, 208);
-                        doc.roundedRect(qrX + 6, 186, qrW - 12, 6.5, 1.5, 1.5, 'FD');
-                        doc.setTextColor(4, 120, 87);
-                        doc.setFont('helvetica', 'bold');
-                        doc.setFontSize(6.8);
-                        doc.text('DIGITAL HANDOVER VERIFIED', qrX + qrW / 2, 190.4, { align: 'center' });
+                        drawQrPanel();
 
                         // ── 4 & 5. ADAPTIVE SINGLE-PAGE OR MULTI-PAGE TABLES ──
                         const isExtendedLayout = questionsList.length > 13 || attendeesList.length > 7;
@@ -9291,44 +9300,30 @@ END $$;`;
                             const rightEndPage = doc.internal.getNumberOfPages();
                             const rightEndY = doc.lastAutoTable?.finalY || midY + 35;
 
-                            const drawContinuationHeader = () => {
-                                doc.setFillColor(255, 255, 255);
-                                doc.rect(0, 0, pageW, 17, 'F');
-                                doc.setFillColor(13, 148, 136);
-                                doc.rect(0, 0, pageW, 1.0, 'F');
-                                doc.roundedRect(10, 3.8, 1.8, 9.5, 0.8, 0.8, 'F');
-                                doc.setTextColor(15, 23, 42);
-                                doc.setFont('helvetica', 'bold');
-                                doc.setFontSize(10.5);
-                                doc.text(`CLIENT: ${clientTitle.length > 58 ? clientTitle.slice(0, 56) + '...' : clientTitle}`, 14.5, 8.2);
-                                doc.setTextColor(100, 116, 139);
-                                doc.setFont('helvetica', 'normal');
-                                doc.setFontSize(7.5);
-                                doc.text(`PO: ${(truck.poNo || 'N/A').toUpperCase()}  |  Record: ${cert.certNo || 'N/A'}  |  ${truck.tenderType || 'Fire Tender'}`, 14.5, 12.6);
-                                doc.setDrawColor(203, 213, 225);
-                                doc.line(10, 15.2, pageW - 10, 15.2);
+                            const drawContinuationPageChrome = () => {
+                                drawDocumentHeader();
+                                drawQrPanel();
                             };
 
                             // Start 01 // Checklist right below 02/03/04 on Page 1 (if space >= 24mm), eliminating blank space!
-                            let checklistStartY = 18.5;
-                            let checklistWidth = 212;
-                            let checklistRightMargin = pageW - 222;
+                            // On Page 2+, repeat full Header + QR Panel on the right and flow checklist cleanly on left 212mm!
+                            let checklistStartY = 28.5;
                             if (attEndPage === 1 && rightEndPage === 1 && Math.max(attEndY, rightEndY) <= 172) {
                                 doc.setPage(1);
                                 checklistStartY = Math.max(attEndY, rightEndY) + 4;
                             } else {
                                 doc.setPage(Math.max(attEndPage, rightEndPage));
                                 doc.addPage('a4', 'landscape');
-                                drawContinuationHeader();
-                                checklistWidth = 277;
-                                checklistRightMargin = 10;
+                                doc.setFillColor(255, 255, 255);
+                                doc.rect(0, 0, pageW, pageH, 'F');
+                                drawContinuationPageChrome();
                             }
 
                             const startChecklistPage = doc.internal.getNumberOfPages();
                             doc.autoTable({
                                 startY: checklistStartY,
-                                margin: { left: 10, right: checklistRightMargin, top: 18.5, bottom: 16 },
-                                tableWidth: checklistWidth,
+                                margin: { left: 10, right: pageW - 222, top: 28.5, bottom: 16 },
+                                tableWidth: 212,
                                 head: [
                                     [{ content: `01 // DEMONSTRATION & OPERATIONAL CHECKLIST (${questionsList.length} ITEMS)`, colSpan: 4, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 7.2, cellPadding: 2 } }],
                                     [{ content: '#', styles: { halign: 'center' } }, { content: 'MODULE' }, { content: 'VERIFICATION TOPIC' }, { content: 'STATUS', styles: { halign: 'center' } }]
@@ -9344,16 +9339,36 @@ END $$;`;
                                 styles: { fontSize: 6.9, cellPadding: 1.5, fillColor: [255, 255, 255], textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2, overflow: 'linebreak' },
                                 columnStyles: {
                                     0: { cellWidth: 8, halign: 'center', textColor: [100, 116, 139] },
-                                    1: { cellWidth: checklistWidth === 277 ? 48 : 38, fontStyle: 'bold', textColor: [11, 107, 99] },
-                                    2: { cellWidth: checklistWidth === 277 ? 197 : 148 },
-                                    3: { cellWidth: checklistWidth === 277 ? 24 : 18, halign: 'center', fontStyle: 'bold', textColor: [4, 120, 87] }
+                                    1: { cellWidth: 38, fontStyle: 'bold', textColor: [11, 107, 99] },
+                                    2: { cellWidth: 148 },
+                                    3: { cellWidth: 18, halign: 'center', fontStyle: 'bold', textColor: [4, 120, 87] }
                                 },
                                 didDrawPage: (data) => {
                                     if (data.pageNumber > 1 && (startChecklistPage > 1 || data.pageNumber > startChecklistPage)) {
-                                        drawContinuationHeader();
+                                        drawContinuationPageChrome();
                                     }
                                 }
                             });
+
+                            // Add clean Digital Attestation & Verification block below the checklist on the final page if space permits
+                            const finalChecklistY = doc.lastAutoTable?.finalY || 140;
+                            if (doc.internal.getNumberOfPages() > 1 && finalChecklistY <= 170) {
+                                doc.autoTable({
+                                    startY: finalChecklistY + 4,
+                                    margin: { left: 10, right: pageW - 222 },
+                                    tableWidth: 212,
+                                    head: [[{ content: '05 // DIGITAL HANDOVER ATTESTATION & VERIFICATION', colSpan: 3, styles: { fillColor: [240, 253, 250], textColor: [11, 107, 99], fontStyle: 'bold', fontSize: 7.2, cellPadding: 2 } }]],
+                                    body: [
+                                        [
+                                            `COMMISSIONING ENGINEER\n${cert.commissioningEngineer || 'Lead Engineer'}\nIndus Fire Safety Pvt. Ltd.`,
+                                            `CLIENT RECEIVING OFFICER\n${cert.receivingOfficer || 'CFO'}\n${customer?.name || cert.customerName || 'Client Organization'}`,
+                                            `RECORD VERIFICATION\nRecord: ${cert.certNo || 'N/A'}\nPO: ${(truck.poNo || 'N/A').toUpperCase()} | ${questionsList.length} Items Verified`
+                                        ]
+                                    ],
+                                    theme: 'grid',
+                                    styles: { fontSize: 6.9, cellPadding: 2.2, fillColor: [255, 255, 255], textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2 }
+                                });
+                            }
                         }
 
                         // ── 6. FOOTER ON ALL PAGES ──
