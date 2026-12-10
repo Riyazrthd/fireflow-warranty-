@@ -8949,191 +8949,224 @@ END $$;`;
             const rawQuestionsList = (cert.questions && cert.questions.length > 0) ? cert.questions : loadTrainingQuestionsMaster().filter(q => q.active !== false);
             const questionsList = rawQuestionsList.filter(q => !q.skipped && (q.mandatory !== false || q.completed));
 
-            return (
-                <div className="fixed inset-0 z-60 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 text-slate-800 overflow-hidden font-sans">
-                    <div className="bg-white w-full max-w-5xl max-h-[94vh] rounded-3xl shadow-2xl flex flex-col border border-slate-200 overflow-hidden relative">
-                        {/* Elegant Decorative Hairline Inset */}
-                        <div className="absolute inset-2 border border-[#C5A059]/30 rounded-2xl pointer-events-none z-0"></div>
-
-                        {/* Top Action Bar */}
-                        <div className="relative z-10 flex flex-wrap justify-between items-center px-6 py-4 border-b border-slate-100 gap-3 bg-[#FAF8F5]/80">
-                            <div className="flex items-center gap-3">
-                                <img src={INDUS_LOGO_BASE64} alt="Indus Logo" className="w-10 h-10 rounded-full object-contain border border-[#C5A059]/40 bg-white p-1 shadow-xs" />
-                                <div>
-                                    <div className="flex items-center gap-2">
-                                        <h3 className="text-sm font-bold uppercase tracking-wider text-slate-900 font-serif">
+            if (typeof document === 'undefined' || !document.body) return null;
+            return ReactDOM.createPortal(
+                <div className="fixed inset-0 z-[9999] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 text-slate-800 overflow-hidden font-sans">
+                    <div className="bg-white w-full max-w-7xl max-h-[94vh] rounded-2xl shadow-2xl flex flex-col border border-slate-200 overflow-hidden">
+                        {/* Clean White Landscape Header Strip */}
+                        <div className="flex flex-wrap justify-between items-center px-5 py-3 border-b border-slate-200 gap-3 bg-white">
+                            <div className="flex items-center gap-3 min-w-0">
+                                <img src={INDUS_LOGO_BASE64} alt="Indus Logo" className="w-9 h-9 rounded-lg object-contain border border-slate-200 bg-white p-0.5 shrink-0" />
+                                <div className="min-w-0">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <h4 className="text-sm font-semibold text-slate-900 tracking-tight">
                                             Apparatus Demonstration &amp; Handover Record
-                                        </h3>
-                                        <span className="text-[9px] font-semibold uppercase px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                        </h4>
+                                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
                                             ✓ {cert.status || 'Finalized'}
                                         </span>
+                                        <span className={'text-[10px] font-medium px-2 py-0.5 rounded-md border ' + (
+                                            cert.syncStatus === 'synced'
+                                                ? 'bg-slate-50 text-slate-700 border-slate-200'
+                                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                                        )}>
+                                            {cert.syncStatus === 'synced' ? '● Cloud Synced' : '▲ Saved Offline (Pending Sync)'}
+                                        </span>
                                     </div>
-                                    <p className="text-[10px] text-slate-500 font-medium">
-                                        Record No. <span className="font-semibold text-slate-700">{cert.certNo}</span> · {customer?.name || 'Customer Organization'}
+                                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                                        <span className="font-medium text-slate-800">{customer?.name || 'Customer Organization'}</span>
+                                        {cert.stationLocation ? ` · ${cert.stationLocation}` : ''} · Record: <span className="font-mono font-medium text-slate-700">{cert.certNo}</span>
                                     </p>
                                 </div>
                             </div>
 
-                            <div className="flex items-center gap-2">
-                                <span className={'text-[10px] font-medium px-2.5 py-1 rounded-full border ' + (
-                                    cert.syncStatus === 'synced'
-                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                        : 'bg-amber-50 text-amber-800 border-amber-200'
-                                )}>
-                                    {cert.syncStatus === 'synced' ? '● Cloud Synced' : '▲ Saved Offline (Pending Sync)'}
-                                </span>
-                                <button
-                                    type="button"
-                                    onClick={onClose}
-                                    className="text-slate-400 hover:text-slate-700 p-2 rounded-xl hover:bg-slate-100 cursor-pointer transition-all"
-                                >
-                                    <Icon name="x" size={18}/>
-                                </button>
-                            </div>
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer transition-all"
+                                title="Close"
+                            >
+                                <Icon name="x" size={18}/>
+                            </button>
                         </div>
 
-                        {/* Certificate Body Container */}
-                        <div className="relative z-10 flex-1 overflow-y-auto px-6 py-5 space-y-4 text-xs">
-                            {/* Certificate Title Header Card */}
-                            <div className="text-center bg-[#FDFBF7] p-5 rounded-2xl border border-[#E6D7B8] space-y-2">
-                                <span className="inline-block text-[8px] font-semibold tracking-widest text-[#96722E] uppercase px-2.5 py-0.5 rounded-full bg-white border border-[#E6D7B8]">
-                                    Indus Fire Safety Pvt. Ltd. — ISO 9001:2015 Accredited
-                                </span>
-                                <h4 className="text-base font-bold uppercase tracking-wider text-slate-900 font-serif">
-                                    Apparatus Demonstration &amp; Handover Record
-                                </h4>
-                                <p className="text-[11px] italic text-slate-600 font-serif max-w-2xl mx-auto leading-relaxed">
-                                    Official digital demonstration, operational training, and site handover record for the fire apparatus detailed below.
-                                </p>
-                                <div className="pt-1">
-                                    <span className="font-serif text-sm font-bold text-slate-900 border-b border-[#C5A059] pb-0.5 uppercase tracking-wide">
-                                        {customer?.name}
-                                    </span>
+                        {/* Pure White Maximum-Area Landscape Document Body */}
+                        <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-white text-xs">
+                            {/* Full-Width Apparatus & Program Specs Strip (8 Columns on Landscape) */}
+                            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 bg-white p-2.5 rounded-xl border border-slate-200 text-[11px]">
+                                <div className="min-w-0">
+                                    <span className="text-[9.5px] font-medium uppercase text-slate-400 block">PO Number</span>
+                                    <span className="font-mono font-semibold text-teal-800 truncate block">{truck.poNo || 'N/A'}</span>
+                                </div>
+                                <div className="min-w-0">
+                                    <span className="text-[9.5px] font-medium uppercase text-slate-400 block">Apparatus</span>
+                                    <span className="font-semibold text-slate-900 truncate block">{truck.tenderType || 'Fire Tender'}</span>
+                                </div>
+                                <div className="min-w-0">
+                                    <span className="text-[9.5px] font-medium uppercase text-slate-400 block">Chassis &amp; Sr.</span>
+                                    <span className="font-medium text-slate-700 truncate block">{truck.chassisMake || chassisOem.brand} ({truck.chassisSrNo || 'N/A'})</span>
+                                </div>
+                                <div className="min-w-0">
+                                    <span className="text-[9.5px] font-medium uppercase text-slate-400 block">Pump &amp; LPM</span>
+                                    <span className="font-medium text-slate-700 truncate block">{truck.pumpMake || pumpOem.brand} {truck.pumpLpm ? `${truck.pumpLpm} LPM` : ''}</span>
+                                </div>
+                                <div className="min-w-0">
+                                    <span className="text-[9.5px] font-medium uppercase text-slate-400 block">Engineer / Trainer</span>
+                                    <span className="font-medium text-slate-900 truncate block">{cert.commissioningEngineer || 'Lead Engineer'}</span>
+                                </div>
+                                <div className="min-w-0">
+                                    <span className="text-[9.5px] font-medium uppercase text-slate-400 block">Duration</span>
+                                    <span className="font-medium text-emerald-700 truncate block">{trainingDays}d ({formatDateDDMMYYYY(startDate)})</span>
+                                </div>
+                                <div className="min-w-0">
+                                    <span className="text-[9.5px] font-medium uppercase text-slate-400 block">Receiving Officer</span>
+                                    <span className="font-medium text-slate-900 truncate block">{cert.receivingOfficer || 'CFO'}</span>
+                                </div>
+                                <div className="min-w-0">
+                                    <span className="text-[9.5px] font-medium uppercase text-slate-400 block">Delivery Date</span>
+                                    <span className="font-medium text-slate-700 truncate block">{formatDateDDMMYYYY(truck.deliveryDate)}</span>
                                 </div>
                             </div>
 
-                            {/* Apparatus & Program Specifications Grid */}
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50/70 p-4 rounded-2xl border border-slate-200/80 text-xs">
-                                <div>
-                                    <span className="text-[9px] font-semibold uppercase text-slate-400 block tracking-wider">Purchase Order</span>
-                                    <span className="font-semibold text-blue-700">{truck.poNo || 'N/A'}</span>
+                            {/* 2-Column Landscape Grid */}
+                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+                                {/* Left Column (7/12): Demonstration & Operational Verification Checklist */}
+                                <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 overflow-hidden">
+                                    <div className="px-3 py-2 border-b border-slate-200 flex items-center justify-between bg-slate-50/50">
+                                        <span className="text-[11px] font-semibold text-slate-800 uppercase tracking-wide">
+                                            01 · Demonstration &amp; Operational Checklist ({questionsList.length} Items)
+                                        </span>
+                                        <span className="text-[10px] text-slate-500">N/A items excluded</span>
+                                    </div>
+                                    <table className="w-full text-left border-collapse text-[11px]">
+                                        <thead>
+                                            <tr className="border-b border-slate-200 text-[10px] text-slate-500 uppercase bg-white">
+                                                <th className="py-1.5 px-2.5 w-8 text-center font-medium">#</th>
+                                                <th className="py-1.5 px-2.5 w-32 font-medium">Module</th>
+                                                <th className="py-1.5 px-2.5 font-medium">Verification Topic</th>
+                                                <th className="py-1.5 px-2.5 w-20 text-center font-medium">Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {questionsList.map((q, idx) => (
+                                                <tr key={q.id || idx} className="border-b border-slate-100 last:border-b-0">
+                                                    <td className="py-1.5 px-2.5 text-center text-slate-400 font-mono">{idx + 1}</td>
+                                                    <td className="py-1.5 px-2.5 font-medium text-teal-800">{q.category || 'System'}</td>
+                                                    <td className="py-1.5 px-2.5 text-slate-800">{q.question}</td>
+                                                    <td className="py-1.5 px-2.5 text-center">
+                                                        <span className="text-[9.5px] font-medium px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                                                            ✓ {q.completedOnDay ? `Day ${q.completedOnDay}` : 'Done'}
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
                                 </div>
-                                <div>
-                                    <span className="text-[9px] font-semibold uppercase text-slate-400 block tracking-wider">Tender Model</span>
-                                    <span className="font-semibold text-slate-900">{truck.tenderType || 'Fire Tender'}</span>
-                                </div>
-                                <div>
-                                    <span className="text-[9px] font-semibold uppercase text-slate-400 block tracking-wider">Chassis Make &amp; Sr.</span>
-                                    <span className="font-medium text-slate-700">{truck.chassisMake || chassisOem.brand} ({truck.chassisSrNo || 'N/A'})</span>
-                                </div>
-                                <div>
-                                    <span className="text-[9px] font-semibold uppercase text-slate-400 block tracking-wider">Fire Pump &amp; Output</span>
-                                    <span className="font-medium text-slate-700">{truck.pumpMake || pumpOem.brand} {truck.pumpLpm ? `${truck.pumpLpm} LPM` : ''} ({truck.pumpSrNo || 'N/A'})</span>
-                                </div>
-                                <div>
-                                    <span className="text-[9px] font-semibold uppercase text-slate-400 block tracking-wider">Lead Commissioning Engineer</span>
-                                    <span className="font-semibold text-slate-800">{cert.commissioningEngineer || 'Lead Service Engineer'}</span>
-                                </div>
-                                <div>
-                                    <span className="text-[9px] font-semibold uppercase text-slate-400 block tracking-wider">Training Duration</span>
-                                    <span className="font-semibold text-emerald-700">{trainingDays} Days ({formatDateDDMMYYYY(startDate)} → {formatDateDDMMYYYY(commDate)})</span>
-                                </div>
-                                <div>
-                                    <span className="text-[9px] font-semibold uppercase text-slate-400 block tracking-wider">Receiving Officer</span>
-                                    <span className="font-semibold text-slate-800">{cert.receivingOfficer || 'Chief Fire Officer'}</span>
-                                </div>
-                                <div>
-                                    <span className="text-[9px] font-semibold uppercase text-slate-400 block tracking-wider">Delivery Date</span>
-                                    <span className="font-medium text-slate-700">{formatDateDDMMYYYY(truck.deliveryDate)}</span>
-                                </div>
-                            </div>
 
-                            {/* Section 1: Checklist Clearance */}
-                            <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
-                                <h5 className="font-bold text-xs uppercase text-slate-800 flex items-center gap-2 font-serif">
-                                    <span className="w-5 h-5 rounded-full bg-[#FDFBF7] border border-[#E6D7B8] text-[#96722E] flex items-center justify-center text-[10px] font-sans">01</span>
-                                    System Commissioning Verification Protocol
-                                </h5>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                    {questionsList.slice(0, 8).map((q, idx) => (
-                                        <div key={idx} className="p-2.5 bg-slate-50/80 rounded-xl border border-slate-100 flex items-center justify-between gap-2">
-                                            <div className="truncate">
-                                                <span className="text-[10px] font-semibold text-[#96722E] block">{q.category || 'System'}</span>
-                                                <span className="font-medium text-slate-700 truncate block text-[11px]">{q.question}</span>
-                                            </div>
-                                            <span className="text-[9px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">
-                                                ✓ Cleared
+                                {/* Right Column (5/12): Crew Attendance + Handover Documents + Remarks */}
+                                <div className="lg:col-span-5 space-y-3">
+                                    {/* 02: Operations Crew Attendance */}
+                                    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                                        <div className="px-3 py-2 border-b border-slate-200 bg-slate-50/50">
+                                            <span className="text-[11px] font-semibold text-slate-800 uppercase tracking-wide">
+                                                02 · Operations Crew Attendance ({attendeesList.length})
                                             </span>
                                         </div>
-                                    ))}
-                                </div>
-                            </div>
+                                        <table className="w-full text-left border-collapse text-[11px]">
+                                            <thead>
+                                                <tr className="border-b border-slate-200 text-[10px] text-slate-500 uppercase bg-white">
+                                                    <th className="py-1.5 px-2.5 w-7 text-center font-medium">#</th>
+                                                    <th className="py-1.5 px-2.5 font-medium">Crew Member</th>
+                                                    <th className="py-1.5 px-2.5 font-medium">Role</th>
+                                                    <th className="py-1.5 px-2.5 text-right font-medium">Attendance</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {attendeesList.map((att, idx) => (
+                                                    <tr key={idx} className="border-b border-slate-100 last:border-b-0">
+                                                        <td className="py-1.5 px-2.5 text-center text-slate-400 font-mono">{idx + 1}</td>
+                                                        <td className="py-1.5 px-2.5 font-medium text-slate-900">{att.name}</td>
+                                                        <td className="py-1.5 px-2.5 text-slate-500">{att.designation || 'Operator'}</td>
+                                                        <td className="py-1.5 px-2.5 text-right text-[10px] text-emerald-700 font-medium">{att.attendanceDisplay || 'Present'}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
 
-                            {/* Section 2: Certified Crew */}
-                            <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
-                                <h5 className="font-bold text-xs uppercase text-slate-800 flex items-center gap-2 font-serif">
-                                    <span className="w-5 h-5 rounded-full bg-[#FDFBF7] border border-[#E6D7B8] text-[#96722E] flex items-center justify-center text-[10px] font-sans">02</span>
-                                    Certified Operations Crew ({attendeesList.length} Personnel)
-                                </h5>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                                    {attendeesList.map((att, idx) => (
-                                        <div key={idx} className="p-2.5 bg-slate-50/80 rounded-xl border border-slate-100 flex items-center justify-between">
-                                            <div>
-                                                <span className="font-semibold text-slate-800 block text-[11px]">{att.name}</span>
-                                                <span className="text-[10px] text-slate-500 block">{att.designation || 'Driver-Operator'}</span>
-                                            </div>
-                                            <span className="text-[9px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                                                ✓ Certified
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* Section 3: Technical Documents Handed Over */}
-                            {selectedDocsList.length > 0 && (
-                                <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
-                                    <h5 className="font-bold text-xs uppercase text-slate-800 flex items-center gap-2 font-serif">
-                                        <span className="w-5 h-5 rounded-full bg-[#FDFBF7] border border-[#E6D7B8] text-[#96722E] flex items-center justify-center text-[10px] font-sans">03</span>
-                                        Technical Handover Documents ({selectedDocsList.length} Items)
-                                    </h5>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                        {selectedDocsList.map((doc, idx) => (
-                                            <div key={idx} className="p-2.5 bg-slate-50/80 rounded-xl border border-slate-100 flex items-center justify-between">
-                                                <span className="font-medium text-slate-700 truncate">{idx+1}. {doc.name}</span>
-                                                <span className="text-[9px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">
-                                                    ✓ Handed Over
+                                    {/* 03: Technical Handover Documents */}
+                                    {selectedDocsList.length > 0 && (
+                                        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                                            <div className="px-3 py-2 border-b border-slate-200 bg-slate-50/50">
+                                                <span className="text-[11px] font-semibold text-slate-800 uppercase tracking-wide">
+                                                    03 · Handover Documents ({selectedDocsList.length} Items)
                                                 </span>
                                             </div>
-                                        ))}
+                                            <table className="w-full text-left border-collapse text-[11px]">
+                                                <tbody>
+                                                    {selectedDocsList.map((doc, idx) => (
+                                                        <tr key={idx} className="border-b border-slate-100 last:border-b-0">
+                                                            <td className="py-1.5 px-2.5 w-7 text-center text-slate-400 font-mono">{idx + 1}</td>
+                                                            <td className="py-1.5 px-2.5 text-slate-800">
+                                                                {doc.name}
+                                                                {doc.refNo && <span className="text-[10px] text-slate-400 ml-1">({doc.refNo})</span>}
+                                                            </td>
+                                                            <td className="py-1.5 px-2.5 text-right w-28">
+                                                                <span className="text-[9.5px] font-medium px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                                                                    ✓ Handed Over
+                                                                </span>
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    )}
+
+                                    {/* 04: Site Handover Notes & Sign-Off */}
+                                    <div className="bg-white rounded-xl border border-slate-200 p-3 space-y-2">
+                                        <span className="text-[10.5px] font-semibold text-slate-800 uppercase tracking-wide block">
+                                            04 · Handover Summary &amp; Sign-Off
+                                        </span>
+                                        <p className="text-[11px] text-slate-600 leading-snug">
+                                            {cert.remarks || 'Apparatus demonstration, operational walkthrough, and handover documentation completed at client site.'}
+                                        </p>
+                                        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-[10px]">
+                                            <div>
+                                                <span className="text-slate-400 block">Engineer</span>
+                                                <span className="font-medium text-slate-800 truncate block">{cert.commissioningEngineer || 'Lead Engineer'}</span>
+                                            </div>
+                                            <div>
+                                                <span className="text-slate-400 block">Lead Operator</span>
+                                                <span className="font-medium text-slate-800 truncate block">{attendeesList[0]?.name || 'Operator'}</span>
+                                            </div>
+                                            <div>
+                                                <span className="text-slate-400 block">Receiving Officer</span>
+                                                <span className="font-medium text-slate-800 truncate block">{cert.receivingOfficer || 'CFO'}</span>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
-                            )}
-
-                            {/* Handover Statement */}
-                            <div className="bg-[#FDFBF7] rounded-xl border border-[#E6D7B8] p-3 text-[11px] text-slate-700 leading-relaxed">
-                                <b className="text-[#96722E] uppercase text-[9px] block mb-0.5">Commissioning &amp; Handover Clearance Statement:</b>
-                                {cert.remarks || 'Apparatus and emergency auxiliary systems successfully commissioned at site. Comprehensive hands-on operational and preventative maintenance training has been successfully concluded. All listed personnel have demonstrated satisfactory operational competency and the apparatus is hereby formally cleared for active emergency duty.'}
                             </div>
                         </div>
 
-                        {/* Modal Footer Controls */}
-                        <div className="relative z-10 px-6 py-3 border-t border-slate-100 flex justify-between items-center bg-slate-50/50">
-                            <span className="text-[10px] text-slate-400 font-medium">
-                                Indus Fire Safety Pvt. Ltd. · Digital Demonstration &amp; Handover Record
+                        {/* Clean White Footer */}
+                        <div className="px-5 py-2.5 border-t border-slate-200 flex justify-between items-center bg-white">
+                            <span className="text-[10.5px] text-slate-500">
+                                Indus Fire Safety Pvt. Ltd. · Digital Apparatus Demonstration &amp; Handover Record
                             </span>
-                            <div className="flex gap-2">
-                                <button
-                                    type="button"
-                                    onClick={onClose}
-                                    className="bg-slate-900 hover:bg-black text-white px-5 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all"
-                                >
-                                    Close
-                                </button>
-                            </div>
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                className="bg-slate-900 hover:bg-black text-white px-4 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-all"
+                            >
+                                Close
+                            </button>
                         </div>
                     </div>
-                </div>
+                </div>,
+                document.body
             );
         };
         // ── Customer Portal ──
