@@ -9009,9 +9009,9 @@ END $$;`;
 
                         doc.setTextColor(15, 23, 42);
                         doc.setFont('helvetica', 'bold');
-                        doc.setFontSize(13.5);
-                        const clientTitle = (customer?.name || 'VALUED CLIENT').toUpperCase();
-                        doc.text(clientTitle.length > 56 ? clientTitle.slice(0, 54) + '...' : clientTitle, 15.5, 15.2);
+                        doc.setFontSize(15.5);
+                        const clientTitle = (customer?.name || cert.customerName || 'VALUED CLIENT').toUpperCase();
+                        doc.text(clientTitle.length > 52 ? clientTitle.slice(0, 50) + '...' : clientTitle, 15.5, 15.4);
 
                         doc.setTextColor(100, 116, 139);
                         doc.setFont('helvetica', 'normal');
@@ -9265,10 +9265,10 @@ END $$;`;
                                     <div className="text-[10px] font-bold tracking-wider uppercase text-teal-700">
                                         INDUS FIRE SAFETY PVT. LTD. // FIREFLOW DEMONSTRATION &amp; HANDOVER RECORD
                                     </div>
-                                    <h4 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight uppercase truncate">
-                                        {customer?.name || 'Customer Organization'}
+                                    <h4 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight uppercase truncate leading-tight mt-0.5">
+                                        {customer?.name || cert.customerName || 'Customer Organization'}
                                     </h4>
-                                    <p className="text-[11px] text-slate-500 truncate">
+                                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
                                         {truck.tenderType || 'Fire Tender'} | {truck.chassisMake || chassisOem.brand}{truck.modelNo ? ` (${truck.modelNo})` : ''} | Record: <span className="font-mono font-semibold text-slate-700">{cert.certNo}</span>
                                     </p>
                                 </div>
@@ -10786,6 +10786,11 @@ END $$;`;
                                                 <h2 className="text-xs font-semibold text-slate-900 uppercase tracking-tight">
                                                     Field Trainer Demonstration &amp; Handover Hub
                                                 </h2>
+                                                {selectedTrainerCustomer && (
+                                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
+                                                        CLIENT: {selectedTrainerCustomer.name}
+                                                    </span>
+                                                )}
                                                 <span className="inline-flex items-center gap-1 text-[9px] font-medium uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                                                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                                                     Authorized Session
