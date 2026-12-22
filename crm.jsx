@@ -205,9 +205,9 @@ function CrmShell({children, tab, navigate, trucks, customers, complaints, deliv
     ];
     const title = links.flatMap(group => group[1]).find(v => v && v[0] === tab)?.[2] || 'Dashboard';
     const attention = [
-        ['qr-code','QR approvals',data.pending.length,'qr-requests',{pending:true},'blue'],
         ['clock-3','Overdue tickets',data.overdue.length,'complaints',{status:'Overdue'},'coral'],
         ['calendar-clock','Expiring in 60 days',data.warranty.Expiring.length,'trucks',{warranty:'Expiring'},'amber'],
+        ['qr-code','QR approvals',data.pending.length,'qr-requests',{pending:true},'blue'],
         !manager && ['clipboard-check','Open CAPAs',data.actions.length,'capa',{open:true},'teal']
     ].filter(Boolean);
     const role = manager ? 'Management' : 'Master admin';
@@ -282,7 +282,8 @@ function CrmShell({children, tab, navigate, trucks, customers, complaints, deliv
             <main className="ff-main" ref={main} tabIndex={-1}>
                 <div key={tab} className="ff-content">
                     <div className="ff-heading">
-                        <div><h1>{title}</h1>{tab === 'dashboard' && <p>{new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p>}</div>
+                        <div className="ff-page-name"><h1>{title}</h1>{tab === 'dashboard' &&
+                            <time><Icon name="calendar-days" size={14}/>{new Date().toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</time>}</div>
                         <div className="ff-actions">
                             {pdf && tab !== '360' && <button className="ff-outline" onClick={pdf} aria-label="Download 360° PDF report" title="Download 360° PDF report for the last three completed months"><Icon name="download" size={16}/><span>360°</span> Report</button>}
                             {create && <button className="ff-primary ff-trigger" aria-expanded={menu==='create'} onClick={() => choose('create')}><Icon name="plus" size={17}/>New<Icon name="chevron-down" size={14}/></button>}
@@ -307,21 +308,23 @@ function CrmShell({children, tab, navigate, trucks, customers, complaints, deliv
 function CrmAttention({items, go}) {
     return <div className="ff-attention">{items.map(([icon,label,n,tab,filter,tone]) =>
         <button key={label} onClick={() => go(tab,filter)}>
-            <span className={'ff-tile '+tone}><Icon name={icon} size={17}/></span>
-            <span>{label}</span><b>{crmNum(n)}</b><Icon name="chevron-right" size={16}/>
+            <span className={'ff-tile '+tone}><Icon name={icon} size={16}/></span>
+            <span>{label}</span><b className={n ? tone : ''}>{crmNum(n)}</b><Icon name="chevron-right" size={14}/>
         </button>)}</div>;
 }
 
 function CrmChart({complaints, range, setRange}) {
     const months = useCumulativeComplaintData(complaints,range);
-    const lines = [['received','Received','#f05a2b'],['closed','Resolved','#139889']];
+    const lines = [['received','Received','#3568e9'],['closed','Resolved','#0aa98b']];
     const [hidden,setHidden] = useState('');
     const plot = useRef(null);
-    const [size,setSize] = useState(520);
+    const [{width:size,height},setSize] = useState({width:520,height:166});
     const [cursor,setCursor] = useState(null);
     const [mode,setMode] = useState('line');
     useEffect(() => {
-        const resize = new ResizeObserver(([entry]) => setSize(Math.max(entry.contentRect.width,160)));
+        const resize = new ResizeObserver(([{contentRect}]) => setSize({
+            width:Math.max(contentRect.width,160),height:Math.max(contentRect.height,125)
+        }));
         resize.observe(plot.current);
         return () => resize.disconnect();
     },[]);
@@ -329,9 +332,12 @@ function CrmChart({complaints, range, setRange}) {
     const max = Math.max(1,...months.flatMap(m => active.map(([k]) => m[k])));
     const step = Math.ceil(max/4);
     const top = step*4;
-    const space = (size-58)/(months.length-1);
-    const x = i => 33 + i*space;
-    const y = v => 166 - v/top*154;
+    const left = Math.max(34, String(top).length*7 + 17);
+    const bottom = height-25;
+    const pad = mode==='bar' ? Math.min(38,(size-left-18)/(2*months.length)) : 0;
+    const space = (size-left-18-2*pad)/(months.length-1);
+    const x = i => left + pad + i*space;
+    const y = v => bottom - v / top * (bottom - 10);
     const path = k => months.map((m,i) => {
         const ctrl = x(i)-space*.5;
         return i ? ['C',ctrl,y(months[i-1][k]),ctrl,y(m[k]),x(i),y(m[k])].join(' ') : 'M '+x(i)+' '+y(m[k]);
@@ -341,12 +347,14 @@ function CrmChart({complaints, range, setRange}) {
         <div className="ff-panel-head">
             <h2>Ticket activity</h2>
             <div className="ff-chart-options">
-                <button className="ff-icon" aria-label={mode === 'line' ? 'Show bar chart' : 'Show line chart'} onClick={() => setMode(mode === 'line' ? 'bar' : 'line')}>
-                    <Icon name={mode === 'line' ? 'chart-column' : 'chart-line'} size={16}/>
-                </button>
-                <select value={range} aria-label="Ticket activity period" onChange={e => { setCursor(null);setRange(Number(e.target.value)); }}>
+                <div className="ff-modes" role="group" aria-label="Chart type">
+                    {['line','bar'].map(v => <button key={v} aria-pressed={mode===v} aria-label={'Show '+v+' chart'} onClick={() => { setCursor(null);setMode(v); }}>
+                        <Icon name={v==='line' ? 'chart-line' : 'chart-column'} size={15}/>
+                    </button>)}
+                </div>
+                <span className="ff-select-wrap"><select value={range} aria-label="Ticket activity period" onChange={e => { setCursor(null);setRange(Number(e.target.value)); }}>
                     {[3,6,12].map(n => <option value={n} key={n}>Last {n} months</option>)}
-                </select>
+                </select><Icon name="chevron-down" size={13}/></span>
             </div>
         </div>
         <div className="ff-legend">{lines.map(([k,label,color]) => <button key={k} aria-pressed={hidden!==k}
@@ -354,27 +362,27 @@ function CrmChart({complaints, range, setRange}) {
             <b>{crmNum(months.reduce((acc,m) => acc+m[k],0))}</b></button>)}
         </div>
         <div className="ff-plot" ref={plot} onPointerLeave={() => setCursor(null)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setCursor(null); }}>
-            <svg viewBox={'0 0 '+size+' 200'} width="100%" height="200" key={mode+'-'+range} role="group" aria-label="Monthly ticket counts">
+            <svg viewBox={'0 0 '+size+' '+height} width="100%" height="100%" key={mode+'-'+range} role="group" aria-label="Monthly ticket counts">
                 {[0,1,2,3,4].map(j => <g key={j}>
-                    <line x1={26} y1={y(step*j)} x2={size-10} y2={y(step*j)} stroke="#e2e6ec" strokeDasharray={j?'4 4':'0'}/>
-                    <text x="18" y={y(step*j)+4} textAnchor="end">{step*j}</text></g>)}
+                    <line x1={left - 4} y1={y(step*j)} x2={size - 10} y2={y(step*j)} stroke="#e2e8f1" strokeDasharray={j?'3 4':'0'}/>
+                    <text x={left-13} y={y(step*j)+4} textAnchor="end">{step*j}</text></g>)}
+                {hover && <line x1={x(cursor)} y1="10" x2={x(cursor)} y2={bottom} stroke="#8ea4c4" strokeDasharray="3 3"/>}
                 {active.map(([k,label,color],index) => <g key={k}>
                     <defs><linearGradient id={'ff-area-'+k} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={color} stopOpacity=".17"/><stop offset="100%" stopColor={color} stopOpacity=".005"/>
+                        <stop offset="0%" stopColor={color} stopOpacity={index ? .07 : .15}/><stop offset="100%" stopColor={color} stopOpacity=".008"/>
                     </linearGradient></defs>
                     {mode === 'line' ? <>
-                        <path d={path(k)+' L '+x(range-1)+' 166 L 33 166 Z'} fill={'url(#ff-area-'+k+')'} className="ff-area"/>
-                        <path d={path(k)} fill="none" stroke={color} strokeWidth="2.7" strokeLinecap="round" pathLength="1" className="ff-curve"/>
-                        {months.map((m,i) => <circle key={i} cx={x(i)} cy={y(m[k])} fill="white" stroke={color} strokeWidth="2.3" r={cursor===i ? 5 : 3.3}/>)}
+                        <path d={path(k)+' L '+x(range-1)+' '+bottom+' L '+left+' '+bottom+' Z'} fill={'url(#ff-area-'+k+')'} className="ff-area"/>
+                        <path d={path(k)} fill="none" stroke={color} strokeWidth="2.1" strokeLinecap="round" pathLength="1" className="ff-curve"/>
+                        {months.map((m,i) => <circle key={i} cx={x(i)} cy={y(m[k])} fill="white" stroke={color} strokeWidth="1.8" r={cursor===i ? 4.5 : 2.8}/>)}
                     </> : months.map((m,i) => {
                         const w = Math.min(space*.33,13);
-                        return <rect key={i} x={x(i)+(index-active.length/2)*(w+2)+1} width={w} rx="3" y={y(m[k])} height={166-y(m[k])} fill={color} className="ff-bar"/>;
+                        return <rect key={i} x={x(i)+(index-active.length/2)*(w+2)+1} width={w} rx="3" y={y(m[k])} height={bottom-y(m[k])} fill={color} className="ff-bar"/>;
                     })}
                 </g>)}
-                {hover && <line x1={x(cursor)} y1="10" x2={x(cursor)} y2="166" stroke="#7c8796" strokeDasharray="4 4"/>}
                 {months.map((m,i) => <g key={m.month}>
-                    {(space>34 || i%2===0) && <text x={x(i)} y="191" textAnchor="middle">{m.display.slice(0,3)}</text>}
-                    <rect x={x(i)-space/2} y={0} width={space} height={200} tabIndex={0} fill="transparent"
+                    {(space>32 || i%2===0) && <text x={x(i)} y={height-4} textAnchor="middle">{m.display.slice(0,3)}</text>}
+                    <rect x={x(i)-space/2} y={0} width={space} height={height} tabIndex={0} fill="transparent"
                         aria-label={m.display+', '+m.received+' received, '+m.closed+' resolved'}
                         onFocus={() => setCursor(i)} onPointerEnter={() => setCursor(i)} onClick={() => setCursor(i)}/>
                 </g>)}
@@ -388,24 +396,24 @@ function CrmChart({complaints, range, setRange}) {
 
 function CrmDonut({data,go}) {
     const n = data.trucks.length;
-    const parts = [['Covered','Active over 60 days','#129889'],['Expiring','Expiring in 60 days','#ffac41'],['Expired','Expired','#ef5932'],['Unknown','Dates missing','#aeb9cb']]
+    const parts = [['Covered','Over 60 days left','#436fed'],['Expiring','Expiring in 60 days','#f5ab38'],['Expired','Expired','#ec696a'],['Unknown','Dates missing','#aeb9cb']]
         .filter(([k]) => k !== 'Unknown' || data.warranty.Unknown.length)
         .map(([k,label,color]) => ({k,label,color,count:data.warranty[k].length}));
     const [selected, select] = useState('');
     const shown = parts.find(p => p.k===selected);
     let angle = 0;
     return <section className="ff-panel ff-coverage">
-        <div className="ff-panel-head"><h2>Warranty status</h2><button className="ff-icon" aria-label="View fleet" onClick={() => go('trucks')}><Icon name="arrow-up-right" size={18}/></button></div>
+        <div className="ff-panel-head"><h2>Warranty status</h2><button className="ff-link" aria-label="View fleet" onClick={() => go('trucks')}>View fleet<Icon name="arrow-up-right" size={14}/></button></div>
         <div className="ff-breakdown">
             <div className="ff-donut">
                 <svg viewBox="0 0 134 134" aria-hidden="true">
-                    <circle cx="67" cy="67" r="55" fill="none" stroke="#edf0f4" strokeWidth="16"/>
+                    <circle cx="67" cy="67" r="55" fill="none" stroke="#edf0f4" strokeWidth="13"/>
                     {parts.map(({k,color,count}) => {
                         const share = n ? count/n*100 : 0;
                         const start = angle;
                         angle += share;
-                        const gap = share === 100 ? 0 : Math.min(.75,share/4);
-                        return share ? <circle key={k} cx="67" cy="67" r="55" fill="none" stroke={color} strokeWidth={selected===k ? 20 : 16} pathLength="100"
+                        const gap = share === 100 ? 0 : Math.min(.8,share/4);
+                        return share ? <circle key={k} cx="67" cy="67" r="55" fill="none" stroke={color} strokeWidth={selected===k ? 16 : 13} pathLength="100"
                             strokeDasharray={(share-gap)+' '+(100-share+gap)} strokeDashoffset={-start} transform="rotate(-90 67 67)"
                             onPointerEnter={() => select(k)} onPointerLeave={() => select('')} onClick={() => go('trucks',{warranty:k})}/> : null;
                     })}
@@ -415,16 +423,17 @@ function CrmDonut({data,go}) {
             <div className="ff-segments">{parts.map(({k,label,color,count}) =>
                 <button key={k} onPointerEnter={() => select(k)} onPointerLeave={() => select('')} onFocus={() => select(k)} onBlur={() => select('')}
                     onClick={() => go('trucks',{warranty:k})}>
-                    <i style={{background:color}}/>{label}<strong>{crmNum(count)}</strong>
+                    <i style={{background:color}}/><span>{label}</span><strong>{crmNum(count)}</strong>
+                    <small>{n ? Math.round(count/n*100)+'%' : '—'}</small>
                 </button>)}</div>
         </div>
     </section>;
 }
 
-function CrmTickets({items, data, open}) {
+function CrmTickets({items, data, open, compact=false}) {
     if (!items.length) return <div className="ff-empty"><Icon name="inbox"/>No tickets to show</div>;
-    return <div className="ff-ticket-list">
-        <div className="ff-ticket-row ff-labels"><span>Customer</span><span>Ticket ID</span><span>Received</span><span>Status</span><span/></div>
+    return <div className={'ff-ticket-list'+(compact ? ' ff-ticket-compact' : '')}>
+        <div className="ff-ticket-row ff-labels"><span>Customer</span><span>Ticket ID</span><span>Received</span><span>Status</span>{compact && <span className="ff-category">Category</span>}<span/></div>
         {items.map((c,index) => {
             const truck = data.fleet.get(c.truckId);
             const name = data.orgs.get(truck?.customerId)?.name || c.reportedBy || 'Unlinked ticket';
@@ -432,8 +441,9 @@ function CrmTickets({items, data, open}) {
             return <button className="ff-ticket-row" key={c.id || index} onClick={() => open(c)}>
                 <span className="ff-who"><span className={'ff-initials '+['blue','amber','teal','lilac','coral'][index%5]}>{initials}</span>
                     <span><b title={name}>{name}</b><small>{c.category || c.description}</small></span></span>
-                <span>{c.complaintId}</span><span>{formatDate(c.dateReceived)}</span>
+                <span title={c.complaintId}>{c.complaintId}</span><span>{formatDate(c.dateReceived)}</span>
                 <span><em className={c.status === 'Resolved' ? 'teal' : 'coral'}><i/>{c.status}</em></span>
+                {compact && <span className="ff-category" title={c.category || c.description}>{c.category || c.description || '—'}</span>}
                 <Icon name="chevron-right" size={15}/>
             </button>;
         })}
@@ -445,20 +455,38 @@ function CrmOverview({data, go, range, setRange, attention,showTicket,manager}) 
     const active = warranty.Covered.length + warranty.Expiring.length;
     const coveredCustomers = new Set([...warranty.Covered,...warranty.Expiring].filter(t=>data.orgs.has(t.customerId)).map(t=>t.customerId));
     const cards = [
-        ['Customers',customers.length,'users','blue',crmNum(coveredCustomers.size)+' with active coverage','customers',{}],
-        ['Total fleet',trucks.length,'truck','lilac',crmNum(active)+' under warranty','trucks',{}],
-        ['Open tickets',open.length,'ticket','coral',crmNum(data.overdue.length)+' overdue','complaints',{status:'Open'}],
-        ['Resolved tickets',resolved.length,'circle-check-big','teal',complaints.length ? Math.round(resolved.length/complaints.length*100)+'% resolution rate' : 'No tickets yet','complaints',{status:'Resolved'}]
+        {
+            label:'Customers', value:customers.length, icon:'users', tone:'blue', tab:'customers',
+            part:coveredCustomers.size, total:customers.length, detail:'customers with a vehicle under warranty',
+            sub:customers.length ? Math.round(coveredCustomers.size/customers.length*100)+'% covered' : 'No customers yet'
+        },
+        {
+            label:'Total fleet', value:trucks.length, icon:'truck', tone:'lilac', tab:'trucks',
+            part:active, total:trucks.length, detail:'vehicles under warranty', sub:crmNum(active)+' under warranty'
+        },
+        {
+            label:'Open tickets', value:open.length, icon:'ticket', tone:'amber', tab:'complaints', opts:{status:'Open'},
+            part:data.overdue.length, total:open.length, detail:'open tickets overdue', sub:crmNum(data.overdue.length)+' overdue'
+        },
+        {
+            label:'Resolved tickets', value:resolved.length, icon:'circle-check-big', tone:'teal', tab:'complaints', opts:{status:'Resolved'},
+            part:resolved.length, total:complaints.length, detail:'tickets resolved',
+            sub:complaints.length ? Math.round(resolved.length/complaints.length*100)+'% of tickets' : 'No tickets yet'
+        }
     ];
-    const latest = [...complaints].sort((a,b) => (Date.parse(b.dateReceived)||0)-(Date.parse(a.dateReceived)||0)).slice(0,5);
+    const [status,setStatus] = useState('All');
+    const latest = useMemo(() => complaints.filter(c => status==='All' || c.status===status)
+        .sort((a,b) => (Date.parse(b.dateReceived)||0)-(Date.parse(a.dateReceived)||0)).slice(0,5), [complaints,status]);
     const expiry = t => calculateWarrantyExpiry(t.deliveryDate,t.warrantyMonths);
     const next = [...warranty.Expiring,...warranty.Covered].sort((a,b) => expiry(a).localeCompare(expiry(b))).slice(0,5);
     return <div className="ff-dashboard">
-        <div className="ff-metrics">{cards.map(([label,value,icon,tone,sub,tab,opts]) =>
-            <button className="ff-panel ff-metric" key={label} onClick={() => go(tab,opts)}>
-                <span className={'ff-tile '+tone}><Icon name={icon} size={21}/></span>
-                <span>{label}</span><b>{crmNum(value)}</b><small>{sub}</small>
-                <Icon name="arrow-up-right" size={16} className="ff-corner"/>
+        <div className="ff-metrics">{cards.map(({label,value,icon,tone,sub,tab,opts,part,total,detail}) =>
+            <button className={'ff-panel ff-metric '+tone} key={label} onClick={() => go(tab,opts)}
+                title={total ? crmNum(part)+' of '+crmNum(total)+' '+detail : label}>
+                <span className="ff-metric-name"><span className="ff-tile"><Icon name={icon} size={15}/></span>
+                    {label}<Icon name="arrow-up-right" size={14} className="ff-corner"/></span>
+                <span className="ff-reading"><b>{crmNum(value)}</b><small>{sub}</small></span>
+                <span className="ff-track" aria-hidden="true"><span style={{width:(total ? part/total*100 : 0)+'%'}}/></span>
             </button>)}</div>
         <div className="ff-grid">
             <CrmChart complaints={complaints} range={range} setRange={setRange}/>
@@ -466,22 +494,28 @@ function CrmOverview({data, go, range, setRange, attention,showTicket,manager}) 
         </div>
         <div className="ff-grid ff-lower">
             <section className="ff-panel ff-recent">
-                <div className="ff-panel-head"><h2>Recent tickets</h2><button className="ff-link" onClick={() => go('complaints')}>View all <Icon name="arrow-right" size={15}/></button></div>
-                <CrmTickets items={latest} data={data} open={showTicket}/>
+                <div className="ff-panel-head">
+                    <h2>Recent tickets</h2>
+                    <div className="ff-modes" role="group" aria-label="Recent ticket status">
+                        {['All','Open','Resolved'].map(s => <button key={s} aria-pressed={s===status} onClick={() => setStatus(s)}>{s}</button>)}
+                    </div>
+                    <button className="ff-link" onClick={() => go('complaints',status==='All' ? {} : {status})}>View all <Icon name="arrow-right" size={14}/></button>
+                </div>
+                <CrmTickets items={latest} data={data} open={showTicket} compact/>
             </section>
             <div className="ff-stack">
-                <section className="ff-panel"><div className="ff-panel-head"><h2>Needs attention</h2><Icon name="bell-ring" size={17}/></div><CrmAttention items={attention} go={go}/></section>
-                <section className="ff-panel ff-more"><div className="ff-panel-head"><h2>Service reports</h2></div>
-                    <button onClick={() => go('analytics')}><Icon name="chart-column" size={17}/>View analytics<Icon name="arrow-right" size={15}/></button>
-                    {!manager && <button onClick={() => go('feedback')}><Icon name="messages-square" size={17}/>Customer feedback<Icon name="arrow-right" size={15}/></button>}
+                <section className="ff-panel ff-priority"><div className="ff-panel-head"><h2>Needs attention</h2><Icon name="bell-ring" size={16}/></div><CrmAttention items={attention} go={go}/></section>
+                <section className="ff-panel ff-more" aria-label="Service reports">
+                    <button onClick={() => go('analytics')}><Icon name="chart-column" size={16}/>View analytics<Icon name="arrow-up-right" size={14}/></button>
+                    {!manager && <button onClick={() => go('feedback')}><Icon name="messages-square" size={16}/>Customer feedback<Icon name="arrow-up-right" size={14}/></button>}
                 </section>
             </div>
         </div>
         <section className="ff-panel ff-expiries"><div className="ff-panel-head"><h2>Next warranty expiries</h2><button className="ff-link" onClick={() => go('trucks',{warranty:'Active'})}>View fleet <Icon name="arrow-right" size={15}/></button></div>
-            {next.length ? next.map(t => <button key={t.id} onClick={() => go('trucks',{q:t.poNo || t.pumpSrNo,record:t})}>
+            {next.length ? <><div className="ff-expiry-head"><span>Customer</span><span>Purchase order</span><span>Expiry date</span><span>Remaining</span></div>{next.map(t => <button key={t.id} onClick={() => go('trucks',{q:t.poNo || t.pumpSrNo,record:t})}>
                 <span>{data.orgs.get(t.customerId)?.name || t.tenderType}</span><span>{t.poNo}</span>
                 <span>{formatDate(expiry(t))}</span><em>{calculateDaysRemaining(expiry(t))}d left</em>
-            </button>) : <p className="ff-empty">No upcoming expiries</p>}
+            </button>)}</> : <p className="ff-empty">No upcoming expiries</p>}
         </section>
     </div>;
 }

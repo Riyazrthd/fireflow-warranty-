@@ -658,9 +658,6 @@ video {
   display: contents;
 } .hidden {
   display: none;
-} .size-10 {
-  width: 2.5rem;
-  height: 2.5rem;
 } .h-0\.5 {
   height: 0.125rem;
 } .h-1 {
