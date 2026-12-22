@@ -1,0 +1,10 @@
+{
+  "name": "fireflow-portal",
+  "private": true,
+  "scripts": { "build": "node build.cjs" },
+  "devDependencies": {
+    "@babel/standalone": "7.29.0",
+    "postcss": "8.5.6",
+    "tailwindcss": "3.4.17"
+  }
+}

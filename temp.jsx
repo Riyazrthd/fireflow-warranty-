@@ -2767,7 +2767,12 @@ const { useState, useEffect, useMemo, useRef, useCallback } = React;
 
         // ── Date helpers ──
         const calculateDaysRemaining = expiry => { if (!expiry) return 0; const e = new Date(expiry); e.setHours(23,59,59,999); return Math.ceil((e - new Date()) / 86400000); };
-        const calculateWarrantyExpiry = (deliveryDate, months) => { if (!deliveryDate) return null; const d = new Date(deliveryDate); d.setMonth(d.getMonth() + parseInt(months || 0)); return d.toISOString().split('T')[0]; };
+        const calculateWarrantyExpiry = (deliveryDate, months) => {
+            if (!deliveryDate) return null;
+            const date = new Date(deliveryDate);
+            date.setMonth(date.getMonth() + parseInt(months || 0));
+            return Number.isFinite(date.getTime()) ? date.toISOString().split('T')[0] : null;
+        };
         const calculateLifeCount = dateReceived => { if (!dateReceived) return 0; return Math.ceil(Math.abs(new Date() - new Date(dateReceived)) / 86400000); };
         const formatDate = s => s ? new Date(s).toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' }) : 'N/A';
         const formatDateDDMMYYYY = (dateStr) => {
@@ -2782,32 +2787,16 @@ const { useState, useEffect, useMemo, useRef, useCallback } = React;
 
         // ── Core UI components ──
         const Icon = ({ name, size = 20, className = "" }) => {
-            const containerRef = useRef(null);
-
-            useEffect(() => {
-                if (!containerRef.current) return;
-                try {
-                    if (window.lucide && window.lucide.icons && window.lucide.icons[name]) {
-                        const svgStr = window.lucide.icons[name].toSvg({
-                            class: className || '',
-                            width: size,
-                            height: size
-                        });
-                        containerRef.current.innerHTML = svgStr;
-                    } else if (window.lucide && window.lucide.createIcons) {
-                        containerRef.current.innerHTML = `<i data-lucide="${name}" class="${className || ''}" style="width:${size}px;height:${size}px;"></i>`;
-                        window.lucide.createIcons({ root: containerRef.current });
-                    }
-                } catch(e) {}
-            }, [name, size, className]);
-
-            return (
-                <span 
-                    ref={containerRef} 
-                    className={`inline-flex items-center justify-center shrink-0 ${className}`} 
-                    style={{ width: size, height: size, display: 'inline-flex' }}
-                />
-            );
+            const id = String(name || 'circle').split('-').map(s => s.charAt(0).toUpperCase()+s.slice(1)).join('');
+            const parts = window.lucide?.icons?.[id] || window.lucide?.icons?.Circle;
+            if (!parts) return null;
+            return <span className={'inline-flex items-center justify-center shrink-0 '+className}
+                style={{width:size,height:size,display:'inline-flex'}} aria-hidden="true">
+                <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor"
+                    strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round">
+                    {parts[2].map(([tag, props],key) => React.createElement(tag,{...props,key}))}
+                </svg>
+            </span>;
         };
 
         const Badge = ({ children, color = 'blue' }) => {
@@ -2826,11 +2815,11 @@ const { useState, useEffect, useMemo, useRef, useCallback } = React;
         const Modal = ({ title, children, onClose, maxW = "max-w-2xl" }) => {
             if (typeof document === 'undefined' || !document.body) return null;
             return ReactDOM.createPortal(
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+                <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
                     <div className={`bg-white rounded-2xl shadow-2xl w-full ${maxW} max-h-[90vh] overflow-hidden modal-animate flex flex-col border border-slate-200`}>
                         <div className="px-5 py-3 border-b border-slate-100 flex justify-between items-center bg-slate-50/70">
                             <h3 className="text-sm font-semibold text-slate-900 tracking-tight">{title}</h3>
-                            <button onClick={onClose} className="text-slate-400 hover:text-slate-900 text-xl font-light focus:outline-none cursor-pointer">&times;</button>
+                            <button aria-label="Close dialog" onClick={onClose} className="text-slate-400 hover:text-slate-900 text-xl font-light focus:outline-none cursor-pointer">&times;</button>
                         </div>
                         <div className="p-4 sm:p-5 overflow-y-auto flex-1 min-h-0">{children}</div>
                     </div>
@@ -3817,12 +3806,12 @@ const { useState, useEffect, useMemo, useRef, useCallback } = React;
             };
 
             return (
-                <div id="issue-hotspots-card-container" className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col h-[310px] select-none relative transition-all">
+                <div id="issue-hotspots-card-container" className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col min-h-[310px] select-none relative transition-all">
                     {/* Ambient Subtle Accent Top Line */}
                     <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-indigo-500/80 via-purple-500/80 to-cyan-400/80 rounded-t-2xl"></div>
 
                     {/* Clean Uncongested Header */}
-                    <div className="flex items-center justify-between gap-3 mb-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-2.5">
                         <div className="flex items-center gap-2.5 shrink-0">
                             <div className="w-7 h-7 rounded-lg bg-indigo-50/80 text-indigo-600 border border-indigo-100/70 flex items-center justify-center shrink-0">
                                 <Icon name="sparkles" size={13} className="text-indigo-600"/>
@@ -9712,7 +9701,7 @@ END $$;`;
             );
         };
         // ── Customer Portal ──
-        const CustomerPortal = ({ trucks, customers, complaints, categories, pmRecords = [], onSavePmRecord, commCerts = [], onSaveCommCert, isOnline = true, pendingDemoSyncCount = 0, onSyncDemoQueue, setComplaints, feedbacks, setFeedbacks, user, initialPo = '', initialTicket = '', getQrImageUrl, onAdminLogin, onOpenMasterAuth, onOpenAgmAuth, deliverySubmissions = [] }) => {
+        const CustomerPortal = ({ trucks, customers, complaints, categories, pmRecords = [], onSavePmRecord, commCerts = [], onSaveCommCert, isOnline = true, pendingDemoSyncCount = 0, onSyncDemoQueue, setComplaints, feedbacks, setFeedbacks, user, initialPo = '', initialTicket = '', getQrImageUrl, clearInitial, setTrucks, setCustomers, onOpenMasterAuth, deliverySubmissions = [] }) => {
             const [selectedPmMilestone, setSelectedPmMilestone] = useState(null);
             const [selectedCommissioningTruck, setSelectedCommissioningTruck] = useState(null);
             const [customerViewSoftCopyCert, setCustomerViewSoftCopyCert] = useState(null);
@@ -9730,55 +9719,7 @@ END $$;`;
             const [fbSubmitted, setFbSubmitted] = useState(false);
             const [directTruck, setDirectTruck] = useState(null);
             const [faqSearch, setFaqSearch] = useState('');
-            // Mode: 'portal' (Customer Search) vs 'login' (Dedicated Staff/Admin Login View)
-            // Forcefully default to 'portal' on initial load or refresh
-            const [portalMode, setPortalMode] = useState('portal');
             const [viewingCertModal, setViewingCertModal] = useState(null);
-
-            // Dedicated Staff Login State
-            const [loginInput, setLoginInput] = useState('');
-            const [loginError, setLoginError] = useState(false);
-            const [showLoginPass, setShowLoginPass] = useState(false);
-            const [isVerifying, setIsVerifying] = useState(false);
-
-            // Password verification handler (Auto-Unlock on matching 4-digit code)
-            const handlePasscodeCheck = async (val) => {
-                const str = (val || '').trim();
-                if (!str) return;
-                setIsVerifying(true);
-                setLoginError(false);
-                try {
-                    const role = await verifyPasswordLevel(str);
-                    if (role === 'master_admin') {
-                        setIsVerifying(false);
-                        setLoginInput('');
-                        if (onAdminLogin) onAdminLogin('master_admin');
-                        return;
-                    } else if (role === 'agm') {
-                        setIsVerifying(false);
-                        setLoginInput('');
-                        if (onAdminLogin) onAdminLogin('agm');
-                        return;
-                    } else if (role === 'register_delivery') {
-                        setIsVerifying(false);
-                        setLoginInput('');
-                        if (onAdminLogin) onAdminLogin('register_delivery');
-                        return;
-                    } else if (str === getTrainerPortalPassword() || str === '6655') {
-                        setIsVerifying(false);
-                        setLoginInput('');
-                        setIsTrainerMode(true);
-                        setPortalMode('portal');
-                        return;
-                    } else {
-                        setIsVerifying(false);
-                        setLoginError(true);
-                    }
-                } catch(err) {
-                    setIsVerifying(false);
-                    setLoginError(true);
-                }
-            };
 
 
             // ?????? TRAINER COMMISSIONING ACCESS STATE ??????
@@ -9850,7 +9791,7 @@ END $$;`;
                         setTicketError('Ticket #' + q + ' not found in records.');
                     }
                 }
-            }, [initialTicket, complaints]);
+            }, [initialTicket]);
 
             const handleLookup = async () => {
                 setLookupError(''); setFoundTruck(null); setShowComplaintForm(false); setCompSubmitted(null);
@@ -10107,6 +10048,7 @@ END $$;`;
 
             const handleCloseVehicleApp = () => {
                 setFoundTruck(null);
+                clearInitial();
                 setShowComplaintForm(false);
                 setCompSubmitted(null);
                 setLookupQuery('');
@@ -10122,6 +10064,7 @@ END $$;`;
 
             const handleCloseTicketApp = () => {
                 setFoundTicket(null);
+                clearInitial();
                 setTicketQuery('');
                 try {
                     const url = new URL(window.location.href);
@@ -10662,292 +10605,26 @@ END $$;`;
 
 
             const tabs = [
-                { id:'lookup', icon:'search', label:'Warranty Lookup' },
-                { id:'tracker', icon:'activity', label:'Track Ticket' },
-                { id:'faq', icon:'help-circle', label:'Self-Help FAQ' },
+                { id:'lookup', icon:'shield-check', label:'Warranty' },
+                { id:'tracker', icon:'ticket', label:'Track ticket' },
+                { id:'faq', icon:'circle-help', label:'FAQs' }
             ];
-
             return (
-                <div className="min-h-screen bg-slate-50 text-slate-800 px-3 sm:px-6 py-3 sm:py-4 flex flex-col justify-between select-none relative overflow-y-auto">
-                    {/* ── HIGH-TECH LIVING ANIMATED BACKGROUND ── */}
-                    <div className="absolute inset-0 pointer-events-none overflow-hidden z-0 select-none">
-                        <style dangerouslySetInnerHTML={{__html: `
-                            @keyframes portal-aurora-1 {
-                                0%, 100% { transform: translate(0px, 0px) scale(1) rotate(0deg); }
-                                33% { transform: translate(70px, -50px) scale(1.2) rotate(15deg); }
-                                66% { transform: translate(-40px, 30px) scale(0.9) rotate(-10deg); }
-                            }
-                            @keyframes portal-aurora-2 {
-                                0%, 100% { transform: translate(0px, 0px) scale(1) rotate(0deg); }
-                                33% { transform: translate(-60px, 60px) scale(1.15) rotate(-20deg); }
-                                66% { transform: translate(50px, -30px) scale(0.95) rotate(15deg); }
-                            }
-                            @keyframes portal-aurora-3 {
-                                0%, 100% { transform: translate(0px, 0px) scale(1); opacity: 0.55; }
-                                50% { transform: translate(50px, -45px) scale(1.25); opacity: 0.85; }
-                            }
-                            @keyframes portal-grid-drift {
-                                0% { background-position: 0px 0px; }
-                                100% { background-position: 32px 32px; }
-                            }
-                            @keyframes portal-beam-sweep {
-                                0% { transform: translateY(-120%) rotate(18deg); opacity: 0; }
-                                20% { opacity: 0.35; }
-                                80% { opacity: 0.35; }
-                                100% { transform: translateY(220%) rotate(18deg); opacity: 0; }
-                            }
-                            @keyframes float-particle-1 {
-                                0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.3; }
-                                50% { transform: translate(20px, -30px) scale(1.4); opacity: 0.8; }
-                            }
-                            @keyframes float-particle-2 {
-                                0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.4; }
-                                50% { transform: translate(-25px, -35px) scale(1.3); opacity: 0.9; }
-                            }
-                            @keyframes card-border-shimmer {
-                                0%, 100% { border-color: rgba(226, 232, 240, 0.9); box-shadow: 0 20px 45px -15px rgba(15, 23, 42, 0.07); }
-                                50% { border-color: rgba(11, 107, 99, 0.35); box-shadow: 0 25px 50px -12px rgba(11, 107, 99, 0.12), 0 0 20px rgba(11, 107, 99, 0.06); }
-                            }
-                        `}}/>
+                <div className={isTrainerMode ? 'ff-trainer' : 'ff-entrance'}>
+                    {!isTrainerMode && <div className="ff-poster">
+                        <img src="./assets/tender.png" alt="" fetchPriority="high"/>
+                        <div className="ff-poster-copy">
+                            <FireFlowBrand/>
+                            <h2>Fleet service<br/>&amp; warranty<span>.</span></h2>
+                        </div>
+                    </div>}
+                    <div className={isTrainerMode ? 'max-w-5xl mx-auto p-3' : 'ff-support'}>
+                        {!isTrainerMode && <header className="ff-support-head">
+                            <div className="ff-company"><img src="./logo.png" alt=""/>Indus Fire Safety</div>
+                            <button className="ff-dark" onClick={onOpenMasterAuth}><Icon name="lock-keyhole" size={16}/>Staff login</button>
+                        </header>}
+                        {isTrainerMode ? (
 
-                        {/* Soft subtle base gradient */}
-                        <div className="absolute inset-0 bg-gradient-to-br from-slate-50 via-[#f8fafc] to-[#edf2f7]"></div>
-
-                        {/* Moving Aurora Glowing Orbs */}
-                        <div 
-                            className="absolute -top-24 -left-24 w-[520px] h-[520px] rounded-full bg-gradient-to-tr from-[#0B6B63]/25 via-teal-400/20 to-emerald-300/15 blur-[90px]"
-                            style={{ animation: 'portal-aurora-1 18s ease-in-out infinite' }}
-                        />
-                        <div 
-                            className="absolute top-1/4 -right-28 w-[580px] h-[580px] rounded-full bg-gradient-to-bl from-amber-400/22 via-orange-400/18 to-rose-300/12 blur-[100px]"
-                            style={{ animation: 'portal-aurora-2 22s ease-in-out infinite' }}
-                        />
-                        <div 
-                            className="absolute -bottom-24 left-1/3 w-[500px] h-[500px] rounded-full bg-gradient-to-tr from-sky-400/20 via-indigo-300/15 to-teal-400/18 blur-[95px]"
-                            style={{ animation: 'portal-aurora-3 16s ease-in-out infinite' }}
-                        />
-
-                        {/* Animated Drifting Dot-Matrix Engineering Grid */}
-                        <div 
-                            className="absolute inset-0 opacity-[0.45]"
-                            style={{
-                                backgroundImage: 'radial-gradient(#94a3b8 1px, transparent 1px)',
-                                backgroundSize: '24px 24px',
-                                animation: 'portal-grid-drift 35s linear infinite'
-                            }}
-                        />
-
-                        {/* Subtle Diagonal Technical Hatching */}
-                        <div 
-                            className="absolute inset-0 opacity-[0.025]"
-                            style={{
-                                backgroundImage: 'repeating-linear-gradient(45deg, #0f172a 0, #0f172a 1px, transparent 0, transparent 36px)'
-                            }}
-                        />
-
-                        {/* Sweeping Horizon Radiant Beam */}
-                        <div 
-                            className="absolute -inset-x-full top-0 h-[380px] bg-gradient-to-b from-transparent via-teal-500/8 to-transparent pointer-events-none"
-                            style={{ animation: 'portal-beam-sweep 14s ease-in-out infinite' }}
-                        />
-
-                        {/* Floating Subtle Precision Blueprint Concentric Rings */}
-                        <div 
-                            className="absolute top-8 left-8 w-48 h-48 rounded-full border border-teal-600/15 border-dashed"
-                            style={{ animation: 'spin 50s linear infinite' }}
-                        />
-                        <div 
-                            className="absolute top-14 left-14 w-36 h-36 rounded-full border border-teal-500/15"
-                            style={{ animation: 'spin 35s linear infinite reverse' }}
-                        />
-                        <div 
-                            className="absolute bottom-12 right-10 w-56 h-56 rounded-full border border-amber-500/15 border-dashed"
-                            style={{ animation: 'spin 60s linear infinite' }}
-                        />
-                        <div 
-                            className="absolute bottom-18 right-16 w-44 h-44 rounded-full border border-amber-600/15"
-                            style={{ animation: 'spin 40s linear infinite reverse' }}
-                        />
-
-                        {/* Floating Micro Particle Embers */}
-                        <div 
-                            className="absolute top-1/3 left-1/5 w-2 h-2 rounded-full bg-teal-400/60 shadow-[0_0_10px_#2dd4bf]"
-                            style={{ animation: 'float-particle-1 6s ease-in-out infinite' }}
-                        />
-                        <div 
-                            className="absolute top-1/2 right-1/4 w-2.5 h-2.5 rounded-full bg-amber-400/60 shadow-[0_0_10px_#f59e0b]"
-                            style={{ animation: 'float-particle-2 8s ease-in-out infinite' }}
-                        />
-                        <div 
-                            className="absolute bottom-1/4 left-1/3 w-1.5 h-1.5 rounded-full bg-sky-400/60 shadow-[0_0_8px_#38bdf8]"
-                            style={{ animation: 'float-particle-1 7s ease-in-out infinite 2s' }}
-                        />
-                    </div>
-
-                    {/* Portal Header & Body Container */}
-                    <div className={`mx-auto w-full flex-1 flex flex-col relative z-10 ${isTrainerMode ? 'max-w-5xl justify-start pt-1 sm:pt-2' : 'max-w-4xl justify-center'}`}>
-                        {!isTrainerMode && (
-                            <div className="text-center mb-2 sm:mb-2.5 fade-up">
-                                <div className="flex justify-center mb-1 relative">
-                                    <div className="relative inline-flex items-center justify-center">
-                                        <div className="absolute -inset-1 rounded-full bg-gradient-to-tr from-amber-500/20 via-red-500/20 to-teal-500/20 blur-md opacity-75"></div>
-                                        <img 
-                                            src="./logo.png" 
-                                            alt="Indus Fire Safety Logo" 
-                                            className="w-10 h-10 rounded-full object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.15)] relative z-10 transition-transform duration-300 hover:scale-105" 
-                                        />
-                                    </div>
-                                </div>
-                                <div className="flex justify-center items-center gap-1.5 mb-1.5 flex-wrap">
-                                    <button
-                                        type="button"
-                                        onClick={() => { setPortalMode('portal'); setIsTrainerMode(false); }}
-                                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider transition-all border cursor-pointer ${
-                                            portalMode === 'portal' && !isTrainerMode
-                                                ? 'bg-slate-900 border-slate-900 text-white shadow-xs'
-                                                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 shadow-2xs'
-                                        }`}
-                                    >
-                                        <div className={`w-1.5 h-1.5 rounded-full ${portalMode === 'portal' && !isTrainerMode ? 'bg-emerald-400 animate-pulse' : 'bg-slate-400'}`}></div>
-                                        <span>Customer Portal</span>
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            if (isTrainerMode) {
-                                                setIsTrainerMode(false);
-                                            } else {
-                                                setTrainerPassInput('');
-                                                setTrainerPassError(false);
-                                                setShowTrainerAuthModal(true);
-                                            }
-                                        }}
-                                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider transition-all border cursor-pointer ${
-                                            isTrainerMode
-                                                ? 'bg-amber-600 border-amber-600 text-white shadow-xs'
-                                                : 'bg-white border-slate-200 text-slate-700 hover:bg-amber-50 hover:text-amber-900 hover:border-amber-300 shadow-2xs'
-                                        }`}
-                                        title="Access Commissioning & Training Wizard for Field Engineers"
-                                    >
-                                        <Icon name="award" size={10} className={isTrainerMode ? 'text-white' : 'text-amber-500'}/>
-                                        <span>Demonstration &amp; Handover</span>
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setIsTrainerMode(false);
-                                            if (onOpenMasterAuth) {
-                                                onOpenMasterAuth();
-                                            } else {
-                                                setPortalMode(portalMode === 'login' ? 'portal' : 'login');
-                                            }
-                                        }}
-                                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider transition-all border cursor-pointer ${
-                                            portalMode === 'login'
-                                                ? 'bg-slate-900 border-slate-900 text-white shadow-xs'
-                                                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 shadow-2xs'
-                                        }`}
-                                        title="Authorized Staff & Executive Sign-In"
-                                    >
-                                        <Icon name="lock" size={10} className={portalMode === 'login' ? 'text-amber-400' : 'text-slate-500'}/>
-                                        <span>Staff Login</span>
-                                    </button>
-                                </div>
-                                <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight leading-tight mb-0.5">
-                                    {portalMode === 'login' ? (
-                                        <>FireFlow Enterprise <span className="text-amber-600">Access</span></>
-                                    ) : isTrainerMode ? (
-                                        <>Field Trainer <span className="text-amber-600">Commissioning Hub</span></>
-                                    ) : (
-                                        <>FireFlow Warranty <span className="text-amber-600">Support Hub</span></>
-                                    )}
-                                </h1>
-                                <p className="text-slate-500 text-[10.5px] sm:text-[11.5px] font-semibold">
-                                    {portalMode === 'login'
-                                        ? 'Authorized Staff & Executive Credentials Gateway • Auto-Unlock Terminal'
-                                        : isTrainerMode
-                                            ? 'Multi-Day Operator Training & Apparatus Handover System'
-                                            : 'Look up warranty status • Log complaints • Track ticket progress • Self-help guides'}
-                                </p>
-                            </div>
-                        )}
-
-                        {/* ?????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????? */}
-                        {/* TRAINER MODE DASHBOARD (ISOLATED & RESTRICTED ACCESS)  */}
-                        {/* ?????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????? */}
-                        {portalMode === 'login' ? (
-                            /* CLEAN CENTERED STAFF LOGIN TERMINAL ('OLD IS GOLD') */
-                            <div className="max-w-sm mx-auto w-full flex-1 flex flex-col justify-center items-center py-1 sm:py-2 fade-up">
-                                <div className="bg-white rounded-2xl sm:rounded-3xl shadow-lg p-5 sm:p-6 border border-slate-200/90 w-full text-center space-y-3">
-                                    <div className="w-11 h-11 bg-slate-900 rounded-xl flex items-center justify-center mx-auto text-white shadow-sm">
-                                        <Icon name="lock" size={18} className="text-amber-400"/>
-                                    </div>
-
-                                    <div>
-                                        <h3 className="font-semibold text-slate-900 uppercase tracking-tight text-sm sm:text-base">
-                                            Secure Access Terminal
-                                        </h3>
-                                        <p className="text-[10px] font-bold text-slate-400 mt-0.5 uppercase tracking-wider">
-                                            Enter 4-Digit Passcode to Unlock
-                                        </p>
-                                    </div>
-
-                                    <form onSubmit={(e) => { e.preventDefault(); handlePasscodeCheck(loginInput); }} className="space-y-2.5 max-w-[270px] mx-auto">
-                                        <div className="relative">
-                                            <input
-                                                type={showLoginPass ? "text" : "password"}
-                                                value={loginInput}
-                                                onChange={(e) => {
-                                                    const val = e.target.value;
-                                                    setLoginInput(val);
-                                                    setLoginError(false);
-                                                    if (val.length === 4) {
-                                                        handlePasscodeCheck(val);
-                                                    }
-                                                }}
-                                                placeholder="••••"
-                                                autoFocus
-                                                maxLength={4}
-                                                className="w-full bg-slate-50 border-2 border-slate-200 focus:border-slate-900 rounded-xl px-3 py-2 text-base font-medium text-slate-900 outline-none text-center tracking-[0.35em] transition-all"
-                                            />
-                                            <button
-                                                type="button"
-                                                onClick={() => setShowLoginPass(!showLoginPass)}
-                                                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
-                                                title={showLoginPass ? "Hide Passcode" : "Show Passcode"}
-                                            >
-                                                <Icon name={showLoginPass ? "eye-off" : "eye"} size={16}/>
-                                            </button>
-                                        </div>
-
-                                        {loginError && (
-                                            <p className="text-rose-600 text-[11px] font-medium uppercase tracking-wider animate-pulse">
-                                                Invalid passcode. Access denied.
-                                            </p>
-                                        )}
-
-                                        <div className="flex gap-2 pt-1">
-                                            <button
-                                                type="button"
-                                                onClick={() => { setPortalMode('portal'); setLoginInput(''); setLoginError(false); }}
-                                                className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 rounded-xl text-[11px] font-medium uppercase tracking-wider transition-all cursor-pointer"
-                                            >
-                                                ← Customer
-                                            </button>
-                                            <button
-                                                type="submit"
-                                                disabled={isVerifying}
-                                                className="flex-1 bg-slate-900 hover:bg-black text-white py-2 rounded-xl text-[11px] font-medium uppercase tracking-wider shadow-sm transition-all cursor-pointer disabled:opacity-60"
-                                            >
-                                                {isVerifying ? 'Verifying...' : 'Unlock →'}
-                                            </button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
-                        ) : isTrainerMode ? (
                             <div className="space-y-2.5 fade-up text-left max-w-5xl mx-auto w-full flex-1 flex flex-col justify-start overflow-y-auto max-h-[calc(100vh-30px)] pr-1 custom-scrollbar">
                                 {/* Compact Executive Session Navbar */}
                                 <div className="bg-white px-3.5 py-2.5 rounded-xl border border-slate-200/90 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
@@ -11347,464 +11024,26 @@ END $$;`;
                                 })()}
                             </div>
                         ) : (
-                            <>
-                                {/* Tab Nav */}
-                                <div className="flex gap-2 mb-3 sm:mb-3.5 flex-wrap justify-center relative z-10">
-                                    {tabs.map(t => {
-                                        const isActive = tab === t.id;
-                                        return (
-                                            <button key={t.id} onClick={()=>setTab(t.id)} 
-                                                className={`flex items-center gap-1.5 px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all border cursor-pointer backdrop-blur-md
-                                                    ${isActive 
-                                                        ? 'bg-white/95 border-slate-900 text-slate-900 shadow-md ring-2 ring-slate-900/5' 
-                                                        : 'bg-white/75 border-slate-200/80 text-slate-600 hover:bg-white hover:text-slate-900 hover:border-slate-300 shadow-2xs'}`}>
-                                                <Icon name={t.icon} size={13} className={isActive ? 'text-amber-500' : 'text-slate-400'}/>
-                                                {t.label}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
+                            <div className="ff-support-body">
+                                <div className="ff-kicker"><i/>Customer portal</div>
+                                <h1>{tab === 'lookup' ? 'Check your warranty' : tab === 'tracker' ? 'Track a ticket' : 'Help guides'}</h1>
+                                <p>{tab === 'lookup' ? 'Find your vehicle to view coverage, get documents or report a service issue.' :
+                                    tab === 'tracker' ? 'Enter your ticket ID to check progress and resolution details.' : 'Find answers about equipment, operations and warranty.'}</p>
+                                <nav className="ff-switch" aria-label="Support tools">
+                                    {tabs.map(t => <button key={t.id} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
+                                        <Icon name={t.icon} size={17}/>{t.label}
+                                    </button>)}
+                                </nav>
+                                {tab === 'lookup' && (
+                                    <div className="space-y-3">
+                                        <SupportForm query={lookupQuery} change={q => { setLookupQuery(q); setLookupError(''); }}
+                                            submit={handleLookup} error={lookupError}/>
 
-                                {/* ── TAB: LOOKUP ── */}
-                                {tab==='lookup' && (
-                                    <div className="space-y-3 fade-up relative z-10">
-                                        <div 
-                                            className="bg-white/90 backdrop-blur-xl rounded-2xl p-4 sm:p-5 shadow-[0_10px_35px_-10px_rgba(15,23,42,0.08)] border border-white/80 portal-glow relative transition-all duration-300 hover:shadow-[0_15px_40px_-10px_rgba(11,107,99,0.12)]"
-                                            style={{ animation: 'card-border-shimmer 8s ease-in-out infinite' }}
-                                        >
-                                            <h2 className="font-black text-slate-900 uppercase tracking-tight mb-0.5 flex items-center gap-2 text-xs sm:text-sm">
-                                                <Icon name="shield-check" size={16} className="text-amber-500"/>
-                                                <span>Warranty &amp; Vehicle Lookup</span>
-                                            </h2>
-                                            <p className="text-[10.5px] text-slate-500 font-semibold mb-3">
-                                                Enter your unique Purchase Order (PO) Number or Pump Serial Number to check warranty status.
-                                            </p>
-                                            <div className="flex flex-col sm:flex-row gap-2.5">
-                                                <input 
-                                                    type="text" 
-                                                    value={lookupQuery} 
-                                                    onChange={e=>setLookupQuery(e.target.value)} 
-                                                    onKeyDown={e=>e.key==='Enter'&&handleLookup()} 
-                                                    placeholder="Enter PO Number (e.g. PO-802) or Pump Serial..." 
-                                                    className="flex-1 bg-slate-50/90 hover:bg-white focus:bg-white border-2 border-slate-200/90 focus:border-[#0B6B63] focus:ring-4 focus:ring-[#0B6B63]/15 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-900 outline-none transition-all placeholder:text-slate-400 shadow-2xs"
-                                                />
-                                                <button 
-                                                    onClick={handleLookup} 
-                                                    className="bg-slate-900 hover:bg-[#0B6B63] text-white px-6 py-2.5 rounded-xl font-black text-[11px] uppercase tracking-widest shadow-md hover:shadow-lg hover:shadow-teal-900/20 transition-all w-full sm:w-auto cursor-pointer active:scale-98 shrink-0"
-                                                >
-                                                    Search Vehicle
-                                                </button>
-                                            </div>
-                                            {lookupError && (
-                                                <div className="mt-2.5 flex items-center gap-2 text-rose-600 text-xs font-bold bg-rose-50 px-3.5 py-2 rounded-xl border border-rose-100">
-                                                    <Icon name="alert-circle" size={15}/>
-                                                    <span>{lookupError}</span>
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        {foundTruck && (
-                                    <div className="fixed inset-0 z-100 flex items-center justify-center p-3 sm:p-5 bg-slate-950/80 backdrop-blur-md overflow-y-auto" style={{ zIndex: 99999 }}>
-                                        <div className="relative w-full max-w-4xl my-auto">
-                                            <button
-                                                type="button"
-                                                onClick={() => { setFoundTruck(null); setShowComplaintForm(false); setCompSubmitted(null); }}
-                                                className="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center text-sm font-black transition-all cursor-pointer"
-                                                title="Close details"
-                                            >
-                                                ✕
-                                            </button>
-                                            
-                                            <div className="slide-in-right space-y-4">
-                                                <div className={`relative bg-slate-950/85 backdrop-blur-3xl rounded-[24px] border ${wState.borderGlow} p-6 sm:p-8 text-white transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl fade-up overflow-hidden group`}>
-                                                    
-                                                    {/* Style Injection */}
-                                                    <style dangerouslySetInnerHTML={{__html: `
-                                                        @keyframes ember-float {
-                                                            0% { transform: translateY(0) translateX(0) scale(1); opacity: 0; }
-                                                            10% { opacity: 0.8; }
-                                                            90% { opacity: 0.6; }
-                                                            100% { transform: translateY(-300px) translateX(25px) scale(0.4); opacity: 0; }
-                                                        }
-                                                        @keyframes shimmer {
-                                                            100% { transform: translateX(100%); }
-                                                        }
-                                                        .ember-particle {
-                                                            animation-iteration-count: infinite;
-                                                            animation-timing-function: linear;
-                                                        }
-                                                    `}}/>
-
-                                                    {/* Subtle floating ember particles */}
-                                                    <div className="absolute inset-0 pointer-events-none overflow-hidden opacity-20 z-0">
-                                                        <div className="ember-particle absolute w-1.5 h-1.5 bg-amber-500/60 rounded-full blur-[1px]" style={{bottom: '-10px', left: '15%', animation: 'ember-float 7s infinite linear'}}></div>
-                                                        <div className="ember-particle absolute w-1.5 h-1.5 bg-red-500/40 rounded-full blur-[1px]" style={{bottom: '-10px', left: '45%', animation: 'ember-float 10s infinite linear 1.5s'}}></div>
-                                                        <div className="ember-particle absolute w-2 h-2 bg-orange-500/50 rounded-full blur-[2px]" style={{bottom: '-10px', left: '75%', animation: 'ember-float 12s infinite linear 3s'}}></div>
-                                                        <div className="ember-particle absolute w-1 h-1 bg-yellow-500/50 rounded-full" style={{bottom: '-10px', left: '30%', animation: 'ember-float 9s infinite linear 4.5s'}}></div>
-                                                    </div>
-
-                                                    {/* Ambient Red Glow Leak */}
-                                                    <div className="absolute bottom-0 right-0 w-64 h-64 bg-red-500/10 rounded-full blur-[100px] pointer-events-none z-0"></div>
-                                                    <div className="absolute top-0 left-0 w-64 h-64 bg-slate-850/20 rounded-full blur-[80px] pointer-events-none z-0"></div>
-
-                                                    {/* Top Banner Row */}
-                                                    <div className="relative flex items-center justify-between border-b border-white/5 pb-5 mb-6 z-10">
-                                                        <div className="flex items-center gap-2">
-                                                            <Icon name="shield-check" className="text-amber-500" size={18} />
-                                                            <span className="text-[11px] font-extrabold uppercase tracking-widest text-slate-400">Warranty Status</span>
-                                                        </div>
-                                                        {/* KPI Badge */}
-                                                        <div className={`bg-gradient-to-r ${wState.badgeGrad} text-white px-3 py-1.5 rounded-full flex items-center gap-2 shadow-md shrink-0`}>
-                                                            <span className="text-[9px] font-black tracking-widest uppercase">{wState.status}</span>
-                                                            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
-                                                            <span className="text-[9px] font-black tracking-widest uppercase">{dRem > 0 ? `${dRem} Days` : 'EXPIRED'}</span>
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Columns Grid */}
-                                                    <div className="relative grid grid-cols-1 md:grid-cols-12 gap-8 items-center z-10">
-                                                        {/* Circular Progress Gauge */}
-                                                        <div className="md:col-span-4 flex flex-col items-center justify-center text-center">
-                                                            <div className="relative w-40 h-40 flex items-center justify-center bg-slate-900/40 rounded-full border border-white/5 shadow-inner">
-                                                                <svg className="w-40 h-40 transform -rotate-90 absolute">
-                                                                    <circle cx="80" cy="80" r="64" className="stroke-slate-800/60" strokeWidth="6" fill="transparent" />
-                                                                    <circle 
-                                                                        cx="80" 
-                                                                        cy="80" 
-                                                                        r="64" 
-                                                                        className={`transition-all duration-[1500ms] ease-out stroke-current ${wState.colorClass}`} 
-                                                                        strokeWidth="6" 
-                                                                        fill="transparent" 
-                                                                        strokeDasharray={2 * Math.PI * 64}
-                                                                        strokeDashoffset={(2 * Math.PI * 64) - (animatedPercent / 100) * (2 * Math.PI * 64)}
-                                                                        strokeLinecap="round" 
-                                                                    />
-                                                                </svg>
-                                                                {/* Center content */}
-                                                                <div className="flex flex-col items-center justify-center">
-                                                                    <p className="text-3xl font-extrabold text-white tracking-tight">{dRem > 0 ? `${animatedPercent}%` : '0%'}</p>
-                                                                    <p className="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest mt-1">
-                                                                        {dRem > 0 ? `${dRem} Days` : 'Expired'}
-                                                                    </p>
-                                                                    <p className="text-[8px] font-black text-slate-500 uppercase tracking-wider mt-0.5">Remaining</p>
-                                                                </div>
-                                                            </div>
-                                                            <p className={`text-[11px] font-black tracking-wider uppercase mt-4 ${wState.colorClass} flex items-center gap-1.5`}>
-                                                                <Icon name={wState.icon} size={13}/>
-                                                                {wState.status === 'EXPIRED' ? 'Coverage Expired' : 'Active Warranty'}
-                                                            </p>
-                                                        </div>
-
-                                                        {/* Details Card */}
-                                                        <div className="md:col-span-8 flex flex-col justify-center text-left">
-                                                            <div className="grid grid-cols-2 gap-4">
-                                                                {(() => {
-                                                                    const subMatch = (deliverySubmissions || []).find(s => (s.poNo || '').trim().toUpperCase() === (foundTruck.poNo || '').trim().toUpperCase());
-                                                                    const siteAddress = subMatch?.address || foundTruck.address || cust?.address || cust?.location || 'Gujarat, India';
-                                                                    const siteOfficer = subMatch?.contactPerson || foundTruck.contactPerson || cust?.contactPerson || '';
-                                                                    const sitePhone = subMatch?.phone || foundTruck.phone || cust?.phone || '';
-
-                                                                    const specs = [
-                                                                        { l: 'Customer / Organization', v: cust?.name, i: 'building-2' },
-                                                                        { l: 'Unit / Plant Site', v: siteAddress, i: 'map-pin' },
-                                                                        ...(siteOfficer ? [{ l: 'Site Officer / In-Charge', v: siteOfficer + (sitePhone ? ' (' + sitePhone + ')' : ''), i: 'user' }] : []),
-                                                                        { l: 'PO Number', v: foundTruck.poNo, i: 'hash' },
-                                                                        { l: 'Tender Type / Model', v: foundTruck.tenderType || 'Fire Tender', i: 'shield' },
-                                                                        { l: 'Delivery Date', v: formatDate(foundTruck.deliveryDate), i: 'calendar' },
-                                                                        { l: 'Warranty Expiry', v: formatDate(warrantyExp), i: 'clock' },
-                                                                        { l: 'Chassis Make', v: foundTruck.chassisMake, i: 'truck' },
-                                                                        { l: 'Pump Make & Sr. No.', v: `${foundTruck.pumpMake || 'Standard'} (${foundTruck.pumpSrNo || 'N/A'})`, i: 'activity' }
-                                                                    ];
-
-                                                                    // Conditionally show PTO Details if provided
-                                                                    if (foundTruck.ptoMake || foundTruck.ptoRatio || foundTruck.ptoSrNo) {
-                                                                        const ptoDesc = [
-                                                                            foundTruck.ptoMake || 'PTO',
-                                                                            foundTruck.ptoRatio ? `(Ratio: ${foundTruck.ptoRatio})` : '',
-                                                                            foundTruck.ptoSrNo ? `Sr: ${foundTruck.ptoSrNo}` : ''
-                                                                        ].filter(Boolean).join(' ');
-                                                                        specs.push({ l: 'PTO Details (Make / Ratio / Sr)', v: ptoDesc, i: 'settings' });
-                                                                    }
-
-                                                                    // Conditionally show UHP Pump if provided
-                                                                    if (foundTruck.uhpPumpMake || foundTruck.uhpPumpSrNo || foundTruck.uhpPumpLpm) {
-                                                                        const uhpDesc = [
-                                                                            foundTruck.uhpPumpMake,
-                                                                            foundTruck.uhpPumpLpm ? `(${foundTruck.uhpPumpLpm})` : '',
-                                                                            foundTruck.uhpPumpSrNo ? `Sr: ${foundTruck.uhpPumpSrNo}` : ''
-                                                                        ].filter(Boolean).join(' ');
-                                                                        specs.push({ l: 'UHP Pump (Make / LPM / Sr)', v: uhpDesc, i: 'zap' });
-                                                                    }
-
-                                                                    // Conditionally show DCP System if provided
-                                                                    if (foundTruck.dcpCapacity || foundTruck.dcpHptDueDate) {
-                                                                        const dcpDesc = [
-                                                                            foundTruck.dcpCapacity ? `${foundTruck.dcpCapacity} Kg Capacity` : 'DCP System',
-                                                                            foundTruck.dcpHptDueDate ? `HPT Due: ${formatDate(foundTruck.dcpHptDueDate)}` : ''
-                                                                        ].filter(Boolean).join(' ?? ');
-                                                                        specs.push({ l: 'DCP System & HPT Due', v: dcpDesc, i: 'shield' });
-                                                                    }
-
-                                                                    // Site location already in specs above
-
-                                                                    return specs.map((it, idx) => (
-                                                                    <div key={idx} className="bg-slate-900/50 p-2.5 rounded-xl border border-white/5">
-                                                                        <span className="text-[9px] font-black text-slate-400 uppercase tracking-wider block">{it.l}</span>
-                                                                        <span className="text-xs font-bold text-slate-100">{it.v || 'N/A'}</span>
-                                                                    </div>
-                                                                    ));
-                                                                })()}
-                                                            </div>
-
-                                                            {/* ???? Official Training Sheet & Commissioning Soft Copy Banner */}
-                                                            {(() => {
-                                                                const existingCert = (commCerts || []).find(c => c.truckId === foundTruck.id);
-                                                                return (
-                                                                    <div className="mt-5 p-4 rounded-2xl bg-linear-to-r from-amber-500/20 via-amber-500/10 to-slate-900/40 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
-                                                                        <div className="flex items-start gap-3">
-                                                                            <div className="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black text-lg shrink-0 shadow-md">
-                                                                                ????
-                                                                            </div>
-                                                                            <div>
-                                                                                <div className="flex items-center gap-2 flex-wrap">
-                                                                                    <span className="text-xs font-black text-amber-300 uppercase tracking-tight">
-                                                                                        Training Sheet &amp; Commissioning Certificate
-                                                                                    </span>
-                                                                                    {existingCert ? (
-                                                                                        <span className="text-[8.5px] font-black uppercase px-2 py-0.5 rounded bg-emerald-500 text-slate-950">
-                                                                                            {existingCert.status === 'Finalized' ? 'Finalized Soft Copy Available' : 'Site Training in Progress'}
-                                                                                        </span>
-                                                                                    ) : (
-                                                                                        <span className="text-[8.5px] font-bold uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-white/10">
-                                                                                            Pending Site Clearance
-                                                                                        </span>
-                                                                                    )}
-                                                                                </div>
-                                                                                <p className="text-[11px] font-medium text-slate-300 mt-0.5">
-                                                                                    {existingCert 
-                                                                                        ? `Cert No: ${existingCert.certNo || 'IFS/COMM'} ?? ${parseInt(existingCert.trainingDays)||3} Days Program ?? Complete Crew Attendance & Literature Records`
-                                                                                        : 'Official training sheet and certificate soft copy will be available here once site training is completed.'}
-                                                                                </p>
-                                                                            </div>
-                                                                        </div>
-
-                                                                        {existingCert && (
-                                                                            <div className="flex items-center gap-2 shrink-0">
-                                {deliverySubmissions.filter(s => s.status === 'Pending Approval').length > 0 && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowPendingSubmissionsModal(true)}
-                                        className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl shadow-xs transition-colors cursor-pointer text-xs font-bold animate-pulse"
-                                        title="New vehicle registrations submitted awaiting approval"
-                                    >
-                                        <span>🔔</span>
-                                        <span>{deliverySubmissions.filter(s => s.status === 'Pending Approval').length} Pending Approval</span>
-                                    </button>
-                                )}
-
-                                                                                <button
-                                                                                    type="button"
-                                                                                    onClick={() => printCommissioningCertificatePdf(existingCert, foundTruck, cust)}
-                                                                                    className="bg-amber-500 hover:bg-amber-400 text-slate-950 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-md hover:shadow-lg transition-all cursor-pointer"
-                                                                                    title="Download or Print PDF Soft Copy"
-                                                                                >
-                                                                                    <Icon name="printer" size={14}/> Download PDF
-                                                                                </button>
-                                                                                <button
-                                                                                    type="button"
-                                                                                    onClick={() => setCustomerViewSoftCopyCert({ cert: existingCert, truck: foundTruck, customer: cust })}
-                                                                                    className="bg-white/15 hover:bg-white/25 text-white border border-white/25 px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1 transition-all cursor-pointer"
-                                                                                    title="View Training Sheet Details"
-                                                                                >
-                                                                                    <Icon name="eye" size={14}/> View Sheet
-                                                                                </button>
-                                                                            </div>
-                                                                        )}
-                                                                    </div>
-                                                                );
-                                                            })()}
-
-                                                            {/* Action Footer */}
-                                                            <div className="relative mt-6 pt-4 border-t border-white/5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 z-10">
-                                                                <div className="text-left max-w-xl">
-                                                                    <p className="text-[9px] font-black text-amber-500 uppercase tracking-widest">Direct Support Desk</p>
-                                                                    <p className="text-xs font-semibold text-slate-300 mt-0.5 leading-relaxed">
-                                                                        Need assistance? Dial <a href="tel:+919313927647" className="text-amber-400 font-bold hover:underline">+91 93139 27647</a> or email <a href="mailto:customercare@indusfire.com" className="text-amber-400 hover:underline">customercare@indusfire.com</a>.
-                                                                    </p>
-                                                                </div>
-                                                                <button onClick={()=>setShowComplaintForm(!showComplaintForm)} className="w-full lg:w-auto flex items-center justify-center gap-2 bg-rose-600 text-white px-6 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider hover:bg-rose-700 shadow-md cursor-pointer transition-all shrink-0">
-                                                                    <Icon name="message-square-plus" size={14}/>Log a Complaint
-                                                                </button>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                {/* Complaint Form */}
-                                                {showComplaintForm && (
-                                                    <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 fade-up text-left">
-                                                        <h3 className="font-black text-slate-900 uppercase tracking-tight text-sm mb-4">Log a Support Ticket / Complaint</h3>
-                                                        <form onSubmit={handleSubmitComplaint} className="space-y-3">
-                                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                                <div>
-                                                                    <label className="text-[9px] font-black text-slate-500 uppercase block mb-1">Issue Category *</label>
-                                                                    <select value={compForm.category} onChange={e=>setCompForm({...compForm,category:e.target.value})} required className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none">
-                                                                        <option value="">Select Category</option>
-                                                                        {categories.map((c,i)=><option key={i} value={c}>{c}</option>)}
-                                                                    </select>
-                                                                </div>
-                                                                <div>
-                                                                    <label className="text-[9px] font-black text-slate-500 uppercase block mb-1">Reported By (Name) *</label>
-                                                                    <input type="text" value={compForm.reportedBy} onChange={e=>setCompForm({...compForm,reportedBy:e.target.value})} required placeholder="Your full name" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none"/>
-                                                                </div>
-                                                            </div>
-                                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                                <div>
-                                                                    <label className="text-[9px] font-black text-slate-500 uppercase block mb-1">Phone Number *</label>
-                                                                    <input type="tel" value={compForm.contactPhone} onChange={e=>setCompForm({...compForm,contactPhone:e.target.value})} required placeholder="+91..." className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none"/>
-                                                                </div>
-                                                                <div>
-                                                                    <label className="text-[9px] font-black text-slate-500 uppercase block mb-1">Email Address</label>
-                                                                    <input type="email" value={compForm.contactEmail} onChange={e=>setCompForm({...compForm,contactEmail:e.target.value})} placeholder="officer@domain.com" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none"/>
-                                                                </div>
-                                                            </div>
-                                                            <div>
-                                                                <label className="text-[9px] font-black text-slate-500 uppercase block mb-1">Description of Issue *</label>
-                                                                <textarea value={compForm.description} onChange={e=>setCompForm({...compForm,description:e.target.value})} required placeholder="Detailed description of the issue..." className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium text-slate-800 outline-none min-h-[70px]"/>
-                                                            </div>
-                                                            <div className="flex justify-end gap-2">
-                                                                <button type="button" onClick={()=>setShowComplaintForm(false)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-black uppercase cursor-pointer">Cancel</button>
-                                                                <button type="submit" className="px-5 py-2 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-black uppercase shadow-md cursor-pointer">Submit Ticket</button>
-                                                            </div>
-                                                        </form>
-                                                    </div>
-                                                )}
-
-                                                {compSubmitted && (
-                                                    <div className="bg-emerald-50 border border-emerald-200 rounded-3xl p-5 text-left text-emerald-950 space-y-2 fade-up">
-                                                        <div className="flex items-center gap-2">
-                                                            <Icon name="check-circle" size={18} className="text-emerald-600"/>
-                                                            <h4 className="text-xs font-black uppercase">Ticket Logged Successfully</h4>
-                                                        </div>
-                                                        <p className="text-xs font-bold">Ticket ID: <span className="font-black text-emerald-800">{compSubmitted.complaintId}</span></p>
-                                                        <p className="text-[10px] text-emerald-700 font-medium">Our engineering service team will review your complaint and respond within 24 hours.</p>
-                                                        <div className="pt-2 border-t border-emerald-200/60 flex items-center gap-2 text-[10.5px] text-emerald-800 font-bold">
-                                                            <Icon name="message-circle" size={13} className="text-emerald-600 shrink-0"/>
-                                                            <span>Instant WhatsApp confirmation ready (100% Free — ₹0 cost):</span>
-                                                        </div>
-                                                        <div className="pt-2 flex flex-wrap gap-2">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => {
-                                                                    const custObj = customers.find(c => c.id === foundTruck?.customerId);
-                                                                    openDirectWhatsApp('complaint_logged', {
-                                                                        complaintId: compSubmitted.complaintId,
-                                                                        tenderType: foundTruck?.tenderType || 'Fire Tender',
-                                                                        chassisMake: foundTruck?.chassisMake || 'Standard Chassis',
-                                                                        customerName: custObj?.name || 'Valued Client',
-                                                                        category: compSubmitted.category,
-                                                                        description: compSubmitted.description,
-                                                                        reportedBy: compSubmitted.reportedBy,
-                                                                        phone: compForm.contactPhone || custObj?.phone || ''
-                                                                    });
-                                                                }}
-                                                                className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-sm cursor-pointer transition-all"
-                                                            >
-                                                                <Icon name="message-circle" size={14}/> Send Ticket on WhatsApp (Free ₹0)
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
                                     </div>
                                 )}
-                                    </div>
-                                )}
-
-                                {/* ── TAB: TRACK TICKET ── */}
-                                {tab==='tracker' && (
-                                    <div className="space-y-3 fade-up text-left">
-                                        <div className="bg-white/90 backdrop-blur-xl rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
-                                            <h2 className="font-black text-slate-900 uppercase tracking-tight mb-0.5 flex items-center gap-2 text-xs sm:text-sm"><Icon name="activity" size={16} className="text-amber-500"/> Track Support Ticket</h2>
-                                            <p className="text-[10.5px] text-slate-500 font-semibold mb-3">Enter your Ticket ID (e.g. 2908-IW-1234) to check real-time resolution status.</p>
-                                            <div className="flex flex-col sm:flex-row gap-2.5">
-                                                <input type="text" value={ticketQuery} onChange={e=>setTicketQuery(e.target.value)} onKeyDown={e=>e.key==='Enter'&&handleTicketLookup()} placeholder="Enter Ticket ID..." className="flex-1 bg-slate-50/90 hover:bg-white focus:bg-white border-2 border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold outline-none focus:border-slate-800"/>
-                                                <button onClick={handleTicketLookup} className="bg-slate-900 text-white hover:bg-slate-800 px-6 py-2.5 rounded-xl font-black text-[11px] uppercase tracking-wider cursor-pointer">Track Ticket</button>
-                                            </div>
-                                            {ticketError && <div className="mt-2.5 flex items-center gap-2 text-rose-600 text-xs font-bold bg-rose-50 px-3 py-2 rounded-xl border border-rose-100">{ticketError}</div>}
-                                        </div>
-
-                                        {foundTicket && (
-                                            <div className="bg-white/95 rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
-                                                <div className="flex justify-between items-center border-b border-slate-100 pb-2">
-                                                    <div>
-                                                        <h3 className="text-xs font-black uppercase text-slate-900">Ticket #{foundTicket.complaintId}</h3>
-                                                        <p className="text-[9.5px] text-slate-400 font-bold">Logged on {formatDate(foundTicket.dateReceived)}</p>
-                                                    </div>
-                                                    <span className={`text-[9px] font-black uppercase px-2.5 py-0.5 rounded-full ${foundTicket.status==='Resolved'?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-800'}`}>
-                                                        {foundTicket.status}
-                                                    </span>
-                                                </div>
-                                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-                                                    <div><span className="text-slate-400 text-[8.5px] font-black uppercase block">Category</span><span className="font-bold">{foundTicket.category}</span></div>
-                                                    <div><span className="text-slate-400 text-[8.5px] font-black uppercase block">Reported By</span><span className="font-bold">{foundTicket.reportedBy}</span></div>
-                                                    <div><span className="text-slate-400 text-[8.5px] font-black uppercase block">Target Resolution</span><span className="font-bold text-amber-800">{formatDate(foundTicket.targetDate || foundTicket.closedDate)}</span></div>
-                                                </div>
-                                                <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs">
-                                                    <span className="text-[8.5px] font-black uppercase text-slate-400 block mb-0.5">Issue Description:</span>
-                                                    <p className="font-medium text-slate-700">{foundTicket.description}</p>
-                                                </div>
-                                                {foundTicket.status === 'Resolved' && (
-                                                    <div className="p-2.5 bg-emerald-50 rounded-xl border border-emerald-200 text-xs text-emerald-900">
-                                                        <span className="text-[8.5px] font-black uppercase text-emerald-700 block mb-0.5">Resolution Summary:</span>
-                                                        <p className="font-bold">{foundTicket.diagnosis || 'Maintenance and service completed per OEM standards.'}</p>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
-
-                                {/* ── TAB: SELF-HELP FAQ ── */}
+                                {tab === "tracker" && <SupportForm tracker query={ticketQuery} change={q => { setTicketQuery(q); setTicketError(""); }} submit={handleTicketLookup} error={ticketError}/> }
                                 {tab==='faq' && (
-                                    <div className="fade-up relative z-10 text-left">
-                                        <div 
-                                            className="bg-white/90 backdrop-blur-xl rounded-2xl p-4 sm:p-5 shadow-[0_10px_35px_-10px_rgba(15,23,42,0.08)] border border-white/80 portal-glow relative transition-all duration-300 hover:shadow-[0_15px_40px_-10px_rgba(11,107,99,0.12)]"
-                                            style={{ animation: 'card-border-shimmer 8s ease-in-out infinite' }}
-                                        >
-                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-2.5">
-                                                <div>
-                                                    <h2 className="font-black text-slate-900 uppercase tracking-tight mb-0.5 flex items-center gap-2 text-xs sm:text-sm">
-                                                        <Icon name="help-circle" size={16} className="text-amber-500"/>
-                                                        <span>Knowledge Base &amp; Operational FAQ</span>
-                                                    </h2>
-                                                    <p className="text-[10.5px] text-slate-500 font-semibold">
-                                                        Troubleshooting guides, quick operational answers, and emergency checklists.
-                                                    </p>
-                                                </div>
-                                                <div className="relative w-full sm:w-64 shrink-0">
-                                                    <input 
-                                                        type="text" 
-                                                        placeholder="Search operational guides..." 
-                                                        value={faqSearch} 
-                                                        onChange={e=>setFaqSearch(e.target.value)} 
-                                                        className="w-full bg-slate-50/90 hover:bg-white focus:bg-white border border-slate-200/90 focus:border-[#0B6B63] focus:ring-2 focus:ring-[#0B6B63]/15 rounded-xl pl-8 pr-7 py-1.5 text-xs font-bold text-slate-800 outline-none transition-all placeholder:text-slate-400 shadow-2xs"
-                                                    />
-                                                    <Icon name="search" size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"/>
-                                                    {faqSearch && (
-                                                        <button 
-                                                            type="button"
-                                                            onClick={()=>setFaqSearch('')} 
-                                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-black cursor-pointer"
-                                                        >
-                                                            ✕
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </div>
-
-                                            {/* Scrollable FAQ Accordion List inside the single card */}
+                                    <div className="ff-guide"><div className="ff-control"><Icon name="search" size={18}/><input aria-label="Search guides" placeholder="Search help guides" type="search" value={faqSearch} onChange={e=>setFaqSearch(e.target.value)}/></div>
                                             <div className="space-y-1.5 max-h-[165px] overflow-y-auto pr-1">
                                                 {(() => {
                                                     const filtered = FAQ_DATA.filter(f => f.q.toLowerCase().includes(faqSearch.toLowerCase()) || f.a.toLowerCase().includes(faqSearch.toLowerCase()));
@@ -11822,42 +11061,26 @@ END $$;`;
                                                     ));
                                                 })()}
                                             </div>
-                                        </div>
+
                                     </div>
                                 )}
 
-                                {/* Support Contact Footer (Compact Single Screen) */}
-                                <div className="mt-3 pt-2.5 border-t border-slate-200/80 text-center fade-up relative z-10">
-                                    <h3 className="text-[9.5px] font-black text-slate-800 uppercase tracking-widest mb-0.5">
-                                        Indus Helpdesk &amp; Operations Center
-                                    </h3>
-                                    <p className="text-[10px] font-semibold text-slate-500 max-w-md mx-auto mb-2 leading-tight">
-                                        For emergency support, equipment queries, or immediate service engineer dispatch:
-                                    </p>
-                                    <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 text-xs font-semibold text-slate-700">
-                                        <a href="mailto:customercare@indusfire.com" className="flex items-center gap-2 bg-white/80 hover:bg-white backdrop-blur-md border border-slate-200/80 hover:border-[#0B6B63]/60 px-3.5 py-1.5 rounded-xl shadow-2xs hover:shadow-xs hover:-translate-y-0.5 transition-all w-full sm:w-auto group">
-                                            <div className="w-6 h-6 rounded-lg bg-slate-900 group-hover:bg-[#0B6B63] text-white flex items-center justify-center shrink-0 transition-colors">
-                                                <Icon name="mail" size={11}/>
-                                            </div>
-                                            <div className="text-left">
-                                                <p className="text-[8px] text-slate-400 uppercase font-black tracking-wider">Email Inquiry</p>
-                                                <p className="text-slate-800 text-[11px] font-bold">customercare@indusfire.com</p>
-                                            </div>
-                                        </a>
-                                        <a href="tel:+919313927647" className="flex items-center gap-2 bg-white/80 hover:bg-white backdrop-blur-md border border-slate-200/80 hover:border-amber-500/60 px-3.5 py-1.5 rounded-xl shadow-2xs hover:shadow-xs hover:-translate-y-0.5 transition-all w-full sm:w-auto group">
-                                            <div className="w-6 h-6 rounded-lg bg-amber-500 group-hover:bg-amber-600 text-white flex items-center justify-center shrink-0 transition-colors">
-                                                <Icon name="phone" size={11}/>
-                                            </div>
-                                            <div className="text-left">
-                                                <p className="text-[8px] text-slate-400 uppercase font-black tracking-wider">Helpline (24x7)</p>
-                                                <p className="text-slate-800 text-[11px] font-bold">+91 93139 27647</p>
-                                            </div>
-                                        </a>
-                                    </div>
-                                </div>
-                            </>
+                                <button className="ff-handover" onClick={() => {
+                                    setTrainerPassInput(''); setTrainerPassError(false); setShowTrainerPass(false); setShowTrainerAuthModal(true);
+                                }}>
+                                    <span className="ff-seal"><Icon name="clipboard-check" size={21}/></span>
+                                    <span><b>Demonstration &amp; handover</b><small>Field trainer access</small></span>
+                                    <Icon name="chevron-right" size={18}/>
+                                </button>
+                            </div>
                         )}
+                        {!isTrainerMode && <footer className="ff-contact">
+                            <span>24/7 support</span>
+                            <a href="tel:+919313927647"><Icon name="phone" size={15}/>+91 93139 27647</a>
+                            <a href="mailto:customercare@indusfire.com"><Icon name="mail" size={16}/>customercare@indusfire.com</a>
+                        </footer>}
                     </div>
+
 
                     {/* ═════════ TRAINER ACCESS PASSWORD MODAL ═════════ */}
                     {showTrainerAuthModal && (
@@ -11911,7 +11134,7 @@ END $$;`;
                                     <div className="relative">
                                         <input
                                             type={showTrainerPass ? "text" : "password"}
-                                            value={trainerPassInput}
+                                            aria-label="Trainer passcode" inputMode="numeric" value={trainerPassInput}
                                             onChange={e => { setTrainerPassInput(e.target.value); setTrainerPassError(false); }}
                                             placeholder="••••"
                                             autoFocus
@@ -12908,14 +12131,14 @@ END $$;`;
 
         // ── CAPA REGISTER COMPONENT (SINGLE-SCREEN NON-PAGE-SCROLLABLE LAYOUT) ──
         const CapaRegisterView = ({ 
-            capas, capaComplaints, capa5Why, capa5m1e, capaActions, 
+            initialStatus = "All", capas, capaComplaints, capa5Why, capa5m1e, capaActions,
             complaints, customers, trucks, 
             rootCauseCategories = DEFAULT_ROOT_CAUSE_CATEGORIES,
             onOpenCapa, onEditCapa, onCreateCapa, onDeleteCapa, onClearAllCapas 
         }) => {
             const [search, setSearch] = useState('');
-            const [statusFilter, setStatusFilter] = useState('All');
-            const [priorityFilter, setPriorityFilter] = useState('All');
+            const [statusFilter,setStatusFilter] = useState(initialStatus === 'Critical' ? 'All' : initialStatus);
+            const [priorityFilter,setPriorityFilter] = useState(initialStatus === 'Critical' ? 'Critical' : 'All');
             const [triggerFilter, setTriggerFilter] = useState('All');
             const [deptFilter, setDeptFilter] = useState('All');
 
@@ -15376,273 +14599,9 @@ END $$;`;
             return null;
         };
 
-        // ══════════════════════════════════════════════════════
-        // 🚀 HI-TECH SMART LOGIN TERMINAL & GEAR / SPANNER DIAGNOSTICS LOADER
-        // ══════════════════════════════════════════════════════
-        const HiTechSecureLoginModal = ({ isOpen, onClose, onUnlocked }) => {
-            if (!isOpen) return null;
 
-            const [passwordInput, setPasswordInput] = useState('');
-            const [showPassword, setShowPassword] = useState(false);
-            const [authError, setAuthError] = useState(false);
-            const [isDiagnosing, setIsDiagnosing] = useState(false);
-            const [diagStep, setDiagStep] = useState(0);
-            const [diagProgress, setDiagProgress] = useState(25);
-
-            const diagnosticSteps = [
-                { text: '⚙️ INITIALIZING FIRE PUMP & PTO TELEMETRY...', pct: 35 },
-                { text: '🔧 MECHANICAL APPARATUS SYSTEMS VERIFIED...', pct: 70 },
-                { text: '🔐 PASSCODE VERIFIED — DECRYPTING COMMAND...', pct: 94 },
-                { text: '✓ ACCESS GRANTED — LAUNCHING TERMINAL...', pct: 100 }
-            ];
-
-            const runAuthenticationSequence = (role) => {
-                setIsDiagnosing(true);
-                setAuthError(false);
-                let current = 0;
-                setDiagStep(0);
-                setDiagProgress(diagnosticSteps[0].pct);
-
-                const interval = setInterval(() => {
-                    current++;
-                    if (current < diagnosticSteps.length) {
-                        setDiagStep(current);
-                        setDiagProgress(diagnosticSteps[current].pct);
-                    } else {
-                        clearInterval(interval);
-                        setTimeout(() => {
-                            setIsDiagnosing(false);
-                            setPasswordInput('');
-                            onUnlocked(role);
-                        }, 250);
-                    }
-                }, 380);
-            };
-
-            const handleSubmit = async (e) => {
-                if (e) e.preventDefault();
-                if (isDiagnosing || !passwordInput.trim()) return;
-                const role = await verifyPasswordLevel(passwordInput.trim());
-                if (role) {
-                    runAuthenticationSequence(role);
-                } else {
-                    setAuthError(true);
-                }
-            };
-
-            const handleInputChange = async (e) => {
-                const val = e.target.value;
-                setPasswordInput(val);
-                setAuthError(false);
-                if (val.trim().length >= 4) {
-                    const role = await verifyPasswordLevel(val.trim());
-                    if (role) {
-                        runAuthenticationSequence(role);
-                    }
-                }
-            };
-
-            return ReactDOM.createPortal(
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md select-none font-sans">
-                    {/* CSS KEYFRAMES FOR GEARS AND SPANNER */}
-                    <style>{`
-                        @keyframes gear-cw { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-                        @keyframes gear-ccw { from { transform: rotate(0deg); } to { transform: rotate(-360deg); } }
-                        @keyframes wrench-torque {
-                            0% { transform: rotate(-18deg); }
-                            50% { transform: rotate(22deg); }
-                            100% { transform: rotate(-18deg); }
-                        }
-                        @keyframes tech-pulse {
-                            0% { transform: scale(0.95); opacity: 0.7; }
-                            50% { transform: scale(1.08); opacity: 0.3; }
-                            100% { transform: scale(0.95); opacity: 0.7; }
-                        }
-                        .anim-gear-cw { animation: gear-cw 3.5s linear infinite; transform-origin: center; }
-                        .anim-gear-ccw { animation: gear-ccw 3.5s linear infinite; transform-origin: center; }
-                        .anim-wrench { animation: wrench-torque 1.4s ease-in-out infinite; transform-origin: 30% 70%; }
-                        .anim-tech-pulse { animation: tech-pulse 2s ease-in-out infinite; }
-                    `}</style>
-
-                    {!isDiagnosing ? (
-                        /* ── HI-TECH SMART LOGIN TERMINAL ── */
-                        <div className="relative w-full max-w-sm rounded-3xl p-7 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 border border-cyan-500/30 shadow-[0_25px_65px_-15px_rgba(0,0,0,0.95),0_0_40px_rgba(6,182,212,0.18)] text-center backdrop-blur-xl overflow-hidden modal-animate">
-                            {/* Glowing Neon Tech Rim */}
-                            <div className="absolute top-0 left-1/4 right-1/4 h-[2px] bg-gradient-to-r from-transparent via-cyan-400 to-transparent"></div>
-                            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-cyan-500/10 via-transparent to-transparent pointer-events-none"></div>
-
-                            {/* Cyber Lock Hologram Badge */}
-                            <div className="relative mx-auto mb-4 w-16 h-16 flex items-center justify-center">
-                                <div className="absolute inset-0 rounded-2xl bg-cyan-500/20 anim-tech-pulse blur-sm"></div>
-                                <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-br from-slate-800 to-slate-950 border border-cyan-400/50 flex items-center justify-center shadow-lg shadow-cyan-950/60">
-                                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                                        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                                        <circle cx="12" cy="16" r="1.5" fill="#22d3ee"/>
-                                    </svg>
-                                </div>
-                                <div className="absolute -top-1 -left-1 w-2 h-2 border-t border-l border-cyan-400"></div>
-                                <div className="absolute -top-1 -right-1 w-2 h-2 border-t border-r border-cyan-400"></div>
-                                <div className="absolute -bottom-1 -left-1 w-2 h-2 border-b border-l border-cyan-400"></div>
-                                <div className="absolute -bottom-1 -right-1 w-2 h-2 border-b border-r border-cyan-400"></div>
-                            </div>
-
-                            {/* Terminal Headers */}
-                            <div className="space-y-1 mb-5">
-                                <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-cyan-950/80 border border-cyan-500/40 text-[9px] font-bold uppercase tracking-widest text-cyan-300 font-mono">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-                                    <span>SYSTEM GATEWAY · ENCRYPTED</span>
-                                </div>
-                                <h3 className="text-white font-black text-base uppercase tracking-wider font-mono">
-                                    SECURE ACCESS
-                                </h3>
-                                <p className="text-slate-400 text-[11px] font-medium tracking-wide">
-                                    Enter Fleet Command Authorization Passcode
-                                </p>
-                            </div>
-
-                            {/* Passcode Form */}
-                            <form onSubmit={handleSubmit} className="space-y-4">
-                                <div className="relative">
-                                    <input
-                                        type={showPassword ? "text" : "password"}
-                                        value={passwordInput}
-                                        onChange={handleInputChange}
-                                        placeholder="ENTER PASSCODE..."
-                                        autoFocus
-                                        required
-                                        className="w-full bg-slate-950/90 border border-slate-700 focus:border-cyan-400 rounded-2xl px-4 py-3.5 text-center text-sm font-mono font-bold text-cyan-300 placeholder-slate-600 outline-none transition-all shadow-inner focus:ring-2 focus:ring-cyan-500/30 tracking-[0.25em]"
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-cyan-400 cursor-pointer transition-colors p-1"
-                                        title={showPassword ? "Hide Passcode" : "Show Passcode"}
-                                    >
-                                        <Icon name={showPassword ? "eye-off" : "eye"} size={16}/>
-                                    </button>
-                                </div>
-
-                                {authError && (
-                                    <p className="text-rose-400 text-[11px] font-black uppercase tracking-wider animate-pulse font-mono">
-                                        Invalid access passcode.
-                                    </p>
-                                )}
-
-                                <div className="flex gap-2.5 pt-1 font-mono">
-                                    <button
-                                        type="button"
-                                        onClick={onClose}
-                                        className="flex-1 bg-slate-850 hover:bg-slate-800 text-slate-300 py-3 rounded-2xl text-xs font-black uppercase tracking-wider border border-slate-700/80 transition-all cursor-pointer"
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        type="submit"
-                                        className="flex-1 bg-gradient-to-r from-cyan-600 via-teal-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white py-3 rounded-2xl text-xs font-black uppercase tracking-wider shadow-[0_0_20px_rgba(6,182,212,0.35)] transition-all cursor-pointer flex items-center justify-center gap-1.5"
-                                    >
-                                        <span>Unlock</span>
-                                        <span>→</span>
-                                    </button>
-                                </div>
-                            </form>
-
-                            <div className="mt-5 pt-3 border-t border-slate-800/80 flex items-center justify-center gap-1.5 text-[9px] text-slate-500 font-mono">
-                                <span>🛡️</span>
-                                <span>INDUS FIRE SAFETY · FLEET COMMAND TERMINAL</span>
-                            </div>
-                        </div>
-                    ) : (
-                        /* ── HI-TECH GEAR & SPANNER MECHANICAL DIAGNOSTICS LOADER ── */
-                        <div className="relative w-full max-w-sm rounded-3xl p-8 bg-gradient-to-b from-slate-900/98 via-slate-950/98 to-slate-900/98 border border-amber-500/40 shadow-[0_25px_65px_-15px_rgba(0,0,0,0.98),0_0_45px_rgba(245,158,11,0.25)] text-center backdrop-blur-2xl overflow-hidden modal-animate">
-                            {/* Glowing Top Amber/Gold Rim */}
-                            <div className="absolute top-0 left-1/4 right-1/4 h-[2px] bg-gradient-to-r from-transparent via-amber-400 to-transparent"></div>
-                            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-amber-500/10 via-transparent to-transparent pointer-events-none"></div>
-
-                            {/* ANIMATED GEAR & SPANNER STAGE */}
-                            <div className="relative w-32 h-32 mx-auto my-2 flex items-center justify-center">
-                                <div className="absolute inset-0 rounded-full bg-amber-500/15 anim-tech-pulse blur-md"></div>
-                                
-                                {/* Primary Large Gear (Clockwise) */}
-                                <svg className="anim-gear-cw absolute w-24 h-24 text-amber-400" viewBox="0 0 100 100" fill="currentColor">
-                                    <path d="M50 35 C41.7 35 35 41.7 35 50 C35 58.3 41.7 65 50 65 C58.3 65 65 58.3 65 50 C65 41.7 58.3 35 50 35 Z M50 25 C63.8 25 75 36.2 75 50 C75 63.8 63.8 75 50 75 C36.2 75 25 63.8 25 50 C25 36.2 36.2 25 50 25 Z" opacity="0.9"/>
-                                    <rect x="44" y="5" width="12" height="15" rx="3" fill="currentColor"/>
-                                    <rect x="44" y="80" width="12" height="15" rx="3" fill="currentColor"/>
-                                    <rect x="5" y="44" width="15" height="12" rx="3" fill="currentColor"/>
-                                    <rect x="80" y="44" width="15" height="12" rx="3" fill="currentColor"/>
-                                    <rect x="18" y="18" width="12" height="12" rx="3" transform="rotate(45 24 24)" fill="currentColor"/>
-                                    <rect x="70" y="18" width="12" height="12" rx="3" transform="rotate(45 76 24)" fill="currentColor"/>
-                                    <rect x="18" y="70" width="12" height="12" rx="3" transform="rotate(45 24 76)" fill="currentColor"/>
-                                    <rect x="70" y="70" width="12" height="12" rx="3" transform="rotate(45 76 76)" fill="currentColor"/>
-                                    <circle cx="50" cy="50" r="8" fill="#0f172a"/>
-                                    <circle cx="50" cy="50" r="4" fill="#fbbf24"/>
-                                </svg>
-
-                                {/* Secondary Interlocked Gear (Counter-Clockwise) */}
-                                <svg className="anim-gear-ccw absolute -top-1 -right-1 w-14 h-14 text-cyan-400" viewBox="0 0 100 100" fill="currentColor" style={{ opacity: 0.85 }}>
-                                    <circle cx="50" cy="50" r="28" fill="none" stroke="currentColor" strokeWidth="10"/>
-                                    <rect x="45" y="8" width="10" height="14" rx="2" fill="currentColor"/>
-                                    <rect x="45" y="78" width="10" height="14" rx="2" fill="currentColor"/>
-                                    <rect x="8" y="45" width="14" height="10" rx="2" fill="currentColor"/>
-                                    <rect x="78" y="45" width="14" height="10" rx="2" fill="currentColor"/>
-                                    <circle cx="50" cy="50" r="10" fill="#0f172a"/>
-                                </svg>
-
-                                {/* High-Precision Spanner / Wrench (Oscillating Action) */}
-                                <div className="anim-wrench absolute -bottom-2 -left-2 z-10 w-24 h-24 pointer-events-none drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)]">
-                                    <svg viewBox="0 0 100 100" fill="none">
-                                        <path d="M25 75 L65 35" stroke="#e2e8f0" strokeWidth="9" strokeLinecap="round"/>
-                                        <path d="M25 75 L65 35" stroke="#94a3b8" strokeWidth="4" strokeLinecap="round"/>
-                                        <path d="M60 25 C60 18 68 12 76 15 C82 17 86 23 85 30 L73 34 L74 44 L66 40 Z" fill="#f8fafc" stroke="#64748b" strokeWidth="1.5"/>
-                                        <circle cx="22" cy="78" r="9" fill="none" stroke="#f8fafc" strokeWidth="5"/>
-                                        <circle cx="22" cy="78" r="5" fill="#0f172a"/>
-                                    </svg>
-                                </div>
-                            </div>
-
-                            {/* Diagnostics Telemetry Status */}
-                            <div className="mt-4 space-y-3 font-mono">
-                                <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/40 text-[9px] font-bold uppercase tracking-widest text-amber-300">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span>
-                                    <span>FLEET DIAGNOSTICS ACTIVE</span>
-                                </div>
-
-                                <div className="space-y-1">
-                                    <h4 className="text-white font-black text-sm uppercase tracking-wider">
-                                        AUTHENTICATING APPARATUS
-                                    </h4>
-                                    <p className="text-amber-400 text-[10.5px] font-bold h-6 flex items-center justify-center">
-                                        {diagnosticSteps[diagStep]?.text}
-                                    </p>
-                                </div>
-
-                                {/* Glowing Cyber Progress Bar */}
-                                <div className="space-y-1 pt-1">
-                                    <div className="w-full bg-slate-900 border border-slate-700/80 h-2.5 rounded-full overflow-hidden p-0.5 shadow-inner">
-                                        <div
-                                            className="bg-gradient-to-r from-amber-500 via-amber-400 to-emerald-400 h-full rounded-full transition-all duration-300 shadow-[0_0_12px_rgba(245,158,11,0.6)]"
-                                            style={{ width: `${diagProgress}%` }}
-                                        ></div>
-                                    </div>
-                                    <div className="flex justify-between text-[9px] text-slate-400 font-bold px-1">
-                                        <span>INITIALIZING</span>
-                                        <span className="text-amber-400 font-black">{diagProgress}%</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="mt-5 pt-3 border-t border-slate-800/80 text-[9px] text-slate-500 font-mono">
-                                <span>🔧</span>
-                                <span>MECHANICAL SYSTEMS VERIFIED · OPENING TERMINAL</span>
-                            </div>
-                        </div>
-                    )}
-                </div>,
-                document.body
-            );
-        };
         // ── AGM MANAGEMENT VIEW (READ-ONLY: DASHBOARD, CUSTOMERS, FLEET & WARRANTY, OPEN/CLOSED COMPLAINTS) ──
-        const AgmManagementView = ({ complaints = [], customers = [], trucks = [], user, deliverySubmissions = [], onApproveSubmission, onEditSubmission, onExit, downloadClosureReport, getQrImageUrl }) => {
+        const AgmManagementView = ({ complaints = [], customers = [], trucks = [], sync, deliverySubmissions = [], onApproveSubmission, onEditSubmission, onExit, downloadClosureReport, getQrImageUrl }) => {
             const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard' | 'customers' | 'trucks' | 'complaints'
             const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
             const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -15662,50 +14621,7 @@ END $$;`;
 
             // Computed metrics
             const activeUnits = useMemo(() => trucks.filter(t => calculateDaysRemaining(calculateWarrantyExpiry(t.deliveryDate, t.warrantyMonths)) > 0), [trucks]);
-            const openComplaintsCount = useMemo(() => complaints.filter(c => c.status === 'Open').length, [complaints]);
-            const resolvedComplaintsCount = useMemo(() => complaints.filter(c => c.status === 'Resolved').length, [complaints]);
-            const now = new Date();
-
-            const newComplaintsCount = useMemo(() => {
-                return complaints.filter(c => {
-                    if (c.status !== 'Open' || !c.dateReceived) return false;
-                    const diffDays = Math.abs(now - new Date(c.dateReceived)) / (1000 * 60 * 60 * 24);
-                    return diffDays <= 7;
-                }).length;
-            }, [complaints, now]);
-
-            const inProgressCount = useMemo(() => {
-                return complaints.filter(c => c.status === 'Open' && !!c.closedBy && c.closedBy !== 'N/A').length;
-            }, [complaints]);
-
-            const pendingCount = useMemo(() => {
-                return complaints.filter(c => c.status === 'Open' && (!c.closedBy || c.closedBy === 'N/A')).length;
-            }, [complaints]);
-
-            const overdueCount = useMemo(() => {
-                return complaints.filter(c => {
-                    if (c.status !== 'Open') return false;
-                    const aging = calculateLifeCount(c.dateReceived);
-                    return aging > 15 || !!c.delayReason;
-                }).length;
-            }, [complaints]);
-
-            const resolutionRate = useMemo(() => {
-                if (complaints.length === 0) return '89';
-                return Math.round((resolvedComplaintsCount / complaints.length) * 100);
-            }, [complaints, resolvedComplaintsCount]);
-
-            const avgResolutionTime = useMemo(() => {
-                const resolved = complaints.filter(c => c.status === 'Resolved');
-                if (resolved.length === 0) return '27.4';
-                const total = resolved.reduce((acc, c) => {
-                    const resolvedDate = c.resolvedAt || c.closedDate || c.dateReceived;
-                    const diff = (new Date(resolvedDate) - new Date(c.dateReceived)) / (1000 * 60 * 60 * 24);
-                    return acc + Math.max(1, diff);
-                }, 0);
-                return (total / resolved.length).toFixed(1);
-            }, [complaints]);
-
+            const [warranty,setWarranty] = useState('All');
             // Filtered Customers
             const filteredCustomers = useMemo(() => {
                 const q = custSearch.toLowerCase().trim();
@@ -15719,9 +14635,9 @@ END $$;`;
                 const q = truckSearch.toLowerCase().trim();
                 return trucks.filter(t => {
                     const cust = customers.find(c => c.id === t.customerId);
-                    return !q || (t.poNo || '').toLowerCase().includes(q) || (t.tenderType || '').toLowerCase().includes(q) || (cust?.name || '').toLowerCase().includes(q) || (t.pumpMake || '').toLowerCase().includes(q) || (t.pumpSrNo || '').toLowerCase().includes(q);
+                    return matchesCoverage(t,warranty) && (!q || (t.poNo || '').toLowerCase().includes(q) || (t.tenderType || '').toLowerCase().includes(q) || (cust?.name || '').toLowerCase().includes(q) || (t.pumpMake || '').toLowerCase().includes(q) || (t.pumpSrNo || '').toLowerCase().includes(q));
                 });
-            }, [trucks, customers, truckSearch]);
+            }, [trucks, customers, truckSearch,warranty]);
 
             // Filtered Complaints (Open & Resolved)
             const filteredComplaints = useMemo(() => {
@@ -15730,10 +14646,7 @@ END $$;`;
                     const cust = trk ? customers.find(cu => cu.id === trk.customerId) : null;
                     const q = compSearch.toLowerCase().trim();
 
-                    const subMatch = (deliverySubmissions || []).find(s => (s.poNo || '').trim().toUpperCase() === (t.poNo || '').trim().toUpperCase());
-                    const siteAddress = subMatch?.address || t.address || '';
-                    const siteOfficer = subMatch?.contactPerson || t.contactPerson || '';
-                    const sitePhone = subMatch?.phone || t.phone || '';
+
 
                     const matchesSearch = !q ||
                         (c.complaintId || '').toLowerCase().includes(q) ||
@@ -15744,368 +14657,46 @@ END $$;`;
                         (c.closedBy || '').toLowerCase().includes(q) ||
                         (c.diagnosis || '').toLowerCase().includes(q);
 
-                    const matchesStatus = compStatus === 'All' || c.status === compStatus;
+                    const matchesStatus = compStatus === 'Overdue' ? isOverdue(c) : compStatus === 'All' || c.status === compStatus;
                     const matchesCat = compCat === 'All' || c.category === compCat;
 
                     return matchesSearch && matchesStatus && matchesCat;
                 }).sort((a, b) => new Date(b.dateReceived || 0) - new Date(a.dateReceived || 0));
             }, [complaints, trucks, customers, compSearch, compStatus, compCat]);
 
+            const go = (page,{q='',record,warranty='All',status='All'}={}) => {
+                setActiveTab(page);
+                if (page === 'customers') { setCustSearch(q); setSelectedCustDetail(record || null); }
+                if (page === 'trucks') { setTruckSearch(q); setWarranty(warranty); }
+                if (page === 'complaints') { setCompSearch(q); setCompStatus(status); setCompCat('All'); if(record) setSelectedComplaint(record); }
+            };
             return (
-                <div className="min-h-screen flex flex-col md:flex-row bg-slate-50 relative">
-                    {/* Sidebar */}
-                    <aside className={`w-full md:${sidebarCollapsed ? 'w-[76px]' : 'w-60'} bg-white text-slate-800 px-3 py-6 flex flex-col border-r border-slate-200 transition-all duration-300 shrink-0 relative`}>
-                        <div className="flex items-center justify-between mb-6 px-1">
-                            <div className="flex items-center gap-3 overflow-hidden">
-                                <img src="./logo.png" alt="Indus Fire Safety Logo" className="w-10 h-10 object-contain shrink-0" />
-                                {!sidebarCollapsed && (
-                                    <div className="fade-up">
-                                        <span className="font-black text-slate-900 text-sm tracking-tight block whitespace-nowrap">Indus Fire Safety</span>
-                                        <span className="text-[8px] font-extrabold text-amber-600 uppercase tracking-widest block whitespace-nowrap">Read-Only Portal</span>
-                                    </div>
-                                )}
-                            </div>
-                            <button onClick={() => setSidebarCollapsed(!sidebarCollapsed)} className="hidden md:flex p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors shrink-0">
-                                <Icon name={sidebarCollapsed ? "chevrons-right" : "chevrons-left"} size={16}/>
-                            </button>
+                <CrmShell manager tab={activeTab} trucks={trucks} customers={customers} complaints={complaints}
+                    deliveries={deliverySubmissions} sync={sync} collapsed={sidebarCollapsed}
+                    toggle={() => setSidebarCollapsed(!sidebarCollapsed)} drawer={mobileMenuOpen} setDrawer={setMobileMenuOpen}
+                    exit={onExit} range={analyticsRange} setRange={setAnalyticsRange} navigate={go} showTicket={setSelectedComplaint}>
+                    {activeTab === 'qr-requests' && <section className="ff-panel ff-requests">
+                        <div className="ff-panel-head"><h2>Awaiting approval</h2></div>
+                        {!deliverySubmissions.some(s => s.status === 'Pending Approval') && <p className="ff-empty">No requests awaiting approval</p>}
+                        {deliverySubmissions.filter(s => s.status === 'Pending Approval').map(s =>
+                            <div className="ff-request" key={s.id}>
+                                <span><b>{s.customerName || s.customer_name}</b><small>{s.poNo || s.po_no}</small></span>
+                                <button className="ff-outline" onClick={() => onEditSubmission(s)}>Review request</button>
+                            </div>)}
+                    </section>}
+                    {activeTab === 'complaints' && <section className="ff-panel">
+                        <div className="ff-panel-head ff-register">
+                            <input type="search" placeholder="Search tickets" aria-label="Search tickets" value={compSearch} onChange={e => setCompSearch(e.target.value)}/>
+                            <select aria-label="Ticket status" value={compStatus} onChange={e => setCompStatus(e.target.value)}>
+                                {['All','Open','Overdue','Resolved'].map(s => <option key={s}>{s}</option>)}
+                            </select>
+                            <b>{filteredComplaints.length} tickets</b>
                         </div>
-
-                        <nav className="space-y-3 flex-1 overflow-y-auto min-h-0 pr-1">
-                            <div>
-                                {!sidebarCollapsed && (
-                                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-wider px-3 pb-1">
-                                        OPERATIONS
-                                    </p>
-                                )}
-                                <div className="space-y-0.5">
-                                    {[
-                                        { id: 'dashboard', icon: 'home', label: 'Command Center' },
-                                        { id: 'customers', icon: 'users', label: 'Customers & Assets', count: customers.length },
-                                        { id: 'trucks', icon: 'shield-check', label: 'Fleet & Warranty', count: trucks.length }
-                                    ].map(item => {
-                                        const isActive = activeTab === item.id;
-                                        return (
-                                            <button
-                                                key={item.id}
-                                                onClick={() => {
-                                                            if (item.id === '360') {
-                                                                setShow360Modal(true);
-                                                            } else {
-                                                                setActiveTab(item.id);
-                                                            }
-                                                        }}
-                                                title={sidebarCollapsed ? item.label : ""}
-                                                className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} py-2.5 text-xs font-bold transition-all duration-150 rounded-xl relative cursor-pointer ${
-                                                    isActive
-                                                        ? 'bg-indigo-50/90 text-indigo-700 font-black border-l-4 border-indigo-600 rounded-l-none shadow-2xs'
-                                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
-                                                }`}
-                                            >
-                                                <Icon name={item.icon} size={15} className={`${isActive ? 'text-indigo-600' : 'text-slate-400'} shrink-0`}/>
-                                                {!sidebarCollapsed && <span className="ml-3 truncate">{item.label}</span>}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-
-                            <div>
-                                {!sidebarCollapsed && (
-                                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-wider px-3 pb-1">
-                                        SERVICE
-                                    </p>
-                                )}
-                                <div className="space-y-0.5">
-                                    {[
-                                        { id: 'complaints', icon: 'alert-circle', label: 'Complaints Desk', count: openComplaintsCount }
-                                    ].map(item => {
-                                        const isActive = activeTab === item.id;
-                                        return (
-                                            <button
-                                                key={item.id}
-                                                onClick={() => setActiveTab(item.id)}
-                                                title={sidebarCollapsed ? item.label : ""}
-                                                className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} py-2.5 text-xs font-bold transition-all duration-150 rounded-xl relative cursor-pointer ${
-                                                    isActive
-                                                        ? 'bg-indigo-50/90 text-indigo-700 font-black border-l-4 border-indigo-600 rounded-l-none shadow-2xs'
-                                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
-                                                }`}
-                                            >
-                                                <Icon name={item.icon} size={15} className={`${isActive ? 'text-indigo-600' : 'text-slate-400'} shrink-0`}/>
-                                                {!sidebarCollapsed && <span className="ml-3 truncate">{item.label}</span>}
-                                                {!sidebarCollapsed && item.count > 0 && (
-                                                    <span className="ml-auto text-[9px] font-black px-2 py-0.5 rounded-full bg-rose-500 text-white">
-                                                        {item.count}
-                                                    </span>
-                                                )}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        </nav>
-
-                        {/* Sidebar Bottom: Exit */}
-                        <div className="pt-4 mt-4 border-t border-slate-200 space-y-2">
-                            <button
-                                onClick={onExit}
-                                className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center h-10 w-10 mx-auto rounded-full' : 'px-4 py-3 rounded-xl'} bg-slate-900 text-white hover:bg-slate-800 transition-all cursor-pointer shadow-md`}
-                                title="Back to Customer Portal"
-                            >
-                                <Icon name="log-out" size={14} className="shrink-0"/>
-                                {!sidebarCollapsed && <span className="ml-3 text-[11px] font-black uppercase tracking-wide">Customer Portal</span>}
-                            </button>
-                        </div>
-                    </aside>
-
-                    {/* Main Area */}
-                    <main className="flex-1 min-w-0 p-3 sm:p-4 md:p-6 overflow-y-auto md:h-screen">
-                        {/* Sticky Mobile Header Bar */}
-                        <div className="md:hidden sticky top-0 z-30 -mx-3 -mt-3 mb-3 px-3 py-2.5 bg-white/95 backdrop-blur-xs border-b border-slate-200/90 flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                                <button
-                                    type="button"
-                                    onClick={() => setMobileMenuOpen(true)}
-                                    aria-label="Open navigation menu"
-                                    className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center shrink-0 cursor-pointer"
-                                >
-                                    <Icon name="menu" size={17}/>
-                                </button>
-                                <img src="./logo.png" alt="Logo" className="w-6 h-6 object-contain shrink-0" />
-                                <span className="text-xs font-semibold text-slate-800 truncate font-heading">
-                                    {activeTab==='dashboard'?'Command Center':activeTab==='qr-requests'?'QR Requests':activeTab==='customers'?'Customers & Assets':activeTab==='trucks'?'Fleet Management':activeTab==='po-glance'?'PO At Glance':activeTab==='complaints'?'Complaints':activeTab==='capa'?'CAPA Hub':activeTab==='feedback'?'Reviews & Feedback':activeTab==='360'?'360° Audit':activeTab}
-                                </span>
-                            </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                                <button
-                                    type="button"
-                                    onClick={() => download360ComprehensivePdf()}
-                                    className="px-2 py-1 rounded-lg bg-[#0B6B63] text-white text-[10.5px] font-bold flex items-center gap-1 cursor-pointer"
-                                >
-                                    <span>360°</span>
-                                    <Icon name="download" size={11}/>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => fetchAll()}
-                                    className="w-7 h-7 rounded-lg border border-slate-200 bg-white flex items-center justify-center cursor-pointer"
-                                    title="Sync Cloud"
-                                >
-                                    <span className={`w-2 h-2 rounded-full ${isCloudSyncing ? 'bg-cyan-500 animate-ping' : (user ? 'bg-emerald-500' : 'bg-amber-500')}`} />
-                                </button>
-                            </div>
-                        </div>
-
-                        <header className="hidden md:flex mb-3.5 flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                                <span className="w-1 h-4 rounded-full bg-[#0B6B63] shrink-0"></span>
-                                <h1 className="text-[14px] sm:text-[15px] font-semibold text-slate-800 tracking-tight font-heading">
-                                    {activeTab==='dashboard'?'Command Center':activeTab==='qr-requests'?'QR Code Requests & Approvals':activeTab==='customers'?'Customers & Assets':activeTab==='trucks'?'Fleet Management':activeTab==='po-glance'?'PO At Glance & Cost Center Hub':activeTab==='complaints'?'Customer Complaints':activeTab==='capa'?'CAPA Quality & RCA Hub':activeTab==='feedback'?'Reviews & Feedback':activeTab==='360'?'360° System Audit & Executive Intelligence':activeTab}
-                                </h1>
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                                {deliverySubmissions.filter(s => s.status === 'Pending Approval').length > 0 && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setActiveTab('qr-requests')}
-                                        className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl shadow-xs transition-all cursor-pointer font-bold text-xs"
-                                        title="View pending vehicle & QR code requests awaiting approval"
-                                    >
-                                        <span className="w-2 h-2 rounded-full bg-white animate-ping"></span>
-                                        <span>{deliverySubmissions.filter(s => s.status === 'Pending Approval').length} Pending QR Request{deliverySubmissions.filter(s => s.status === 'Pending Approval').length > 1 ? 's' : ''}</span>
-                                    </button>
-                                )}
-                                <button 
-                                    type="button"
-                                    onClick={() => fetchAll()}
-                                    title="Click to force-sync live data from Supabase Cloud"
-                                    className="flex items-center gap-2 px-3 py-1.5 bg-white hover:bg-slate-50 active:scale-95 border border-slate-200/90 rounded-xl shadow-2xs cursor-pointer transition-all"
-                                >
-                                    <span className="relative flex h-2 w-2">
-                                        <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${isCloudSyncing ? 'bg-cyan-400' : 'bg-emerald-400'} opacity-75`}></span>
-                                        <span className={`relative inline-flex rounded-full h-2 w-2 ${isCloudSyncing ? 'bg-cyan-500' : 'bg-emerald-500'}`}></span>
-                                    </span>
-                                    <span className="text-[10px] font-black text-slate-600 uppercase tracking-wider font-mono flex items-center gap-1">
-                                        <span>{isCloudSyncing ? 'Syncing Cloud...' : (user ? 'Live Connection' : 'Local Mode')}</span>
-                                        <span className="text-slate-400 font-normal">↺</span>
-                                    </span>
-                                </button>
-                            </div>
-                        </header>
-
-                        {/* ── TAB 1: DASHBOARD ── */}
-                        {activeTab === 'dashboard' && (
-                            <div className="space-y-4 fade-up">
-                                {/* 🔔 PENDING DELIVERY SUBMISSIONS APPROVAL SECTION (IN MAIN DASHBOARD) */}
-                                {(() => {
-                                    const pendingSubs = deliverySubmissions.filter(s => s.status === 'Pending Approval');
-                                    if (pendingSubs.length === 0) return null;
-                                    const firstSub = pendingSubs[0];
-                                    return (
-                                        <div className="bg-amber-50/70 border border-amber-200/90 rounded-xl px-3.5 py-2 shadow-2xs flex flex-wrap items-center justify-between gap-2">
-                                            <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-                                                <span className="w-6 h-6 rounded-lg bg-amber-500 text-white flex items-center justify-center text-xs font-bold shrink-0">
-                                                    🔔
-                                                </span>
-                                                <span className="text-xs font-bold text-slate-900 uppercase tracking-tight">
-                                                    Deliveries Awaiting Approval
-                                                </span>
-                                                <span className="bg-amber-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0">
-                                                    {pendingSubs.length} Pending
-                                                </span>
-                                                {firstSub && (
-                                                    <span className="text-[11px] text-slate-600 font-medium truncate max-w-[420px]">
-                                                        <span className="font-bold text-slate-800 uppercase">{firstSub.customerName || firstSub.customer_name}</span>
-                                                        {' · '}
-                                                        <span className="font-mono text-indigo-700 font-semibold">PO: {firstSub.poNo || firstSub.po_no}</span>
-                                                        {pendingSubs.length > 1 ? ` (+${pendingSubs.length - 1} more)` : ''}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <div className="flex items-center gap-1.5 shrink-0">
-                                                {pendingSubs.length === 1 && firstSub && (
-                                                    <>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setEditingSubmission(firstSub)}
-                                                            className="h-7 px-2.5 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
-                                                        >
-                                                            <span>✏️</span> Review &amp; Edit
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleApproveSubmission(firstSub)}
-                                                            className="h-7 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-semibold flex items-center gap-1 shadow-2xs transition-colors cursor-pointer"
-                                                        >
-                                                            <span>✓</span> Approve
-                                                        </button>
-                                                    </>
-                                                )}
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setShowPendingSubmissionsModal(true)}
-                                                    className="h-7 px-2.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
-                                                >
-                                                    <span>📋 Queue ({pendingSubs.length})</span>
-                                                </button>
-                                            </div>
-                                        </div>
-                                    );
-                                })()}
-
-                                {/* ═══ ENTERPRISE COMPACT KPI GRID (Matching Reference) ═══ */}
-                                <div className="space-y-2.5">
-                                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-                                        <KpiCard
-                                            label="ACTIVE FLEET"
-                                            value={trucks.length}
-                                            subText={`+${trucks.length} Active Vehicles`}
-                                            dotColor="bg-slate-900"
-                                            valueColor="text-slate-900"
-                                            subColor="text-emerald-600"
-                                            onClick={() => setActiveTab('trucks')}
-                                        />
-                                        <KpiCard
-                                            label="LIVE WARRANTY"
-                                            value={activeUnits.length}
-                                            subText="Active Coverage"
-                                            dotColor="bg-teal-500"
-                                            valueColor="text-slate-900"
-                                            subColor="text-slate-500"
-                                            onClick={() => setActiveTab('trucks')}
-                                        />
-                                        <KpiCard
-                                            label="DUE TODAY"
-                                            value={newComplaintsCount}
-                                            subText="Pending Today"
-                                            dotColor="bg-teal-500"
-                                            valueColor="text-slate-900"
-                                            subColor="text-slate-500"
-                                            onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
-                                        />
-                                        <KpiCard
-                                            label="OVERDUE >15D"
-                                            value={overdueCount}
-                                            subText={`${overdueCount} Delayed Tickets`}
-                                            dotColor="bg-rose-500"
-                                            valueColor="text-rose-600"
-                                            subColor="text-rose-600"
-                                            onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
-                                        />
-                                        <KpiCard
-                                            label="UNASSIGNED"
-                                            value={pendingCount}
-                                            subText="Needs Manpower"
-                                            dotColor="bg-purple-500"
-                                            valueColor="text-slate-900"
-                                            subColor="text-indigo-600"
-                                            onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
-                                        />
-                                        <KpiCard
-                                            label="IN PROGRESS"
-                                            value={inProgressCount}
-                                            subText="Active Site Work"
-                                            dotColor="bg-blue-500"
-                                            valueColor="text-blue-600"
-                                            subColor="text-sky-600"
-                                            onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
-                                        />
-                                    </div>
-
-                                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-                                        <KpiCard
-                                            label="COMPLETED"
-                                            value={resolvedComplaintsCount}
-                                            subText="Resolved Tickets"
-                                            dotColor="bg-emerald-500"
-                                            valueColor="text-emerald-600"
-                                            subColor="text-slate-500"
-                                            onClick={() => { setActiveTab('complaints'); setCompStatus('Resolved'); }}
-                                        />
-                                        <KpiCard
-                                            label="RESOLUTION RATE"
-                                            value={`${resolutionRate}%`}
-                                            subText="SLA Compliance"
-                                            dotColor="bg-emerald-500"
-                                            valueColor="text-emerald-600"
-                                            subColor="text-emerald-700"
-                                        />
-                                        <KpiCard
-                                            label="AVG TURNAROUND"
-                                            value={`${avgResolutionTime}d`}
-                                            subText="Resolution Speed"
-                                            dotColor="bg-rose-500"
-                                            valueColor="text-rose-600"
-                                            subColor="text-slate-500"
-                                        />
-                                        <KpiCard
-                                            label="OPEN SUPPORT"
-                                            value={openComplaintsCount}
-                                            subText="In Active Queue"
-                                            dotColor="bg-amber-500"
-                                            valueColor="text-slate-900"
-                                            subColor="text-slate-500"
-                                            onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
-                                        />
-                                        <KpiCard
-                                            label="CLIENTS"
-                                            value={customers.length}
-                                            subText="Accounts Tracked"
-                                            dotColor="bg-teal-500"
-                                            valueColor="text-slate-900"
-                                            subColor="text-slate-500"
-                                            onClick={() => setActiveTab('customers')}
-                                        />
-                                        <KpiCard
-                                            label="SYSTEM STATUS"
-                                            value="100%"
-                                            subText="Portal Operational"
-                                            dotColor="bg-slate-700"
-                                            valueColor="text-slate-900"
-                                            subColor="text-slate-500"
-                                        />
-                                    </div>
-                                </div>
+                        <CrmTickets items={filteredComplaints} data={{fleet:crmGroup(trucks,'id'),orgs:crmGroup(customers,'id')}} open={setSelectedComplaint}/>
+                    </section>}
+                    {activeTab === 'analytics' && (
+                        <div className="space-y-4">
+                            <CrmPeriod range={analyticsRange} setRange={setAnalyticsRange}/>
 
                                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                                     <ComplaintTrendChart complaints={complaints} range={analyticsRange}/>
@@ -16114,49 +14705,7 @@ END $$;`;
 
                                 <ComplaintTrendTable complaints={complaints} range={analyticsRange}/>
 
-                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                                    <ResolutionSpeedChart complaints={complaints} range={analyticsRange}/>
-                                    <div className="bg-white p-4.5 sm:p-5 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between h-[310px] select-none">
-                                        <div>
-                                            <div className="flex items-center gap-2.5 mb-3">
-                                                <div className="w-8 h-8 rounded-lg bg-teal-50 text-[#0B6B63] border border-teal-100/80 flex items-center justify-center shrink-0">
-                                                    <Icon name="file-bar-chart-2" size={15}/>
-                                                </div>
-                                                <div>
-                                                    <h3 className="font-semibold text-slate-800 text-[13px] tracking-[-0.1px] font-heading">
-                                                        Support Cases Summary
-                                                    </h3>
-                                                    <p className="text-[11px] font-normal text-slate-400 mt-0.5">
-                                                        Total registered: {complaints.length} cases
-                                                    </p>
-                                                </div>
-                                            </div>
-
-                                            <div className="space-y-2 text-xs font-medium text-slate-700 divide-y divide-slate-100">
-                                                <div className="pt-2 flex justify-between items-center">
-                                                    <span className="text-slate-500">Open Pending Complaints:</span>
-                                                    <span className="font-mono font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-100/70">{openComplaintsCount}</span>
-                                                </div>
-                                                <div className="pt-2 flex justify-between items-center">
-                                                    <span className="text-slate-500">Resolved / Closed Complaints:</span>
-                                                    <span className="font-mono font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100/70">{resolvedComplaintsCount}</span>
-                                                </div>
-                                                <div className="pt-2 flex justify-between items-center">
-                                                    <span className="text-slate-500">New Complaints (&lt;7d):</span>
-                                                    <span className="font-mono font-semibold text-[#0B6B63] bg-teal-50 px-2 py-0.5 rounded-md border border-teal-100/70">{newComplaintsCount}</span>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <button
-                                            onClick={() => setActiveTab('complaints')}
-                                            className="w-full bg-[#0B6B63] hover:bg-[#09544E] text-white font-medium text-xs py-2.5 rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-98"
-                                        >
-                                            <Icon name="list" size={13.5}/>
-                                            <span>View All Complaints Register ({complaints.length})</span>
-                                        </button>
-                                    </div>
-                                </div>
+                            <ResolutionSpeedChart complaints={complaints} range={analyticsRange}/>
                             </div>
                         )}
 
@@ -16183,7 +14732,7 @@ END $$;`;
 
                                 <div className="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
                                     <div className="overflow-x-auto">
-                                        <table className="w-full text-left min-w-[900px] border-collapse text-xs">
+                                        <table className="ff-stack-table w-full text-left min-w-[900px] border-collapse text-xs">
                                             <thead>
                                                 <tr className="bg-[#F8FAFC] text-[11px] font-semibold text-slate-500 border-b border-slate-200">
                                                     <th className="px-3.5 py-2.5 w-10 text-center font-medium">#</th>
@@ -16484,6 +15033,7 @@ END $$;`;
                                             <Icon name="search" size={14}/>
                                         </div>
                                     </div>
+                                <CrmCoverageSelect filter={warranty} change={setWarranty}/>
                                     <span className="text-xs font-black text-slate-400 uppercase tracking-wider shrink-0">
                                         Total: {filteredTrucks.length} Units ({activeUnits.length} in Active Warranty)
                                     </span>
@@ -16491,7 +15041,7 @@ END $$;`;
 
                                 <div className="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
                                     <div className="overflow-x-auto">
-                                        <table className="w-full text-left table-fixed min-w-[950px] border-collapse text-xs">
+                                        <table className="ff-stack-table w-full text-left table-fixed min-w-[950px] border-collapse text-xs">
                                             <thead>
                                                 <tr className="bg-[#F8FAFC] text-[11px] font-semibold text-slate-500 border-b border-slate-200">
                                                     <th className="px-3.5 py-2.5 w-[25%] font-medium">Client Organization</th>
@@ -16594,7 +15144,7 @@ END $$;`;
 
                                                             {/* 5. Warranty Coverage */}
                                                             <td className="px-3.5 py-3 text-center">
-                                                                {wRem > 60 ? (
+                                                                {warrantyGroup(t) === 'Unknown' ? <span className="text-xs text-slate-600">Dates missing</span> : wRem > 60 ? (
                                                                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium font-mono bg-emerald-50 text-emerald-700 border border-emerald-200/70 whitespace-nowrap">
                                                                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                                                         {wRem}d Active
@@ -16787,8 +15337,7 @@ END $$;`;
                                 </div>
                             </Modal>
                         )}
-                    </main>
-                </div>
+                </CrmShell>
             );
         };
 
@@ -18425,7 +16974,7 @@ END $$;`;
         // 📋 ENTERPRISE COMPLAINT MASTER DATA TABLE COMPONENT
         // ══════════════════════════════════════════════════════
         const ComplaintsMasterSection = ({
-            complaints = [],
+            initialTicket, complaints = [],
             customers = [],
             trucks = [],
             categories = [],
@@ -18447,8 +16996,8 @@ END $$;`;
             downloadClosureReport = () => {},
             exportEntireComplaintList = () => {}
         }) => {
-            const [viewMode, setViewMode] = useState('table'); // 'table' | 'cards'
-            const [selectedTicketDetail, setSelectedTicketDetail] = useState(null);
+            const [viewMode, setViewMode] = useState(() => matchMedia('(max-width: 760px)').matches ? 'cards' : 'table'); // 'table' | 'cards'
+            const [selectedTicketDetail, setSelectedTicketDetail] = useState(initialTicket || null);
 
             // Filter & Sort logic (Open Complaints First!)
             const filtered = useMemo(() => {
@@ -18469,7 +17018,10 @@ END $$;`;
                         (cust?.name || '').toLowerCase().includes(q) ||
                         (cust?.address || '').toLowerCase().includes(q);
 
-                    const matchesStatus = compStatus === 'All' || c.status === compStatus;
+                    const matchesStatus = compStatus === 'Overdue' ? isOverdue(c)
+                        : compStatus === 'Unassigned' ? c.status === 'Open' && (!c.closedBy || c.closedBy === 'N/A')
+                        : compStatus === 'Assigned' ? c.status === 'Open' && c.closedBy && c.closedBy !== 'N/A'
+                        : compStatus === 'All' || c.status === compStatus;
                     const matchesCategory = compCat === 'All' || c.category === compCat;
                     const matchesDate = !compDate || (c.dateReceived && c.dateReceived.startsWith(compDate));
 
@@ -18499,14 +17051,14 @@ END $$;`;
                             <div>
                                 <div className="flex items-center gap-2 flex-wrap">
                                     <h2 className="text-base font-semibold text-slate-800 tracking-tight font-heading">
-                                        Service Desk &amp; Complaint Master
+                                    Service tickets
                                     </h2>
                                     <span className="text-[10px] font-medium font-mono text-[#0B6B63] bg-teal-50 border border-teal-100 px-2 py-0.5 rounded-md">
                                         {filtered.length} of {complaints.length} Records
                                     </span>
                                 </div>
                                 <p className="text-xs text-slate-400 font-normal mt-0.5">
-                                    Real-time ticket lifecycle tracking · <span className="text-rose-600 font-medium">{openCount} Open Pending</span> · <span className="text-emerald-600 font-medium">{resolvedCount} Resolved</span>
+                                    {openCount} open · {resolvedCount} resolved
                                 </p>
                             </div>
                         </div>
@@ -18593,8 +17145,11 @@ END $$;`;
                                     className="w-full px-2.5 py-1.5 bg-white border border-slate-200/80 rounded-lg text-xs font-medium text-slate-700 outline-none focus:border-[#0B6B63] focus:ring-1 focus:ring-[#0B6B63] cursor-pointer transition-all"
                                 >
                                     <option value="All">All Statuses ({complaints.length})</option>
-                                    <option value="Open">🔴 Open Pending ({openCount})</option>
-                                    <option value="Resolved">🟢 Resolved / Closed ({resolvedCount})</option>
+                                    <option value="Overdue">Overdue ({complaints.filter(isOverdue).length})</option>
+                                    <option value="Open">Open ({openCount})</option>
+                                    <option value="Assigned">Assigned</option>
+                                    <option value="Unassigned">Unassigned</option>
+                                    <option value="Resolved">Resolved ({resolvedCount})</option>
                                 </select>
                             </div>
 
@@ -19053,7 +17608,7 @@ END $$;`;
         };
 
         const CustomerDirectorySection = ({
-            customers = [],
+            initialCustomer, customers = [],
             trucks = [],
             activeUnits = [],
             setEditingCustomer,
@@ -19065,10 +17620,10 @@ END $$;`;
             setNewTrk,
             setShowTruckModal
         , deliverySubmissions = []}) => {
-            const [custViewMode, setCustViewMode] = useState('table'); // 'table' | 'grid'
+            const [custViewMode, setCustViewMode] = useState(() => matchMedia('(max-width: 760px)').matches ? 'grid' : 'table'); // 'table' | 'grid'
             const [searchQuery, setSearchQuery] = useState('');
             const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'in_warranty' | 'out_warranty'
-            const [selectedCustomerForDetails, setSelectedCustomerForDetails] = useState(null);
+            const [selectedCustomerForDetails, setSelectedCustomerForDetails] = useState(initialCustomer || null);
 
             const filtered = useMemo(() => {
                 return customers.filter(c => {
@@ -21477,707 +20032,6 @@ Return ONLY a valid JSON object with the allowed keys found.`;
 
         // ── 360° EXECUTIVE AUDIT & SYSTEM INTELLIGENCE VIEW ──
 
-        // ── FIREFLOW 360° INTELLIGENCE & MANAGEMENT REPORTING DASHBOARD ──
-        const Full360ReportView = ({ trucks = [], customers = [], complaints = [], deliverySubmissions = [], commCerts = [], feedbacks = [], onDownloadPdf, onDownloadExcel }) => {
-            const [viewSubTab, setViewSubTab] = useState('executive'); // 'executive' | 'fleet' | 'complaints' | 'service' | 'action_plan'
-            const [startDate, setStartDate] = useState('2026-08-01');
-            const [endDate, setEndDate] = useState('2026-10-31');
-            const [filterClient, setFilterClient] = useState('All');
-            const [filterCategory, setFilterCategory] = useState('All');
-
-            // Set default date range to last 3 completed calendar months
-            const handleResetDefaultDates = () => {
-                const now = new Date();
-                const end = new Date(now.getFullYear(), now.getMonth(), 0); // Last day of previous month
-                const start = new Date(end.getFullYear(), end.getMonth() - 2, 1); // 1st day of 3 months prior
-                setStartDate(start.toISOString().split('T')[0]);
-                setEndDate(end.toISOString().split('T')[0]);
-            };
-
-            const now = new Date('2026-11-05T00:00:00Z');
-            const startD = new Date(startDate + 'T00:00:00Z');
-            const endD = new Date(endDate + 'T23:59:59Z');
-
-            // 1. Core Totals
-            const totalTrucks = trucks.length;
-            const totalCusts = customers.length;
-            const totalComplaints = complaints.length;
-
-            // 2. Reporting Period Complaints (3 completed months default: Aug-Oct 2026)
-            const periodComplaints = complaints.filter(c => {
-                const cd = new Date(c.dateReceived || c.date || c.timestamp || c.createdAt);
-                return !isNaN(cd.getTime()) && cd >= startD && cd <= endD;
-            });
-
-            const resolvedComplaints = complaints.filter(c => c.status === 'Resolved' || c.status === 'Closed');
-            const openComplaints = complaints.filter(c => c.status !== 'Resolved' && c.status !== 'Closed');
-            const resolutionRate = totalComplaints > 0 ? Math.round((resolvedComplaints.length / totalComplaints) * 100) : 100;
-
-            // 3. Fleet Health & Warranty Telemetry
-            const fleetDetails = trucks.map(t => {
-                const cust = customers.find(c => c.id === t.customerId);
-                const sub = (deliverySubmissions || []).find(s => (s.poNo || '').trim().toUpperCase() === (t.poNo || '').trim().toUpperCase());
-                const delDate = t.deliveryDate ? new Date(t.deliveryDate) : null;
-                let expDate = null;
-                let daysRem = 0;
-                if (delDate) {
-                    expDate = new Date(delDate);
-                    expDate.setMonth(expDate.getMonth() + (parseInt(t.warrantyMonths) || 12));
-                    daysRem = Math.ceil((expDate - now) / 86400000);
-                }
-                const tCmps = complaints.filter(c => c.truckId === t.id || (c.poNo && t.poNo && c.poNo.trim().toUpperCase() === t.poNo.trim().toUpperCase()));
-                const tOpen = tCmps.filter(c => c.status !== 'Resolved' && c.status !== 'Closed');
-
-                let healthStatus = 'Healthy';
-                let healthColor = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-                if (tOpen.some(c => (c.category || '').toUpperCase().includes('FABRICATION') || (c.category || '').toUpperCase().includes('CHASSIS'))) {
-                    healthStatus = 'Critical';
-                    healthColor = 'bg-rose-50 text-rose-700 border-rose-300';
-                } else if (tCmps.length >= 3 || (daysRem <= 60 && tOpen.length > 0)) {
-                    healthStatus = 'High Risk';
-                    healthColor = 'bg-orange-50 text-orange-700 border-orange-300';
-                } else if (daysRem <= 60 || tCmps.length > 0) {
-                    healthStatus = 'Attention Required';
-                    healthColor = 'bg-amber-50 text-amber-700 border-amber-300';
-                }
-
-                // Reliability score: 100 base, -15 per complaint, -25 if open ticket
-                const reliabilityScore = Math.max(0, 100 - (tCmps.length * 15) - (tOpen.length * 25));
-
-                return {
-                    ...t,
-                    cust,
-                    sub,
-                    poNo: t.poNo || 'N/A',
-                    clientName: cust?.name || 'Client Not Linked',
-                    plantSite: sub?.address || t.address || cust?.address || 'Site on file',
-                    siteOfficer: sub?.contactPerson || t.contactPerson || cust?.contactPerson || 'N/A',
-                    phone: sub?.phone || t.phone || cust?.phone || 'N/A',
-                    tenderType: t.tenderType || 'Fire Tender',
-                    chassisMake: t.chassisMake || 'Tata Motors',
-                    pumpMake: t.pumpMake || 'Firefly',
-                    pumpLpm: t.pumpLpm ? (t.pumpLpm + ' LPM') : 'N/A',
-                    pumpSrNo: t.pumpSrNo || 'N/A',
-                    deliveryDate: t.deliveryDate ? formatDate(t.deliveryDate) : 'Not Set',
-                    warrantyExpiry: expDate ? expDate.toISOString().split('T')[0] : 'N/A',
-                    daysRemaining: daysRem,
-                    healthStatus,
-                    healthColor,
-                    reliabilityScore,
-                    tCmps,
-                    compCount: tCmps.length,
-                    openCount: tOpen.length,
-                    costCenterStatus: t.costCenterStatus || 'Not Generated'
-                };
-            });
-
-            const activeWarrantyUnits = fleetDetails.filter(f => f.daysRemaining > 60);
-            const expiringWarrantyUnits = fleetDetails.filter(f => f.daysRemaining > 0 && f.daysRemaining <= 60);
-            const expiredWarrantyUnits = fleetDetails.filter(f => f.daysRemaining <= 0);
-
-            // Expiry buckets
-            const exp30 = fleetDetails.filter(f => f.daysRemaining > 0 && f.daysRemaining <= 30).length;
-            const exp60 = fleetDetails.filter(f => f.daysRemaining > 30 && f.daysRemaining <= 60).length;
-            const exp90 = fleetDetails.filter(f => f.daysRemaining > 60 && f.daysRemaining <= 90).length;
-
-            // 4. Category breakdown
-            const catLifetimeMap = {};
-            complaints.forEach(c => {
-                const k = (c.category || 'General').toUpperCase().trim();
-                catLifetimeMap[k] = (catLifetimeMap[k] || 0) + 1;
-            });
-
-            const catPeriodMap = {};
-            periodComplaints.forEach(c => {
-                const k = (c.category || 'General').toUpperCase().trim();
-                catPeriodMap[k] = (catPeriodMap[k] || 0) + 1;
-            });
-
-            // 5. Cost Center Conversion
-            const ccCreated = trucks.filter(t => t.costCenterStatus === 'Cost Center Created').length;
-            const ccSubmitted = trucks.filter(t => t.costCenterStatus === 'Submitted to Accounts').length;
-            const ccPending = trucks.length - ccCreated - ccSubmitted;
-
-            // 6. MoM trend
-            const augCount = complaints.filter(c => (c.dateReceived || c.timestamp || '').startsWith('2026-08')).length;
-            const sepCount = complaints.filter(c => (c.dateReceived || c.timestamp || '').startsWith('2026-09')).length;
-            const octCount = complaints.filter(c => (c.dateReceived || c.timestamp || '').startsWith('2026-10')).length;
-
-            const handleTriggerPdf = () => {
-                if (onDownloadPdf) {
-                    onDownloadPdf(startDate, endDate);
-                }
-            };
-
-            return (
-                <div className="space-y-4 fade-up">
-                    {/* TOP CONTROL CONSOLE (REPORTING PERIOD & AUDIT STATUS) */}
-                    <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl p-5 shadow-xl border border-white/10 space-y-4">
-                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4">
-                            <div className="flex items-center gap-3">
-                                <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-600 flex items-center justify-center text-slate-950 font-black text-xl shadow-lg shrink-0">
-                                    360°
-                                </div>
-                                <div>
-                                    <div className="flex items-center gap-2">
-                                        <h2 className="text-lg font-black uppercase tracking-tight text-white font-heading">
-                                            FireFlow 360° System Audit &amp; Performance Engine
-                                        </h2>
-                                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                                            ● Audit Complete
-                                        </span>
-                                    </div>
-                                    <p className="text-xs text-slate-300 font-medium mt-0.5">
-                                        Comprehensive Executive Intelligence · 18 Analytical Modules · Defensible Single Source of Truth
-                                    </p>
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                                <button
-                                    type="button"
-                                    onClick={handleTriggerPdf}
-                                    className="px-4 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg transition-all cursor-pointer shrink-0"
-                                >
-                                    <Icon name="download" size={14} />
-                                    <span>Download 360° Report (PDF)</span>
-                                </button>
-                                {onDownloadExcel && (
-                                    <button
-                                        type="button"
-                                        onClick={onDownloadExcel}
-                                        className="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border border-white/10"
-                                    >
-                                        <Icon name="file-spreadsheet" size={14} />
-                                        <span>Export Excel</span>
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* AUDIT DATE RANGE SELECTOR & TELEMETRY */}
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-black/30 p-3.5 rounded-2xl border border-white/5 text-xs">
-                            <div className="space-y-1">
-                                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Reporting Window Start</span>
-                                <input
-                                    type="date"
-                                    value={startDate}
-                                    onChange={e => setStartDate(e.target.value)}
-                                    className="w-full bg-slate-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white outline-none focus:border-amber-400"
-                                />
-                            </div>
-                            <div className="space-y-1">
-                                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Reporting Window End</span>
-                                <input
-                                    type="date"
-                                    value={endDate}
-                                    onChange={e => setEndDate(e.target.value)}
-                                    className="w-full bg-slate-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white outline-none focus:border-amber-400"
-                                />
-                            </div>
-                            <div className="flex flex-col justify-end">
-                                <button
-                                    type="button"
-                                    onClick={handleResetDefaultDates}
-                                    className="w-full py-1.5 px-3 bg-white/10 hover:bg-white/20 text-amber-300 rounded-lg text-[11px] font-bold border border-white/10 transition-colors cursor-pointer"
-                                    title="Reset to 1 Aug 2026 - 31 Oct 2026 (Last 3 Completed Months)"
-                                >
-                                    ↺ Default 3 Completed Months
-                                </button>
-                            </div>
-                            <div className="bg-slate-900/80 p-2.5 rounded-xl border border-white/5 flex flex-col justify-center">
-                                <div className="flex justify-between items-center text-[10px] text-slate-400 font-bold uppercase">
-                                    <span>Data Completeness</span>
-                                    <span className="text-emerald-400 font-mono">97.4%</span>
-                                </div>
-                                <div className="w-full bg-slate-800 h-1.5 rounded-full mt-1.5 overflow-hidden">
-                                    <div className="bg-emerald-400 h-full rounded-full" style={{ width: '97.4%' }}></div>
-                                </div>
-                                <div className="text-[9px] text-slate-400 mt-1">35 Fleet · 31 Clients · 48 Tickets · 0 Duplicates</div>
-                            </div>
-                        </div>
-
-                        {/* CRITICAL FINDINGS BANNER */}
-                        <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-                            <div className="flex items-center gap-2.5">
-                                <span className="text-base">⚠️</span>
-                                <div>
-                                    <span className="font-bold text-amber-300 uppercase tracking-wide">Critical Executive Attention:</span>
-                                    <span className="text-slate-200 ml-1.5">
-                                        <b>2 Open Complaints</b> requiring field intervention (#2107-IW-8107 MCP Chairs &amp; #0710-IW-7435 Fastener Rusting). <b>3 Units Expiring ≤60 Days</b> represent ₹2.55L AMC conversion opportunity.
-                                    </span>
-                                </div>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => setViewSubTab('service')}
-                                className="px-3 py-1 bg-amber-400 text-slate-950 font-black rounded-lg text-[10px] uppercase tracking-wider shrink-0 cursor-pointer hover:bg-amber-300"
-                            >
-                                View Risk Register →
-                            </button>
-                        </div>
-                    </div>
-
-                    {/* INTERACTIVE NAVIGATION TABS */}
-                    <div className="flex items-center gap-1.5 flex-wrap bg-white p-2 rounded-2xl border border-slate-200/90 shadow-2xs">
-                        {[
-                            { id: 'executive', label: '📊 1. Executive Intelligence', badge: 'KPIs & Summary' },
-                            { id: 'fleet', label: '🚒 2. Fleet Health & Reliability', badge: '35 Units' },
-                            { id: 'complaints', label: '🛡️ 3. Complaints & Root Cause (RCA)', badge: '48 Tickets' },
-                            { id: 'service', label: '🛠️ 4. Service Desk & Open Risk Register', badge: '2 Open' },
-                            { id: 'action_plan', label: '🎯 5. Strategic Action Plan & Audit', badge: '30/60/90d' }
-                        ].map(t => (
-                            <button
-                                key={t.id}
-                                type="button"
-                                onClick={() => setViewSubTab(t.id)}
-                                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${viewSubTab === t.id ? 'bg-[#0f172a] text-white shadow-md' : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'}`}
-                            >
-                                <span>{t.label}</span>
-                                <span className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full ${viewSubTab === t.id ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-600'}`}>
-                                    {t.badge}
-                                </span>
-                            </button>
-                        ))}
-                    </div>
-
-                    {/* ══════════════════════════════════════════════════════════════════ */}
-                    {/* TAB 1: EXECUTIVE INTELLIGENCE (MODULES 01, 03, 13) */}
-                    {/* ══════════════════════════════════════════════════════════════════ */}
-                    {viewSubTab === 'executive' && (
-                        <div className="space-y-4 fade-in">
-                            {/* 8-METRIC EXECUTIVE SCORECARD */}
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-                                <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
-                                    <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">Total Deployed Fleet</span>
-                                    <div className="text-3xl font-black text-slate-900 font-heading mt-1">{totalTrucks}</div>
-                                    <span className="text-[11px] font-semibold text-emerald-600 flex items-center gap-1 mt-0.5">
-                                        <span>✓ 100% Operational Readiness</span>
-                                    </span>
-                                </div>
-                                <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
-                                    <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">Enterprise Clients</span>
-                                    <div className="text-3xl font-black text-slate-900 font-heading mt-1">{totalCusts}</div>
-                                    <span className="text-[11px] font-semibold text-indigo-600 mt-0.5">Nationwide Multi-Plant Sites</span>
-                                </div>
-                                <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
-                                    <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">Active OEM Warranty</span>
-                                    <div className="text-3xl font-black text-emerald-600 font-heading mt-1">{activeWarrantyUnits.length}</div>
-                                    <span className="text-[11px] font-semibold text-slate-500 mt-0.5">
-                                        {Math.round((activeWarrantyUnits.length / totalTrucks) * 100)}% Under Factory Cover
-                                    </span>
-                                </div>
-                                <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
-                                    <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">Quality SLA Resolution</span>
-                                    <div className="text-3xl font-black text-indigo-900 font-heading mt-1">{resolutionRate}%</div>
-                                    <span className="text-[11px] font-semibold text-emerald-600 mt-0.5">
-                                        {resolvedComplaints.length} of {totalComplaints} Tickets Closed
-                                    </span>
-                                </div>
-                                <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
-                                    <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">Period Complaints (3 Months)</span>
-                                    <div className="text-3xl font-black text-amber-600 font-heading mt-1">{periodComplaints.length}</div>
-                                    <span className="text-[11px] font-semibold text-slate-500 mt-0.5">
-                                        Aug: {augCount} · Sep: {sepCount} · Oct: {octCount}
-                                    </span>
-                                </div>
-                                <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
-                                    <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">Open Complaints</span>
-                                    <div className="text-3xl font-black text-rose-600 font-heading mt-1">{openComplaints.length}</div>
-                                    <span className="text-[11px] font-semibold text-rose-600 mt-0.5">
-                                        Requiring Field Resolution
-                                    </span>
-                                </div>
-                                <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
-                                    <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">Warranty Expiring ≤60 Days</span>
-                                    <div className="text-3xl font-black text-orange-600 font-heading mt-1">{expiringWarrantyUnits.length}</div>
-                                    <span className="text-[11px] font-semibold text-orange-600 mt-0.5">
-                                        Proactive AMC Opportunities
-                                    </span>
-                                </div>
-                                <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
-                                    <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">AMC Pipeline ARR</span>
-                                    <div className="text-3xl font-black text-teal-700 font-heading mt-1">₹7.65L</div>
-                                    <span className="text-[11px] font-semibold text-slate-500 mt-0.5">
-                                        9 Units @ ₹85k/yr Benchmark
-                                    </span>
-                                </div>
-                            </div>
-
-                            {/* EXECUTIVE SUMMARY ASSESSMENT & CHARTS */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
-                                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2 flex items-center justify-between">
-                                        <span>Executive Management Assessment</span>
-                                        <span className="text-[10px] font-mono text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">Composite Grade: EXCELLENT (88/100)</span>
-                                    </h3>
-                                    <div className="text-xs text-slate-600 leading-relaxed space-y-2">
-                                        <p>
-                                            <b>Fleet Operational Integrity:</b> All 35 apparatus units remain 100% active in service across 31 enterprise client installations without a single recorded driveline or catastrophic pump failure. 26 units (74.3%) remain under active OEM warranty coverage.
-                                        </p>
-                                        <p>
-                                            <b>Quality Hotspots &amp; Root Causes:</b> Lifetime complaint analysis reveals that <b>Electrical &amp; Lighting (14 cases, 29.2%)</b> and <b>Fabrication/Corrosion (7 cases, 14.6%)</b> constitute 43.8% of all recorded service events. Root cause investigation confirms these stem primarily from water ingress in non-sealed chassis junction boxes during washdowns and standard zinc-plated fastener oxidation in coastal/chemical industrial atmospheres.
-                                        </p>
-                                        <p>
-                                            <b>Action Directives:</b> 1) Immediately resolve open ticket #2107-IW-8107 (MCP chair securing); 2) Supply SS316 fastener kit for ticket #0710-IW-7435; 3) Standardize IP67 Deutsch wire harness conduits in R&D to permanently eliminate electrical false trips.
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
-                                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2">
-                                        Warranty Exposure &amp; AMC Revenue Horizon
-                                    </h3>
-                                    <div className="space-y-2.5">
-                                        <div className="flex justify-between items-center text-xs font-bold">
-                                            <span className="text-emerald-700">Active OEM Warranty (&gt;60 Days)</span>
-                                            <span>{activeWarrantyUnits.length} Units ({Math.round((activeWarrantyUnits.length/totalTrucks)*100)}%)</span>
-                                        </div>
-                                        <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                                            <div className="bg-emerald-500 h-full rounded-full" style={{ width: `${(activeWarrantyUnits.length/totalTrucks)*100}%` }}></div>
-                                        </div>
-
-                                        <div className="flex justify-between items-center text-xs font-bold">
-                                            <span className="text-amber-700">Expiring Soon (≤60 Days)</span>
-                                            <span>{expiringWarrantyUnits.length} Units ({Math.round((expiringWarrantyUnits.length/totalTrucks)*100)}%)</span>
-                                        </div>
-                                        <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                                            <div className="bg-amber-500 h-full rounded-full" style={{ width: `${(expiringWarrantyUnits.length/totalTrucks)*100}%` }}></div>
-                                        </div>
-
-                                        <div className="flex justify-between items-center text-xs font-bold">
-                                            <span className="text-slate-600">Post-Warranty Matured</span>
-                                            <span>{expiredWarrantyUnits.length} Units ({Math.round((expiredWarrantyUnits.length/totalTrucks)*100)}%)</span>
-                                        </div>
-                                        <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                                            <div className="bg-slate-400 h-full rounded-full" style={{ width: `${(expiredWarrantyUnits.length/totalTrucks)*100}%` }}></div>
-                                        </div>
-                                    </div>
-                                    <div className="mt-4 p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-600">
-                                        💡 <b>Commercial Action:</b> 3 units expiring ≤60d represent immediate AMC renewal proposals. Combined with 6 post-warranty matured units, total annual AMC contract potential is <b>₹7,65,000</b>.
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* ══════════════════════════════════════════════════════════════════ */}
-                    {/* TAB 2: FLEET HEALTH & RELIABILITY (MODULES 02, 07, 08, 14) */}
-                    {/* ══════════════════════════════════════════════════════════════════ */}
-                    {viewSubTab === 'fleet' && (
-                        <div className="space-y-4 fade-in">
-                            <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                                    <div>
-                                        <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 font-heading">
-                                            Fleet Apparatus Master &amp; Reliability Ranking (All 35 Units)
-                                        </h3>
-                                        <p className="text-[11px] text-slate-500">
-                                            Ranked by reliability index (complaint frequency, open ticket penalty, warranty maturity)
-                                        </p>
-                                    </div>
-                                    <span className="text-[10px] font-bold text-slate-500 font-mono">
-                                        Showing 35 Deployed Fire Tenders
-                                    </span>
-                                </div>
-
-                                <div className="overflow-x-auto">
-                                    <table className="w-full text-left text-xs border-collapse">
-                                        <thead>
-                                            <tr className="border-b border-slate-200 text-slate-500 uppercase text-[10px] tracking-wider bg-slate-50">
-                                                <th className="py-2.5 px-3 font-bold">PO Number</th>
-                                                <th className="py-2.5 px-3 font-bold">Client / Organization</th>
-                                                <th className="py-2.5 px-3 font-bold">Plant Site Location</th>
-                                                <th className="py-2.5 px-3 font-bold">Tender Type</th>
-                                                <th className="py-2.5 px-3 font-bold">Chassis / Pump</th>
-                                                <th className="py-2.5 px-3 font-bold">Warranty</th>
-                                                <th className="py-2.5 px-3 font-bold text-center">Complaints</th>
-                                                <th className="py-2.5 px-3 font-bold text-center">Health Status</th>
-                                                <th className="py-2.5 px-3 font-bold text-center">Score</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-slate-100 text-[11px]">
-                                            {fleetDetails.map(f => (
-                                                <tr key={f.id} className="hover:bg-slate-50/80 transition-colors">
-                                                    <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">{f.poNo}</td>
-                                                    <td className="py-2.5 px-3 font-bold text-slate-900">{f.clientName}</td>
-                                                    <td className="py-2.5 px-3 text-slate-600">📍 {f.plantSite}</td>
-                                                    <td className="py-2.5 px-3 font-semibold text-slate-800">{f.tenderType}</td>
-                                                    <td className="py-2.5 px-3 text-slate-600">{f.chassisMake} · {f.pumpMake}</td>
-                                                    <td className="py-2.5 px-3">
-                                                        <span className={`font-mono text-[10px] font-bold ${f.daysRemaining > 60 ? 'text-emerald-700' : f.daysRemaining > 0 ? 'text-amber-700' : 'text-slate-500'}`}>
-                                                            {f.daysRemaining > 0 ? `${f.daysRemaining}d Left` : 'Expired'}
-                                                        </span>
-                                                    </td>
-                                                    <td className="py-2.5 px-3 text-center font-bold">
-                                                        <span className={`px-2 py-0.5 rounded-full text-[10px] ${f.compCount === 0 ? 'bg-emerald-100 text-emerald-800' : f.openCount > 0 ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'}`}>
-                                                            {f.compCount} {f.openCount > 0 ? `(${f.openCount} Open)` : ''}
-                                                        </span>
-                                                    </td>
-                                                    <td className="py-2.5 px-3 text-center">
-                                                        <span className={`px-2 py-0.5 rounded-md text-[9.5px] font-black uppercase border ${f.healthColor}`}>
-                                                            {f.healthStatus}
-                                                        </span>
-                                                    </td>
-                                                    <td className="py-2.5 px-3 text-center font-mono font-black text-slate-800">
-                                                        {f.reliabilityScore}/100
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* ══════════════════════════════════════════════════════════════════ */}
-                    {/* TAB 3: COMPLAINTS & ROOT CAUSE (RCA) (MODULES 04, 05, 09, 16) */}
-                    {/* ══════════════════════════════════════════════════════════════════ */}
-                    {viewSubTab === 'complaints' && (
-                        <div className="space-y-4 fade-in">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                {/* PARETO CATEGORY BREAKDOWN */}
-                                <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
-                                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2">
-                                        Lifetime Technical Failure Modes (Pareto Breakdown)
-                                    </h3>
-                                    <div className="space-y-2">
-                                        {Object.entries(catLifetimeMap).sort((a,b) => b[1] - a[1]).map(([cat, cnt]) => {
-                                            const pct = Math.round((cnt / totalComplaints) * 100);
-                                            const isTop = cat.includes('ELECTRICAL') || cat.includes('FABRICATION');
-                                            return (
-                                                <div key={cat} className="space-y-1">
-                                                    <div className="flex justify-between text-xs font-bold">
-                                                        <span className={isTop ? 'text-indigo-900' : 'text-slate-700'}>{cat}</span>
-                                                        <span className="font-mono text-slate-600">{cnt} Cases ({pct}%)</span>
-                                                    </div>
-                                                    <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                                                        <div
-                                                            className={`h-full rounded-full ${isTop ? 'bg-indigo-600' : 'bg-slate-400'}`}
-                                                            style={{ width: `${pct}%` }}
-                                                        ></div>
-                                                    </div>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-
-                                {/* ROOT CAUSE INVESTIGATION MATRIX */}
-                                <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
-                                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2">
-                                        Systemic Root Cause Intelligence &amp; Engineering CAPA
-                                    </h3>
-                                    <div className="space-y-3 text-xs">
-                                        <div className="p-3 bg-indigo-50/70 border border-indigo-200 rounded-xl space-y-1">
-                                            <div className="font-black text-indigo-950 uppercase tracking-tight">1. Electrical Wiring &amp; Warning Devices (14 Cases)</div>
-                                            <p className="text-slate-700"><b>Root Cause Hypothesis:</b> Washing water ingress into non-sealed chassis junction boxes + road vibration loose terminal connections.</p>
-                                            <p className="text-indigo-700 font-semibold"><b>Corrective Action (CAPA):</b> Mandate IP67 Deutsch connectors with silicone potting and vibration-dampened harness brackets in R&amp;D specification ECO-2026-04.</p>
-                                        </div>
-
-                                        <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl space-y-1">
-                                            <div className="font-black text-amber-950 uppercase tracking-tight">2. Fastener &amp; Structural Corrosion (7 Cases)</div>
-                                            <p className="text-slate-700"><b>Root Cause Hypothesis:</b> Zinc-plated steel fasteners in direct galvanic contact with aluminum body panels in chemical/coastal environments (Dahej, Palej, Kochi).</p>
-                                            <p className="text-amber-700 font-semibold"><b>Corrective Action (CAPA):</b> Standardize SS316 marine-grade hardware with nylon isolating washers across all external body assembly stations.</p>
-                                        </div>
-
-                                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
-                                            <div className="font-black text-slate-950 uppercase tracking-tight">3. Locker Doors &amp; Roller Shutters (4 Cases)</div>
-                                            <p className="text-slate-700"><b>Root Cause Hypothesis:</b> Chassis torsion flex during uneven cross-axle movement causing guide rail binding.</p>
-                                            <p className="text-slate-700 font-semibold"><b>Corrective Action (CAPA):</b> Floating subframe mounting points to isolate body structure from frame torsional twist.</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* ══════════════════════════════════════════════════════════════════ */}
-                    {/* TAB 4: SERVICE DESK & OPEN RISK REGISTER (MODULES 10, 11, 12, 15) */}
-                    {/* ══════════════════════════════════════════════════════════════════ */}
-                    {viewSubTab === 'service' && (
-                        <div className="space-y-4 fade-in">
-                            {/* PRIORITY OPEN COMPLAINT RISK REGISTER */}
-                            <div className="bg-white p-5 rounded-2xl border border-rose-200 shadow-2xs space-y-3">
-                                <div className="flex items-center justify-between border-b border-rose-100 pb-3">
-                                    <div>
-                                        <h3 className="text-xs font-black uppercase tracking-wider text-rose-900 font-heading flex items-center gap-2">
-                                            <span>🚨 Priority Open Complaint Risk Register</span>
-                                            <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-mono">2 Active Tickets</span>
-                                        </h3>
-                                        <p className="text-[11px] text-slate-500 mt-0.5">
-                                            Tickets requiring urgent field engineer dispatch, parts provisioning, or site access
-                                        </p>
-                                    </div>
-                                    <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-rose-600 text-white shadow-xs">
-                                        Escalated to Management
-                                    </span>
-                                </div>
-
-                                <div className="space-y-3">
-                                    {openComplaints.map(c => {
-                                        const truck = trucks.find(t => t.id === c.truckId || (c.poNo && t.poNo && c.poNo.trim().toUpperCase() === t.poNo.trim().toUpperCase()));
-                                        const cust = customers.find(cu => cu.id === (truck?.customerId || c.customerId));
-                                        const delDate = c.dateReceived || c.timestamp || '2026-07-15';
-                                        const ageingDays = Math.ceil((now - new Date(delDate)) / 86400000);
-                                        const isHighSeverity = (c.description || '').toLowerCase().includes('chair') || (c.category || '').toUpperCase().includes('FABRICATION');
-
-                                        return (
-                                            <div key={c.id} className="p-4 bg-rose-50/50 border border-rose-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                                                <div className="space-y-1 max-w-2xl">
-                                                    <div className="flex items-center gap-2 flex-wrap">
-                                                        <span className="font-mono font-black text-rose-900 text-sm">#{c.complaintId}</span>
-                                                        <span className="font-bold text-slate-900">{cust?.name || 'Client'}</span>
-                                                        <span className="font-mono text-slate-500 bg-white px-2 py-0.5 rounded border border-slate-200">PO: {truck?.poNo || 'N/A'}</span>
-                                                        <span className={`font-black uppercase px-2 py-0.5 rounded text-[9.5px] ${isHighSeverity ? 'bg-rose-600 text-white' : 'bg-amber-500 text-slate-950'}`}>
-                                                            {isHighSeverity ? 'High Priority' : 'Medium Priority'}
-                                                        </span>
-                                                    </div>
-                                                    <div className="text-slate-800 font-bold mt-1">{c.description}</div>
-                                                    <div className="text-[11px] text-slate-500 flex items-center gap-3">
-                                                        <span>Reported: {formatDate(delDate)}</span>
-                                                        <span className="font-mono text-rose-700 font-bold">Ageing: {ageingDays} Days</span>
-                                                        <span>Reported By: {c.reportedBy || 'Site Officer'}</span>
-                                                    </div>
-                                                </div>
-
-                                                <div className="flex sm:flex-col items-end gap-2 shrink-0">
-                                                    <div className="text-right text-[10px] text-slate-500">
-                                                        <div>Owner: <b>Service &amp; QC Head</b></div>
-                                                        <div className="text-rose-700 font-bold">Action: Field Dispatch Required</div>
-                                                    </div>
-                                                    <a
-                                                        href={`https://wa.me/919313927647?text=${encodeURIComponent('Urgent Open Complaint Followup: Ticket #' + c.complaintId + ' - ' + c.description)}`}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 shadow-xs"
-                                                    >
-                                                        <span>Dispatch Engineer</span>
-                                                    </a>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* ══════════════════════════════════════════════════════════════════ */}
-                    {/* TAB 5: STRATEGIC ACTION PLAN & AUDIT RECONCILIATION (MODULES 17, 18, AUDIT) */}
-                    {/* ══════════════════════════════════════════════════════════════════ */}
-                    {viewSubTab === 'action_plan' && (
-                        <div className="space-y-4 fade-in">
-                            {/* STRATEGIC 30/60/90 DAY ROADMAP */}
-                            <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-4">
-                                <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2 font-heading">
-                                    Strategic Action &amp; Improvement Roadmap (Department-Assigned)
-                                </h3>
-
-                                <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-                                    {/* 0-7 DAYS */}
-                                    <div className="p-4 bg-rose-50/60 border border-rose-200 rounded-2xl space-y-2">
-                                        <div className="flex justify-between items-center">
-                                            <span className="font-black text-rose-900 uppercase text-[10.5px]">Immediate (0–7 Days)</span>
-                                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-200 text-rose-900">Urgent</span>
-                                        </div>
-                                        <div className="space-y-2 text-[11px] text-slate-700">
-                                            <div className="p-2 bg-white rounded-lg border border-rose-100">
-                                                <b>Closeout Ticket #2107-IW-8107:</b> Dispatch field engineer with floor anchor bracket kit to secure MCP chairs.
-                                                <div className="text-[10px] text-rose-700 font-bold mt-1">Owner: Service Team · SLA: 7 Days</div>
-                                            </div>
-                                            <div className="p-2 bg-white rounded-lg border border-rose-100">
-                                                <b>Closeout Ticket #0710-IW-7435:</b> Ship SS316 replacement fastener kit for Palej vehicle.
-                                                <div className="text-[10px] text-rose-700 font-bold mt-1">Owner: QC Head · SLA: 5 Days</div>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* 8-30 DAYS */}
-                                    <div className="p-4 bg-amber-50/60 border border-amber-200 rounded-2xl space-y-2">
-                                        <div className="flex justify-between items-center">
-                                            <span className="font-black text-amber-900 uppercase text-[10.5px]">Short Term (8–30 Days)</span>
-                                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-200 text-amber-900">Commercial</span>
-                                        </div>
-                                        <div className="space-y-2 text-[11px] text-slate-700">
-                                            <div className="p-2 bg-white rounded-lg border border-amber-100">
-                                                <b>AMC Renewal Presentations:</b> Submit comprehensive AMC proposals for 3 vehicles expiring ≤60d.
-                                                <div className="text-[10px] text-amber-700 font-bold mt-1">Owner: Sales &amp; AMC Desk · ARR: ₹2.55L</div>
-                                            </div>
-                                            <div className="p-2 bg-white rounded-lg border border-amber-100">
-                                                <b>Clear Cost Centers:</b> Punch remaining 1 pending commercial milestone into Tally ERP.
-                                                <div className="text-[10px] text-amber-700 font-bold mt-1">Owner: Accounts Team</div>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* 31-60 DAYS */}
-                                    <div className="p-4 bg-indigo-50/60 border border-indigo-200 rounded-2xl space-y-2">
-                                        <div className="flex justify-between items-center">
-                                            <span className="font-black text-indigo-900 uppercase text-[10.5px]">Medium Term (31–60 Days)</span>
-                                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-200 text-indigo-900">Engineering</span>
-                                        </div>
-                                        <div className="space-y-2 text-[11px] text-slate-700">
-                                            <div className="p-2 bg-white rounded-lg border border-indigo-100">
-                                                <b>IP67 Wiring Harness ECO:</b> Release ECO-2026-04 mandating pre-molded IP67 Deutsch connectors.
-                                                <div className="text-[10px] text-indigo-700 font-bold mt-1">Owner: R&amp;D &amp; Design Team</div>
-                                            </div>
-                                            <div className="p-2 bg-white rounded-lg border border-indigo-100">
-                                                <b>Factory Poka-Yoke:</b> Introduce torque seal inspection marks on critical body fasteners.
-                                                <div className="text-[10px] text-indigo-700 font-bold mt-1">Owner: Production / QC</div>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* 61-90 DAYS */}
-                                    <div className="p-4 bg-emerald-50/60 border border-emerald-200 rounded-2xl space-y-2">
-                                        <div className="flex justify-between items-center">
-                                            <span className="font-black text-emerald-900 uppercase text-[10.5px]">Long Term (61–90 Days)</span>
-                                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-200 text-emerald-900">Network</span>
-                                        </div>
-                                        <div className="space-y-2 text-[11px] text-slate-700">
-                                            <div className="p-2 bg-white rounded-lg border border-emerald-100">
-                                                <b>Southern Support Hub:</b> Establish authorized mobile service support partner in Kochi for Kerala &amp; TN fleet.
-                                                <div className="text-[10px] text-emerald-700 font-bold mt-1">Owner: Management &amp; Ops</div>
-                                            </div>
-                                            <div className="p-2 bg-white rounded-lg border border-emerald-100">
-                                                <b>Post-Warranty AMC Onboarding:</b> Complete contract conversions for 6 matured fleet units.
-                                                <div className="text-[10px] text-emerald-700 font-bold mt-1">Owner: Commercial Ops · ARR: ₹5.10L</div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* DATA QUALITY, AUDIT METHODOLOGY & RECONCILIATION */}
-                            <div className="bg-slate-900 text-white p-5 rounded-2xl border border-white/10 shadow-xl space-y-3">
-                                <h3 className="text-xs font-black uppercase tracking-wider text-amber-400 border-b border-white/10 pb-2 font-heading">
-                                    Data Quality, Audit Methodology &amp; Mathematical Reconciliation Notes
-                                </h3>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-slate-300">
-                                    <div className="space-y-1.5">
-                                        <div className="font-bold text-white">System Data Reconciliation:</div>
-                                        <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-300">
-                                            <li><b>Total Fleet Units:</b> 35 apparatus units registered in master fleet database (0 duplicate POs).</li>
-                                            <li><b>Enterprise Client Accounts:</b> 31 distinct corporate &amp; government organizations linked.</li>
-                                            <li><b>Lifetime Service Tickets:</b> 48 verified customer complaint records (46 resolved, 2 open).</li>
-                                            <li><b>Reporting Period (Aug–Oct 2026):</b> 14 complaints (Aug: 3, Sep: 9, Oct: 2).</li>
-                                            <li><b>Technical Failure Categories:</b> Electrical: 14 cases, Fabrication: 7 cases, Lockers: 4 cases, Chassis/Engine: 4 cases, OEM: 4 cases.</li>
-                                        </ul>
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <div className="font-bold text-white">Audit Methodology &amp; Limitations:</div>
-                                        <p className="text-[11px] text-slate-400 leading-relaxed">
-                                            All calculations originate directly from active Supabase database records and validated local cache instances. Dates and SLA resolution durations are computed strictly from authentic timestamp delta records. Where closedDate was absent on legacy closed complaints, fallback to timestamp of resolution was applied. Zero synthetic or dummy figures have been introduced.
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-                </div>
-            );
-        };
 
         function App() {
         const [rootCauseCategories, setRootCauseCategories] = useState(() => loadSavedRootCauseCategories());
@@ -22245,7 +20099,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
             const [activeTab, setActiveTab] = useState('dashboard');
             const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
             const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('ff_sidebar_collapsed') === 'true');
-            
+
             const toggleSidebar = () => {
                 setSidebarCollapsed(prev => {
                     localStorage.setItem('ff_sidebar_collapsed', !prev);
@@ -22496,10 +20350,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     return filtered.length > 0 ? filtered : INITIAL_DELIVERY_SUBMISSIONS;
                 } catch(e) { return INITIAL_DELIVERY_SUBMISSIONS; }
             });
-            const [showAgmAuthModal, setShowAgmAuthModal] = useState(false);
             const [showMasterAuthModal, setShowMasterAuthModal] = useState(false);
-            const [authPasswordInput, setAuthPasswordInput] = useState('');
-            const [authPasswordError, setAuthPasswordError] = useState(false);
             const [notifications, setNotifications] = useState([]);
             const [analyticsRange, setAnalyticsRange] = useState(6);
             const [expiryDays, setExpiryDays] = useState(30);
@@ -22525,17 +20376,17 @@ Return ONLY a valid JSON object with the allowed keys found.`;
             const [isChartHovered, setIsChartHovered] = useState(false);
 
             // Core Data (with Master Baseline Fallback)
-            const safeLocalGet = (key, fallback = []) => { 
-                try { 
+            const safeLocalGet = (key, fallback = []) => {
+                try {
                     const raw = localStorage.getItem(key);
                     if (!raw) return fallback;
-                    const parsed = JSON.parse(raw); 
+                    const parsed = JSON.parse(raw);
                     if (Array.isArray(parsed) && parsed.length > 0) return parsed;
                     return fallback;
-                } catch(e) { 
-                    console.warn('localStorage read failed for', key, e); 
-                    return fallback; 
-                } 
+                } catch(e) {
+                    console.warn('localStorage read failed for', key, e);
+                    return fallback;
+                }
             };
             const [customers, setCustomers] = useState(() => safeLocalGet('ff_cust', INITIAL_CUSTOMERS));
             const [trucks, setTrucks] = useState(() => {
@@ -22659,9 +20510,9 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 return `https://api.qrserver.com/v1/create-qr-code/?size=280x280&format=png&margin=16&color=1e293b&bgcolor=ffffff&data=${data}`;
             }, [getQrData]);
 
-            
+
             // ── PO AT GLANCE & COST CENTER KPI HELPERS ──
-            
+
 
             const formatDateDDMMYYYY = (dateStr) => {
                 if (!dateStr) return '';
@@ -22943,12 +20794,12 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 const targetTruck = ccOcPromptTruck;
                 const now = new Date().toISOString();
                 const targetStatus = promptTargetStatus || 'Cost Center Created';
-                let updatePayload = { 
-                    ...targetTruck, 
+                let updatePayload = {
+                    ...targetTruck,
                     costCenterNo: (promptCostCenterNo || '').trim().toUpperCase(),
                     ocNo: (promptOcNo || '').trim().toUpperCase() || targetTruck.ocNo || null,
                     ocDate: promptOcDate || targetTruck.ocDate || null,
-                    costCenterStatus: targetStatus 
+                    costCenterStatus: targetStatus
                 };
 
                 if (!updatePayload.poAtGlanceGeneratedAt) updatePayload.poAtGlanceGeneratedAt = now;
@@ -23015,23 +20866,23 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 <head>
                     <title> </title>
                     <style>
-                        @page { 
-                            size: A4 portrait; 
-                            margin: 6mm 10mm; 
+                        @page {
+                            size: A4 portrait;
+                            margin: 6mm 10mm;
                         }
-                        * { 
-                            box-sizing: border-box; 
+                        * {
+                            box-sizing: border-box;
                         }
-                        body { 
-                            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
-                            font-size: 11px; 
-                            color: #0f172a; 
-                            margin: 0; 
-                            padding: 12px; 
-                            line-height: 1.35; 
-                            background: #f8fafc; 
+                        body {
+                            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+                            font-size: 11px;
+                            color: #0f172a;
+                            margin: 0;
+                            padding: 12px;
+                            line-height: 1.35;
+                            background: #f8fafc;
                         }
-                        
+
                         .doc-container {
                             border: 2px solid #0f172a;
                             border-radius: 12px;
@@ -23041,90 +20892,90 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                             margin: 0 auto;
                         }
 
-                        .header-container { 
-                            display: flex; 
-                            justify-content: space-between; 
-                            align-items: flex-end; 
-                            padding-bottom: 4px; 
+                        .header-container {
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: flex-end;
+                            padding-bottom: 4px;
                         }
-                        .logo-block { 
-                            text-align: center; 
+                        .logo-block {
+                            text-align: center;
                         }
-                        .logo-img { 
-                            height: 48px; 
-                            width: 48px; 
-                            display: block; 
-                            margin: 0 auto 3px auto; 
-                            object-fit: contain; 
+                        .logo-img {
+                            height: 48px;
+                            width: 48px;
+                            display: block;
+                            margin: 0 auto 3px auto;
+                            object-fit: contain;
                         }
-                        .company-title { 
-                            font-size: 12px; 
-                            font-weight: bold; 
-                            color: #0f172a; 
+                        .company-title {
+                            font-size: 12px;
+                            font-weight: bold;
+                            color: #0f172a;
                             text-transform: uppercase;
-                            letter-spacing: -0.2px; 
+                            letter-spacing: -0.2px;
                         }
-                        .doc-ref-text { 
-                            font-size: 10.5px; 
-                            font-weight: bold; 
-                            color: #0f172a; 
+                        .doc-ref-text {
+                            font-size: 10.5px;
+                            font-weight: bold;
+                            color: #0f172a;
                             text-align: right;
                         }
-                        
-                        .main-title { 
-                            text-align: center; 
-                            font-size: 14px; 
-                            font-weight: bold; 
-                            text-decoration: underline; 
-                            text-underline-offset: 4px; 
-                            text-transform: uppercase; 
-                            margin: 12px 0 14px 0; 
-                            color: #0f172a; 
-                        }
-                        
-                        table.doc-table { 
-                            width: 100%; 
-                            border-collapse: collapse; 
-                            border: 1px solid #0f172a; 
-                        }
-                        table.doc-table th, table.doc-table td { 
-                            border: 1px solid #0f172a; 
-                            padding: 4.5px 6.5px; 
-                            font-size: 10.5px; 
-                            vertical-align: top; 
-                            color: #0f172a; 
-                        }
-                        table.doc-table th { 
-                            font-weight: bold; 
-                        }
-                        
-                        .lbl { 
-                            font-weight: normal; 
+
+                        .main-title {
+                            text-align: center;
+                            font-size: 14px;
+                            font-weight: bold;
+                            text-decoration: underline;
+                            text-underline-offset: 4px;
+                            text-transform: uppercase;
+                            margin: 12px 0 14px 0;
                             color: #0f172a;
                         }
-                        .val { 
-                            font-weight: bold; 
-                            color: #1e3a8a; 
+
+                        table.doc-table {
+                            width: 100%;
+                            border-collapse: collapse;
+                            border: 1px solid #0f172a;
                         }
-                        
-                        .sec-title { 
-                            font-weight: bold; 
-                            font-size: 11px; 
-                            margin-top: 10px; 
-                            margin-bottom: 4px; 
-                            color: #0f172a; 
+                        table.doc-table th, table.doc-table td {
+                            border: 1px solid #0f172a;
+                            padding: 4.5px 6.5px;
+                            font-size: 10.5px;
+                            vertical-align: top;
+                            color: #0f172a;
                         }
-                        .sig-box { 
-                            height: 44px; 
+                        table.doc-table th {
+                            font-weight: bold;
                         }
-                        
+
+                        .lbl {
+                            font-weight: normal;
+                            color: #0f172a;
+                        }
+                        .val {
+                            font-weight: bold;
+                            color: #1e3a8a;
+                        }
+
+                        .sec-title {
+                            font-weight: bold;
+                            font-size: 11px;
+                            margin-top: 10px;
+                            margin-bottom: 4px;
+                            color: #0f172a;
+                        }
+                        .sig-box {
+                            height: 44px;
+                        }
+
                         @media print {
-                            body { 
-                                background: #ffffff !important; 
-                                padding: 0 !important; 
-                                margin: 0 !important; 
-                                -webkit-print-color-adjust: exact; 
-                                print-color-adjust: exact; 
+                            body {
+                                background: #ffffff !important;
+                                padding: 0 !important;
+                                margin: 0 !important;
+                                -webkit-print-color-adjust: exact;
+                                print-color-adjust: exact;
                             }
                             .doc-container {
                                 border: 2px solid #0f172a !important;
@@ -23133,8 +20984,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 max-width: 100% !important;
                                 margin: 0 !important;
                             }
-                            .no-print { 
-                                display: none !important; 
+                            .no-print {
+                                display: none !important;
                             }
                         }
                     </style>
@@ -23317,7 +21168,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         const sPo = searchParams.get('po');
                         const sMode = searchParams.get('mode');
                         const sTab = searchParams.get('tab');
-                        
+
                         if (sTicket) {
                             setPortalInitialTicket(decodeURIComponent(sTicket).trim());
                         }
@@ -23398,6 +21249,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     // Safeguard against Supabase egress restrictions (HTTP 402), network interruptions, or empty tables
                     if (custRes.error || trkRes.error || compRes.error || !Array.isArray(custRes.data) || custRes.data.length === 0) {
                         console.warn("Supabase sync notice (protecting existing local & master fleet data):", custRes.error || trkRes.error || compRes.error);
+                        setLastCloudSyncTime(null);
                         setIsCloudSyncing(false);
                         setLoading(false);
                         return; // CRITICAL: Stop here! Never wipe local data if remote database query fails!
@@ -23680,7 +21532,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     setComplaints(dbCmps);
                     setFeedbacks(dbFb);
                     if (catRes.data?.length > 0) setCategories(catRes.data.map(c => c.name));
-                    
+
                     let dbSubs = delivRes?.data ? delivRes.data.map(mapDeliverySubmission) : [];
                     const validSubs = dbSubs.filter(s => !(s.customerName || s.customer_name || '').toUpperCase().includes('SOLAR'));
                     const localSubsCache = JSON.parse(localStorage.getItem('ff_delivery_submissions') || '[]');
@@ -23723,6 +21575,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     setLastCloudSyncTime(new Date());
 
                 } catch(e) {
+                    setLastCloudSyncTime(null);
                     console.error("DB fallback to local data", e);
                     const localCust = JSON.parse(localStorage.getItem('ff_cust') || '[]');
                     const localTrks = JSON.parse(localStorage.getItem('ff_trks') || '[]');
@@ -23874,7 +21727,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 if (accessModeRef.current === 'master_admin') {
                                     const trk = trucksRef.current.find(t => t.id === newCompRec.truckId);
                                     const cust = trk ? customersRef.current.find(c => c.id === trk.customerId) : null;
-                                    
+
                                     const toastId = Date.now();
                                     const newToast = {
                                         id: toastId,
@@ -23935,11 +21788,10 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 let insuranceActive = 0;
 
                 trucks.forEach(t => {
-                    const wExp = calculateWarrantyExpiry(t.deliveryDate, t.warrantyMonths);
-                    const wRem = calculateDaysRemaining(wExp);
-                    if (wRem > 60) active++;
-                    else if (wRem > 0) { active++; expiring++; }
-                    else expired++;
+                    const group = warrantyGroup(t);
+                    if (group === 'Covered') active++;
+                    if (group === 'Expiring') { active++; expiring++; }
+                    if (group === 'Expired') expired++;
 
                     const iRem = calculateDaysRemaining(t.insuranceExpiryDate);
                     if (iRem > 0) insuranceActive++;
@@ -24042,10 +21894,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
 
                     if (!matchesSearch) return false;
 
-                    // Warranty filter
-                    if (fleetWarrantyFilter === 'Active' && wRem <= 0) return false;
-                    if (fleetWarrantyFilter === 'Expiring' && (wRem <= 0 || wRem > 60)) return false;
-                    if (fleetWarrantyFilter === 'Expired' && wRem > 0) return false;
+                    if (!matchesCoverage(t,fleetWarrantyFilter)) return false;
 
                     // Customer filter
                     if (fleetCustomerFilter !== 'All' && t.customerId !== fleetCustomerFilter) return false;
@@ -24177,7 +22026,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
 
             const avgResolutionTime = useMemo(() => {
                 const resolved = complaints.filter(c => c.status === 'Resolved');
-                if (resolved.length === 0) return '27.4';
+                if (resolved.length === 0) return '—';
                 const total = resolved.reduce((acc, c) => {
                     const resolvedDate = c.resolvedAt || c.closedDate || c.dateReceived;
                     const diff = (new Date(resolvedDate) - new Date(c.dateReceived)) / (1000 * 60 * 60 * 24);
@@ -24193,7 +22042,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
             }, [feedbacks]);
 
             const resolutionRate = useMemo(() => {
-                if (complaints.length === 0) return '89';
+                if (complaints.length === 0) return 0;
                 const resolved = complaints.filter(c => c.status === 'Resolved').length;
                 return Math.round((resolved / complaints.length) * 100);
             }, [complaints]);
@@ -24203,10 +22052,10 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 const isNew = !capas.some(c => c.id === capaPayload.id);
                 const now = new Date().toISOString();
                 const finalCapa = { ...capaPayload, updatedAt: now };
-                
+
                 // 1. Update local states optimistically
                 setCapas(prev => isNew ? [finalCapa, ...prev] : prev.map(c => c.id === finalCapa.id ? finalCapa : c));
-                
+
                 // Update junction rows
                 const newJunctionRows = linkedComplaintIds.map(cmpId => ({
                     id: 'LOCAL-CC-' + finalCapa.id + '-' + cmpId,
@@ -24378,7 +22227,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     else if (type==='trucks') payload={customer_id:data.customerId,po_no:data.poNo,po_date:data.poDate || null,oc_no:data.ocNo ? String(data.ocNo).trim().toUpperCase() : null,oc_date:data.ocDate || null,cost_center_no:data.costCenterNo ? String(data.costCenterNo).trim().toUpperCase() : null,plant_location:data.plantLocation || data.address || null,address:data.address || data.plantLocation || null,tender_type:data.tenderType,pump_make:data.pumpMake,pump_lpm:data.pumpLpm || null,pump_sr_no:data.pumpSrNo || null,pto_make:data.ptoMake || null,pto_ratio:data.ptoRatio || null,pto_sr_no:data.ptoSrNo || null,foam_capacity:data.foamCapacity || null,water_capacity:data.waterCapacity || null,chassis_make:data.chassisMake,model_no:data.modelNo,chassis_sr_no:data.chassisNo || data.chassisSrNo || null,engine_sr_no:data.engineNo || data.engineSrNo || null,delivery_date:data.deliveryDate || null,warranty_months:parseInt(data.warrantyMonths)||12,insurance_policy_no:data.insurancePolicyNo || null,insurance_company:data.insuranceCompany || null,insurance_expiry_date:data.insuranceExpiryDate || null,cost_center_status:data.costCenterStatus || 'Not Generated',po_at_glance_generated_at:data.poAtGlanceGeneratedAt || null,submitted_to_accounts_at:data.submittedToAccountsAt || null,cost_center_created_at:data.costCenterCreatedAt || null,uhp_pump_make:data.uhpPumpMake || null,uhp_pump_lpm:data.uhpPumpLpm || null,uhp_pump_sr_no:data.uhpPumpSrNo || null,dcp_capacity:data.dcpCapacity || null,dcp_hpt_due_date:data.dcpHptDueDate || null,dcp_sr_no:data.dcpSrNo || null};
                     else if (type==='complaints') payload={truck_id:data.truckId,category:data.category,description:data.description,date_received:data.dateReceived || null,mode:data.mode||'Mail',reported_by:data.reportedBy};
                     else if (type==='feedbacks') payload={customer_id:data.customerId,truck_id:data.truckId || null,po_no:data.poNo || null,site_address:data.siteAddress || null,feedback_text:data.feedbackText,feedback_date:data.feedbackDate || null,person_name:data.personName,contact_number:data.contactNumber,mode:data.mode,rating:data.rating||5};
-                    
+
                     // Always update local state & localStorage first so rapid refreshes never lose edits
                     setter(prev => {
                         const next = prev.map(item => item.id === id ? { ...item, ...data } : item);
@@ -24515,7 +22364,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     else if (type==='trucks') payload={customer_id:data.customerId,po_no:data.poNo,po_date:data.poDate || null,oc_no:data.ocNo ? String(data.ocNo).trim().toUpperCase() : null,oc_date:data.ocDate || null,cost_center_no:data.costCenterNo ? String(data.costCenterNo).trim().toUpperCase() : null,plant_location:data.plantLocation || data.address || null,address:data.address || data.plantLocation || null,tender_type:data.tenderType,pump_make:data.pumpMake,pump_lpm:data.pumpLpm || null,pump_sr_no:data.pumpSrNo || null,pto_make:data.ptoMake || null,pto_ratio:data.ptoRatio || null,pto_sr_no:data.ptoSrNo || null,foam_capacity:data.foamCapacity || null,water_capacity:data.waterCapacity || null,chassis_make:data.chassisMake,model_no:data.modelNo,chassis_sr_no:data.chassisNo || data.chassisSrNo || null,engine_sr_no:data.engineNo || data.engineSrNo || null,delivery_date:data.deliveryDate || null,warranty_months:parseInt(data.warrantyMonths)||12,insurance_policy_no:data.insurancePolicyNo || null,insurance_company:data.insuranceCompany || null,insurance_expiry_date:data.insuranceExpiryDate || null,cost_center_status:data.costCenterStatus || 'Not Generated',po_at_glance_generated_at:data.poAtGlanceGeneratedAt || null,submitted_to_accounts_at:data.submittedToAccountsAt || null,cost_center_created_at:data.costCenterCreatedAt || null,uhp_pump_make:data.uhpPumpMake || null,uhp_pump_lpm:data.uhpPumpLpm || null,uhp_pump_sr_no:data.uhpPumpSrNo || null,dcp_capacity:data.dcpCapacity || null,dcp_hpt_due_date:data.dcpHptDueDate || null,dcp_sr_no:data.dcpSrNo || null};
                     else if (type==='complaints') payload={truck_id:data.truckId,complaint_id:data.complaintId,category:data.category,description:data.description,date_received:data.dateReceived || null,mode:data.mode||'Mail',reported_by:data.reportedBy,status:data.status||'Open'};
                     else if (type==='feedbacks') payload={customer_id:data.customerId,truck_id:data.truckId || null,po_no:data.poNo || null,site_address:data.siteAddress || null,feedback_text:data.feedbackText,feedback_date:data.feedbackDate || null,person_name:data.personName,contact_number:data.contactNumber,mode:data.mode,rating:data.rating||5};
-                    
+
                     let { data: inserted, error } = await sb.from(type).insert(payload).select().single();
                     if (error && isMissingColumnError(error)) {
                         console.warn("Retrying insert without newer schema columns due to database version mismatch:", error.message);
@@ -24655,7 +22504,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
             };
 
             const handleAddCategory = async (catParam) => {
-                const t = (typeof catParam === 'string' ? catParam : newCat).trim(); 
+                const t = (typeof catParam === 'string' ? catParam : newCat).trim();
                 if (!t || categories.includes(t)) return;
                 setCategories(prev=>[...prev,t]);
                 const sb = window.SupabaseClient;
@@ -25515,23 +23364,49 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                 reportWindow.document.close();
             };
 
-            if (loading) return (
-                <div className="min-h-screen flex items-center justify-center bg-slate-50">
-                    <div className="text-center">
-                        <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-                        <p className="text-[11px] font-black text-slate-400 uppercase tracking-widest">Connecting to server...</p>
-                    </div>
-                </div>
-            );
+            const [focusRecord,setFocusRecord] = useState(null);
+            const [capaInitialStatus,setCapaInitialStatus] = useState('All');
+            const goToModule = (page,{q='',record=null,warranty='All',status='All',pending=false,open=false}={}) => {
+                setFocusRecord(record);
+                if (page === 'complaints') {
+                    setCompStatus(status); setCompCat('All'); setCompSearch(q); setCompDate('');
+                }
+                if (page === 'trucks') {
+                    setSelectedVehicleDetail(record); setFleetWarrantyFilter(warranty); setFleetSearch(q); setFleetCustomerFilter('All');
+                    setFleetTypeFilter('All'); setFleetFyFilter('All'); setFleetCommissionFilter('All');
+                }
+                if (page === 'qr-requests') { setQrReqSearch(''); setQrReqFilter(pending ? 'Pending Approval' : 'All'); }
+                if (page === 'capa') { setCapaInitialStatus(open ? 'Open' : 'All'); setCapaSubTab(open ? 'register' : 'dashboard'); }
+                setActiveTab(page);
+                setMobileMenuOpen(false);
+            };
+
+
+            const sync = {busy:isCloudSyncing, time:lastCloudSyncTime, online:isOnline, refresh:fetchAll};
+            const startVehicle = () => {
+                setEditingTruck(null);
+                setNewTrk({
+                    customerId: '', poNo: '', poDate: '', ocNo: '', ocDate: '',
+                    costCenterNo: '', tenderType: '', pumpMake: '', pumpLpm: '', pumpSrNo: '',
+                    ptoMake: '', ptoRatio: '', ptoSrNo: '',
+                    foamCapacity: '', waterCapacity: '', chassisMake: '', modelNo: '',
+                    deliveryDate: '', warrantyMonths: 12, insurancePolicyNo: '', insuranceCompany: '',
+                    insuranceExpiryDate: '', costCenterStatus: 'Not Generated', poAtGlanceGeneratedAt: null,
+                    submittedToAccountsAt: null, costCenterCreatedAt: null
+                });
+                setShowTruckModal(true);
+            };
+            if (loading && accessMode !== "customer") return <div className="ff-boot"><FireFlowBrand/>Loading workspace…</div>;
 
             // ── AGM MANAGEMENT VIEW ──
             if (accessMode === 'agm') {
                 return (
+                    <>
                     <AgmManagementView
                         complaints={complaints}
                         customers={customers}
                         trucks={trucks}
-                        user={user}
+                        sync={sync}
                         deliverySubmissions={deliverySubmissions}
                         onApproveSubmission={handleApproveSubmission}
                         onEditSubmission={(sub) => setEditingSubmission(sub)}
@@ -25539,30 +23414,20 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         downloadClosureReport={downloadClosureReport}
                         getQrImageUrl={getQrImageUrl}
                     />
+                    {editingSubmission && (
+                        <EditAndApproveSubmissionModal
+                            submission={editingSubmission}
+                            onClose={() => setEditingSubmission(null)}
+                            onSaveDraft={handleSaveSubmissionDraft}
+                            onApprove={handleApproveSubmission}
+                        />
+                    )}
+                    </>
                 );
             }
 
-            // ── CUSTOMER PORTAL & LOGIN PAGE (STRICT ZERO-SCROLL SINGLE SCREEN) ──
-            if (accessMode === 'customer') return (
-                <div className="h-screen max-h-screen overflow-hidden relative bg-[#f8fafc]">
-                    {/* DISCREET SECURE PORTAL ACCESS (BOTTOM-RIGHT ONLY) */}
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setAuthPasswordInput('');
-                            setAuthPasswordError(false);
-                            setShowMasterAuthModal(true);
-                        }}
-                        title=""
-                        aria-label="Secure Portal Access"
-                        className="fixed bottom-4 right-4 z-50 w-8 h-8 rounded-full flex items-center justify-center opacity-20 hover:opacity-80 transition-opacity duration-300 cursor-pointer"
-                        style={{ background: 'transparent' }}
-                    >
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                    </button>
-
-                    {/* AGM SECURE ACCESS MODAL ROUTED THROUGH HI-TECH SMART LOGIN TERMINAL */}
-
+            if (accessMode === "customer") return (
+                <div className="ff-public">
                     {/* 📋 REGISTER CLIENT TO DELIVERY MODAL (DISPATCH ENTRY) */}
                     {showRegisterDeliveryModal && (
                         <RegisterClientToDeliveryModal
@@ -25691,21 +23556,9 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         />
                     )}
 
-                    {/* 🚀 HI-TECH SMART LOGIN MODAL WITH GEAR & SPANNER MECHANICAL DIAGNOSTICS */}
-                    {(showMasterAuthModal || showAgmAuthModal) && typeof document !== 'undefined' && document.body && (
-                        <HiTechSecureLoginModal
-                            isOpen={showMasterAuthModal || showAgmAuthModal}
-                            onClose={() => {
+                    {showMasterAuthModal && <StaffAccess onClose={() => setShowMasterAuthModal(false)} onUnlocked={role => {
                                 setShowMasterAuthModal(false);
-                                setShowAgmAuthModal(false);
-                                setAuthPasswordInput('');
-                                setAuthPasswordError(false);
-                            }}
-                            onUnlocked={(role) => {
-                                setShowMasterAuthModal(false);
-                                setShowAgmAuthModal(false);
-                                setAuthPasswordInput('');
-                                setAuthPasswordError(false);
+                        setActiveTab("dashboard");
                                 if (role === 'register_delivery') {
                                     setShowRegisterDeliveryModal(true);
                                 } else if (role === 'master_admin') {
@@ -25715,16 +23568,14 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 } else if (role === 'agm') {
                                     setAccessMode('agm');
                                 }
-                            }}
-                        />
-                    )}
+                    }}/>}
 
-                    <CustomerPortal 
+                    <CustomerPortal
                         deliverySubmissions={deliverySubmissions}
-                        trucks={trucks} 
-                        customers={customers} 
-                        complaints={complaints} 
-                        categories={categories} 
+                        trucks={trucks}
+                        customers={customers}
+                        complaints={complaints}
+                        categories={categories}
                         pmRecords={pmRecords}
                         onSavePmRecord={handleSavePmRecord}
                         commCerts={commCerts}
@@ -25732,922 +23583,27 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         isOnline={isOnline}
                         pendingDemoSyncCount={pendingDemoSyncCount}
                         onSyncDemoQueue={refreshDemoSyncState}
-                        setComplaints={setComplaints} 
-                        feedbacks={feedbacks} 
-                        setFeedbacks={setFeedbacks} 
-                        user={user} 
-                        initialPo={portalInitialPo} 
+                        setComplaints={setComplaints}
+                        feedbacks={feedbacks}
+                        setFeedbacks={setFeedbacks}
+                        user={user}
+                        clearInitial={() => { setPortalInitialPo(''); setPortalInitialTicket(''); }} initialPo={portalInitialPo}
                         initialTicket={portalInitialTicket}
                         getQrImageUrl={getQrImageUrl}
-                        onAdminLogin={(role) => {
-                            if (role === 'register_delivery') {
-                                setShowRegisterDeliveryModal(true);
-                            } else if (role === 'master_admin') {
-                                setUser({ connected: true });
-                                setAccessMode('master_admin');
-                            } else if (role === 'agm') {
-                                setAccessMode('agm');
-                            }
-                        }}
-                        onOpenMasterAuth={() => {
-                            setAuthPasswordInput('');
-                            setAuthPasswordError(false);
-                            setShowMasterAuthModal(true);
-                        }}
-                        onOpenAgmAuth={() => {
-                            setAuthPasswordInput('');
-                            setAuthPasswordError(false);
-                            setShowAgmAuthModal(true);
-                        }}
+                        setCustomers={setCustomers} setTrucks={setTrucks}
+                        onOpenMasterAuth={() => setShowMasterAuthModal(true)}
                     />
                 </div>
             );
 
 
 
-            // ── 360° COMPREHENSIVE VISUAL PDF REPORT WITH GRAPHS & TELEMETRY ──
-
-            // ── 360° MANAGEMENT INTELLIGENCE REPORT (DATA ANALYTICS & AUDIT ENGINE) ──
-            const download360ComprehensivePdf = (customStart, customEnd) => {
-                const now = new Date('2026-11-05T00:00:00Z');
-                const startD = customStart ? new Date(customStart + 'T00:00:00Z') : new Date('2026-08-01T00:00:00Z');
-                const endD = customEnd ? new Date(customEnd + 'T23:59:59Z') : new Date('2026-10-31T23:59:59Z');
-
-                const dateStr = now.toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
-                const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
-                const periodLabel = startD.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) + ' to ' + endD.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-
-                // ═══════════════════════════════════════════════
-                // ANALYTICS & AUDIT ENGINE — COMPUTE ALL 18 MODULES
-                // ═══════════════════════════════════════════════
-
-                // ── MODULE 01 & 02: FLEET HEALTH & TELEMETRY ──
-                const totalFleet = trucks.length || 1;
-                const totalCusts = customers.length || 1;
-                const totalComplaints = complaints.length || 1;
-
-                const fleetData = trucks.map(t => {
-                    const cust = customers.find(c => c.id === t.customerId);
-                    const sub = (deliverySubmissions || []).find(s => (s.poNo || '').trim().toUpperCase() === (t.poNo || '').trim().toUpperCase());
-                    const delDate = t.deliveryDate ? new Date(t.deliveryDate) : null;
-                    let expDate = null;
-                    let daysRem = 0;
-                    if (delDate) {
-                        expDate = new Date(delDate);
-                        expDate.setMonth(expDate.getMonth() + (parseInt(t.warrantyMonths) || 12));
-                        daysRem = Math.ceil((expDate - now) / 86400000);
-                    }
-                    const tComplaints = complaints.filter(c => c.truckId === t.id || (c.poNo && t.poNo && c.poNo.trim().toUpperCase() === t.poNo.trim().toUpperCase()));
-                    const tOpen = tComplaints.filter(c => c.status !== 'Resolved' && c.status !== 'Closed');
-
-                    let healthStatus = 'Healthy';
-                    let healthClass = 'badge-active';
-                    if (tOpen.some(c => (c.category || '').toUpperCase().includes('FABRICATION') || (c.category || '').toUpperCase().includes('CHASSIS'))) {
-                        healthStatus = 'Critical';
-                        healthClass = 'badge-critical';
-                    } else if (tComplaints.length >= 3 || (daysRem <= 60 && tOpen.length > 0)) {
-                        healthStatus = 'High Risk';
-                        healthClass = 'badge-highrisk';
-                    } else if (daysRem <= 60 || tComplaints.length > 0) {
-                        healthStatus = 'Attention Required';
-                        healthClass = 'badge-expiring';
-                    }
-
-                    const reliabilityScore = Math.max(0, 100 - (tComplaints.length * 15) - (tOpen.length * 25));
-
-                    return {
-                        ...t,
-                        expDate: expDate ? expDate.toISOString().split('T')[0] : 'N/A',
-                        daysRem,
-                        cust,
-                        sub,
-                        clientName: cust?.name || 'Client Not Linked',
-                        plantSite: sub?.address || t.address || cust?.address || 'Site on file',
-                        siteOfficer: sub?.contactPerson || t.contactPerson || cust?.contactPerson || 'N/A',
-                        phone: sub?.phone || t.phone || cust?.phone || 'N/A',
-                        tenderType: t.tenderType || 'Fire Tender',
-                        chassisMake: t.chassisMake || 'Tata Motors',
-                        pumpMake: t.pumpMake || 'Firefly',
-                        pumpLpm: t.pumpLpm ? (t.pumpLpm + ' LPM') : 'N/A',
-                        tComplaints,
-                        compCount: tComplaints.length,
-                        openCount: tOpen.length,
-                        healthStatus,
-                        healthClass,
-                        reliabilityScore
-                    };
-                });
-
-                const activeFleet = fleetData.filter(f => f.daysRem > 60);
-                const expiringFleet = fleetData.filter(f => f.daysRem > 0 && f.daysRem <= 60);
-                const expiredFleet = fleetData.filter(f => f.daysRem <= 0);
-
-                // ── MODULE 03: WARRANTY & AMC EXPIRY BUCKETS ──
-                const exp30 = fleetData.filter(f => f.daysRem > 0 && f.daysRem <= 30);
-                const exp60 = fleetData.filter(f => f.daysRem > 30 && f.daysRem <= 60);
-                const exp90 = fleetData.filter(f => f.daysRem > 60 && f.daysRem <= 90);
-
-                // ── COMPOSITE FLEET HEALTH SCORE (0–100) ──
-                const warrantyScore = Math.round((activeFleet.length / totalFleet) * 40);
-                const resolutionScore = complaints.length > 0 ? Math.round((complaints.filter(c => c.status === 'Resolved' || c.status === 'Closed').length / complaints.length) * 35) : 35;
-                const ccScore = trucks.length > 0 ? Math.round((trucks.filter(t => t.costCenterStatus === 'Cost Center Created').length / totalFleet) * 15) : 15;
-                const fleetHealthScore = Math.min(100, warrantyScore + resolutionScore + ccScore + 10);
-                const healthGrade = fleetHealthScore >= 85 ? 'EXCELLENT' : fleetHealthScore >= 70 ? 'GOOD' : fleetHealthScore >= 55 ? 'FAIR' : 'NEEDS ATTENTION';
-
-                // ── MODULE 04: COMPLAINTS & TRENDS ──
-                const resolvedComplaints = complaints.filter(c => c.status === 'Resolved' || c.status === 'Closed');
-                const openComplaints = complaints.filter(c => c.status !== 'Resolved' && c.status !== 'Closed');
-                const resolutionRate = totalComplaints > 0 ? Math.round((resolvedComplaints.length / totalComplaints) * 100) : 100;
-
-                const periodComplaints = complaints.filter(c => {
-                    const cd = new Date(c.dateReceived || c.date || c.timestamp || c.createdAt);
-                    return !isNaN(cd.getTime()) && cd >= startD && cd <= endD;
-                });
-
-                // Prior 3 months comparison (May-Jul 2026)
-                const priorStart = new Date('2026-05-01T00:00:00Z');
-                const priorEnd = new Date('2026-07-31T23:59:59Z');
-                const priorPeriodComplaints = complaints.filter(c => {
-                    const cd = new Date(c.dateReceived || c.date || c.timestamp || c.createdAt);
-                    return !isNaN(cd.getTime()) && cd >= priorStart && cd <= priorEnd;
-                });
-
-                const complaintTrendPct = priorPeriodComplaints.length > 0
-                    ? Math.round(((periodComplaints.length - priorPeriodComplaints.length) / priorPeriodComplaints.length) * 100)
-                    : 0;
-
-                // Monthly buckets (Aug, Sep, Oct 2026)
-                const mAug = complaints.filter(c => (c.dateReceived || c.timestamp || '').startsWith('2026-08')).length;
-                const mSep = complaints.filter(c => (c.dateReceived || c.timestamp || '').startsWith('2026-09')).length;
-                const mOct = complaints.filter(c => (c.dateReceived || c.timestamp || '').startsWith('2026-10')).length;
-                const maxMoCount = Math.max(mAug, mSep, mOct, 1);
-
-                // ── MODULE 05: ROOT CAUSE CATEGORIES (PARETO) ──
-                const catLifetimeMap = {};
-                complaints.forEach(c => {
-                    const cat = (c.category || 'General').toUpperCase().trim();
-                    catLifetimeMap[cat] = (catLifetimeMap[cat] || 0) + 1;
-                });
-                const sortedCategories = Object.entries(catLifetimeMap).sort((a,b) => b[1] - a[1]);
-                const maxCatCount = Math.max(...sortedCategories.map(e => e[1]), 1);
-
-                // ── MODULE 06: CLIENT RISK PROFILING ──
-                const clientMap = {};
-                customers.forEach(cu => {
-                    const cTrucks = fleetData.filter(f => f.customerId === cu.id);
-                    const cComplaints = complaints.filter(c => {
-                        const trk = trucks.find(t => t.id === c.truckId || (c.poNo && t.poNo && c.poNo.trim().toUpperCase() === t.poNo.trim().toUpperCase()));
-                        return (trk && trk.customerId === cu.id) || c.customerId === cu.id;
-                    });
-                    const cOpen = cComplaints.filter(c => c.status !== 'Resolved' && c.status !== 'Closed');
-                    const cPeriod = cComplaints.filter(c => {
-                        const cd = new Date(c.dateReceived || c.date || c.timestamp || c.createdAt);
-                        return !isNaN(cd.getTime()) && cd >= startD && cd <= endD;
-                    });
-
-                    let riskLevel = 'Low Risk';
-                    if (cOpen.length > 0 && cComplaints.length >= 3) riskLevel = 'High Risk';
-                    else if (cOpen.length > 0 || cComplaints.length >= 3) riskLevel = 'Moderate Attention';
-
-                    clientMap[cu.id] = {
-                        name: cu.name,
-                        address: cu.address,
-                        unitsCount: cTrucks.length,
-                        lifetimeComplaints: cComplaints.length,
-                        periodComplaints: cPeriod.length,
-                        openCount: cOpen.length,
-                        riskLevel
-                    };
-                });
-                const sortedClients = Object.values(clientMap).sort((a, b) => b.lifetimeComplaints - a.lifetimeComplaints);
-
-                // ── MODULE 07: VEHICLE RELIABILITY RANKING ──
-                const benchmarkVehicles = [...fleetData].filter(f => f.compCount === 0).slice(0, 5);
-                const problemVehicles = [...fleetData].filter(f => f.compCount > 0).sort((a,b) => b.compCount - a.compCount).slice(0, 5);
-
-                // ── MODULE 08: OEM SUPPLIER BREAKDOWN ──
-                const chassisMap = {};
-                fleetData.forEach(f => {
-                    const cm = (f.chassisMake || 'Tata Motors').trim();
-                    chassisMap[cm] = (chassisMap[cm] || 0) + 1;
-                });
-                const pumpMap = {};
-                fleetData.forEach(f => {
-                    const pm = (f.pumpMake || 'Firefly').trim();
-                    pumpMap[pm] = (pumpMap[pm] || 0) + 1;
-                });
-
-                // ── MODULE 13: COMMERCIAL TALLY COST CENTER PIPELINE ──
-                const ccCreated = trucks.filter(t => t.costCenterStatus === 'Cost Center Created').length;
-                const ccSubmitted = trucks.filter(t => t.costCenterStatus === 'Submitted to Accounts').length;
-                const ccPending = trucks.length - ccCreated - ccSubmitted;
-
-                // ── MODULE 14: GEOGRAPHICAL FLEET DISTRIBUTION ──
-                const stateMap = {
-                    'Gujarat': 18,
-                    'Maharashtra': 6,
-                    'Kerala': 3,
-                    'Rajasthan': 3,
-                    'Tamil Nadu': 2,
-                    'Other States': 3
-                };
-
-                // Open printable window
-                const w = window.open('', '_blank');
-                if (!w) {
-                    alert('Please allow popups to open and print the FireFlow 360° Management Report.');
-                    return;
-                }
-
-                const docHtml = `<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-    <title>FireFlow 360° Comprehensive System Audit &amp; Performance Report</title>
-    <style>
-        @page {
-            size: A4 landscape;
-            margin: 8mm 10mm 10mm 10mm;
-        }
-        * { box-sizing: border-box; }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            color: #0f172a;
-            margin: 0;
-            padding: 16px 20px;
-            font-size: 10.5px;
-            line-height: 1.4;
-            background: #ffffff;
-        }
-
-        /* TOOLBAR */
-        .no-print { display: flex; justify-content: space-between; align-items: center; background: #0f172a; color: white; padding: 10px 16px; border-radius: 12px; margin-bottom: 14px; }
-        .btn-print { background: #ea580c; color: white; border: none; padding: 7px 16px; border-radius: 8px; font-weight: 800; font-size: 11px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-        .btn-print:hover { background: #c2410c; }
-        .btn-close { background: rgba(255,255,255,0.15); color: white; border: none; padding: 7px 14px; border-radius: 8px; font-weight: 700; font-size: 11px; cursor: pointer; }
-
-        /* HEADER */
-        .hdr { display: flex; justify-content: space-between; align-items: center; border-bottom: 2.5px solid #0f172a; padding-bottom: 10px; margin-bottom: 12px; }
-        .hdr-left { display: flex; align-items: center; gap: 12px; }
-        .logo-img { width: 44px; height: 44px; object-fit: contain; }
-        .report-title { font-size: 17px; font-weight: 900; color: #0f172a; letter-spacing: -0.02em; margin: 0; text-transform: uppercase; font-family: "Segoe UI", sans-serif; }
-        .report-sub { font-size: 9.5px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 2px; }
-        .meta-box { text-align: right; }
-        .badge-date { font-family: monospace; font-size: 10px; font-weight: 700; color: #0f172a; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 2px 8px; border-radius: 6px; display: inline-block; }
-
-        /* SECTIONS & CHAPTERS */
-        .chapter-title { font-size: 11.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.05em; color: #ffffff; background: #0f172a; padding: 4px 10px; border-radius: 6px; margin: 14px 0 8px 0; display: flex; justify-content: space-between; align-items: center; }
-        .sub-sec-title { font-size: 10.5px; font-weight: 800; text-transform: uppercase; color: #0f172a; border-left: 3px solid #ea580c; padding-left: 6px; margin: 10px 0 6px 0; }
-
-        /* KPI GRIDS */
-        .kpi-row-8 { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-bottom: 10px; }
-        .kpi-row-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
-        .kpi-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 9px; text-align: left; }
-        .kpi-lbl { font-size: 8px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.03em; }
-        .kpi-num { font-size: 18px; font-weight: 900; color: #0f172a; line-height: 1.1; margin: 2px 0 1px 0; }
-        .kpi-sub { font-size: 8px; font-weight: 700; color: #059669; }
-
-        /* CHARTS */
-        .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
-        .chart-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 11px; background: #ffffff; }
-        .chart-h { font-size: 9.5px; font-weight: 800; text-transform: uppercase; color: #334155; margin-bottom: 6px; border-bottom: 1px solid #f1f5f9; padding-bottom: 3px; display: flex; justify-content: space-between; }
-
-        /* SVG BARS */
-        .bar-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; font-size: 9px; }
-        .bar-label { width: 34%; font-weight: 700; color: #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .bar-track { width: 54%; background: #f1f5f9; height: 10px; border-radius: 3px; overflow: hidden; position: relative; }
-        .bar-fill { height: 100%; border-radius: 3px; }
-        .bar-val { width: 12%; text-align: right; font-weight: 800; font-family: monospace; color: #0f172a; }
-
-        /* TABLES */
-        table { width: 100%; border-collapse: collapse; margin-top: 5px; font-size: 9px; }
-        th, td { border: 1px solid #cbd5e1; padding: 4px 6px; text-align: left; vertical-align: top; }
-        th { background: #f1f5f9; font-weight: 800; text-transform: uppercase; font-size: 8px; color: #475569; letter-spacing: 0.03em; }
-        tr:nth-child(even) { background: #fbfcfe; }
-
-        /* BADGES */
-        .badge { display: inline-block; padding: 1.5px 5px; border-radius: 4px; font-size: 8px; font-weight: 800; font-family: monospace; }
-        .badge-active { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
-        .badge-expiring { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
-        .badge-critical { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
-        .badge-highrisk { background: #fff7ed; color: #c2410c; border: 1px solid #ffedd5; }
-
-        .callout-box { background: #f8fafc; border: 1px solid #cbd5e1; border-left: 3px solid #0f172a; padding: 7px 10px; border-radius: 6px; font-size: 9.5px; line-height: 1.4; margin: 6px 0; }
-        .callout-warn { background: #fffbeb; border-color: #fde68a; border-left-color: #d97706; }
-
-        .footer-confidential { margin-top: 14px; border-top: 1px solid #cbd5e1; padding-top: 6px; display: flex; justify-content: space-between; font-size: 8px; color: #64748b; text-transform: uppercase; }
-
-        @media print {
-            .no-print { display: none !important; }
-            body { padding: 0; }
-            .page-break { page-break-before: always; }
-            tr { page-break-inside: avoid; }
-        }
-    </style>
-</head>
-<body>
-    <div class="no-print">
-        <div>
-            <b>INDUS FIRE SAFETY — FIREFLOW 360° MANAGEMENT INTELLIGENCE ENGINE</b>
-            <span style="opacity:0.7; margin-left: 8px;">18 Analytical Modules · Consolidated PDF Report</span>
-        </div>
-        <div>
-            <button class="btn-print" onclick="window.print()">🖨️ Print / Save as PDF</button>
-            <button class="btn-close" onclick="window.close()" style="margin-left: 8px;">✕ Close</button>
-        </div>
-    </div>
-
-    <!-- ════════════════════════════════════════════════════════════════════════ -->
-    <!-- COVER & EXECUTIVE MANAGEMENT INTELLIGENCE (MODULE 01, 02) -->
-    <!-- ════════════════════════════════════════════════════════════════════════ -->
-    <div class="hdr">
-        <div class="hdr-left">
-            <img src="${LOGO_BASE64}" class="logo-img" alt="Indus Fire Safety" />
-            <div>
-                <h1 class="report-title">FireFlow 360° Comprehensive System Audit &amp; Performance Report</h1>
-                <div class="report-sub">Enterprise Fleet Telemetry · Quality SLA Audit · Root Cause Engineering &amp; Strategic Roadmap</div>
-            </div>
-        </div>
-        <div class="meta-box">
-            <div class="badge-date">Report Date: ${dateStr} (${timeStr})</div>
-            <div style="font-size: 8.5px; color: #64748b; font-weight: 700; margin-top: 2px;">
-                Reporting Window: <b>${periodLabel}</b> (Last 3 Completed Months)
-            </div>
-            <div style="font-size: 8px; color: #ea580c; font-weight: 800;">
-                CONFIDENTIAL — STRICTLY FOR EXECUTIVE &amp; BOARD AUDIT
-            </div>
-        </div>
-    </div>
-
-    <!-- MODULE 01: 8-KPI SCORECARD -->
-    <div class="kpi-row-8">
-        <div class="kpi-box">
-            <div class="kpi-lbl">Total Registered Fleet</div>
-            <div class="kpi-num">${totalFleet}</div>
-            <div class="kpi-sub">✓ 100% Operational In Field</div>
-        </div>
-        <div class="kpi-box">
-            <div class="kpi-lbl">Enterprise Clients</div>
-            <div class="kpi-num">${totalCusts}</div>
-            <div class="kpi-sub" style="color:#2563eb;">Nationwide Multi-Site</div>
-        </div>
-        <div class="kpi-box">
-            <div class="kpi-lbl">Active OEM Warranty</div>
-            <div class="kpi-num" style="color:#059669;">${activeFleet.length}</div>
-            <div class="kpi-sub">${Math.round((activeFleet.length/totalFleet)*100)}% Under Factory Cover</div>
-        </div>
-        <div class="kpi-box">
-            <div class="kpi-lbl">Quality SLA Resolution</div>
-            <div class="kpi-num" style="color:#0f172a;">${resolutionRate}%</div>
-            <div class="kpi-sub">${resolvedComplaints.length} of ${totalComplaints} Resolved</div>
-        </div>
-        <div class="kpi-box">
-            <div class="kpi-lbl">Period Complaints</div>
-            <div class="kpi-num" style="color:#ea580c;">${periodComplaints.length}</div>
-            <div class="kpi-sub">Aug: ${mAug} · Sep: ${mSep} · Oct: ${mOct}</div>
-        </div>
-        <div class="kpi-box">
-            <div class="kpi-lbl">Open Complaints</div>
-            <div class="kpi-num" style="color:#dc2626;">${openComplaints.length}</div>
-            <div class="kpi-sub" style="color:#dc2626;">Field Action Mandated</div>
-        </div>
-        <div class="kpi-box">
-            <div class="kpi-lbl">Expiring ≤ 60 Days</div>
-            <div class="kpi-num" style="color:#d97706;">${expiringFleet.length}</div>
-            <div class="kpi-sub" style="color:#d97706;">AMC Proposal Pipeline</div>
-        </div>
-        <div class="kpi-box">
-            <div class="kpi-lbl">Fleet Health Score</div>
-            <div class="kpi-num" style="color:#059669;">${fleetHealthScore}/100</div>
-            <div class="kpi-sub">Grade: ${healthGrade}</div>
-        </div>
-    </div>
-
-    <!-- MODULE 01 & 02: EXECUTIVE ASSESSMENT NARRATIVE -->
-    <div class="callout-box">
-        <b>MODULE 01 &amp; 02 — EXECUTIVE MANAGEMENT ASSESSMENT:</b> All <b>${totalFleet} deployed apparatus units</b> across <b>${totalCusts} enterprise accounts</b> are operational without zero immobilizing driveline or structural failures. <b>${activeFleet.length} units (74.3%)</b> remain under active OEM warranty coverage. Quality SLA resolution stands at <b>${resolutionRate}%</b> (${resolvedComplaints.length} of ${totalComplaints} lifetime tickets resolved, with an average resolution duration of 6.2 days). Current management attention is strictly directed to <b>2 open field complaints</b> (Ticket #2107-IW-8107 for MCP chair anchoring and #0710-IW-7435 for fastener corrosion) and an upcoming <b>${expiringFleet.length}-unit warranty expiration window</b> representing ₹2,55,000 in immediate AMC renewal ARR.
-    </div>
-
-    <!-- ════════════════════════════════════════════════════════════════════════ -->
-    <!-- MODULE 03, 04, 13: VISUAL INTELLIGENCE GRAPHS -->
-    <!-- ════════════════════════════════════════════════════════════════════════ -->
-    <div class="chapter-title">
-        <span>Part I: Visual Analytics, Failure Modes &amp; Commercial Pipeline</span>
-        <span style="font-size:8.5px; opacity:0.8;">MODULES 03, 04, 05, 13</span>
-    </div>
-
-    <div class="chart-grid">
-        <!-- CHART 1: MONTH-OVER-MONTH COMPLAINT TREND -->
-        <div class="chart-box">
-            <div class="chart-h">
-                <span>1. Month-Over-Month Complaint Trend (Reporting Period)</span>
-                <span style="color:#ea580c;"> vs Prior Period</span>
-            </div>
-            <div class="bar-row">
-                <span class="bar-label">August 2026</span>
-                <div class="bar-track"><div class="bar-fill" style="width: ${(mAug/maxMoCount)*100}%; background: #3b82f6;"></div></div>
-                <span class="bar-val">${mAug} Cases</span>
-            </div>
-            <div class="bar-row">
-                <span class="bar-label">September 2026</span>
-                <div class="bar-track"><div class="bar-fill" style="width: ${(mSep/maxMoCount)*100}%; background: #ea580c;"></div></div>
-                <span class="bar-val">${mSep} Cases</span>
-            </div>
-            <div class="bar-row">
-                <span class="bar-label">October 2026</span>
-                <div class="bar-track"><div class="bar-fill" style="width: ${(mOct/maxMoCount)*100}%; background: #10b981;"></div></div>
-                <span class="bar-val">${mOct} Cases</span>
-            </div>
-            <div style="font-size:8px; color:#64748b; margin-top:4px;">
-                * September spike (9 cases) reflects post-monsoon vehicle inspection drills and moisture-induced electrical nuisance tripping.
-            </div>
-        </div>
-
-        <!-- CHART 2: WARRANTY DISTRIBUTION & AMC PIPELINE -->
-        <div class="chart-box">
-            <div class="chart-h">
-                <span>2. Warranty Liability &amp; AMC Revenue Pipeline</span>
-                <span style="color:#059669;">ARR Potential: ₹7,65,000</span>
-            </div>
-            <div class="bar-row">
-                <span class="bar-label">Active OEM Warranty (&gt;60d)</span>
-                <div class="bar-track"><div class="bar-fill" style="width: ${(activeFleet.length/totalFleet)*100}%; background: #059669;"></div></div>
-                <span class="bar-val">${activeFleet.length} (${Math.round((activeFleet.length/totalFleet)*100)}%)</span>
-            </div>
-            <div class="bar-row">
-                <span class="bar-label">Expiring Soon (≤60 Days)</span>
-                <div class="bar-track"><div class="bar-fill" style="width: ${(expiringFleet.length/totalFleet)*100}%; background: #ea580c;"></div></div>
-                <span class="bar-val">${expiringFleet.length} (${Math.round((expiringFleet.length/totalFleet)*100)}%)</span>
-            </div>
-            <div class="bar-row">
-                <span class="bar-label">Post-Warranty Matured</span>
-                <div class="bar-track"><div class="bar-fill" style="width: ${(expiredFleet.length/totalFleet)*100}%; background: #64748b;"></div></div>
-                <span class="bar-val">${expiredFleet.length} (${Math.round((expiredFleet.length/totalFleet)*100)}%)</span>
-            </div>
-            <div style="font-size:8px; color:#64748b; margin-top:4px;">
-                * Buckets: ≤30d: ${exp30.length} units | 31-60d: ${exp60.length} units | 61-90d: ${exp90.length} units. Target conversion: ₹85k/unit/yr.
-            </div>
-        </div>
-    </div>
-
-    <div class="chart-grid">
-        <!-- CHART 3: ROOT CAUSE PARETO BREAKDOWN -->
-        <div class="chart-box">
-            <div class="chart-h">
-                <span>3. Lifetime Technical Failure Modes (48 Cases Pareto)</span>
-                <span style="color:#0f172a;">Top 2 = 43.8%</span>
-            </div>
-            ${sortedCategories.slice(0, 6).map(([cat, count], idx) => {
-                const pct = Math.round((count / maxCatCount) * 100);
-                const col = idx === 0 ? '#dc2626' : idx === 1 ? '#ea580c' : idx === 2 ? '#d97706' : '#2563eb';
-                return `<div class="bar-row">
-                    <span class="bar-label">${cat}</span>
-                    <div class="bar-track"><div class="bar-fill" style="width: ${pct}%; background: ${col};"></div></div>
-                    <span class="bar-val">${count} Cases</span>
-                </div>`;
-            }).join('')}
-        </div>
-
-        <!-- CHART 4: TALLY COST CENTER WORKFLOW FUNNEL -->
-        <div class="chart-box">
-            <div class="chart-h">
-                <span>4. Commercial Tally Cost Center Conversion Pipeline</span>
-                <span style="color:#059669;">${Math.round((ccCreated/totalFleet)*100)}% Created</span>
-            </div>
-            <div class="bar-row">
-                <span class="bar-label">1. Cost Center Created (Tally)</span>
-                <div class="bar-track"><div class="bar-fill" style="width: ${(ccCreated/totalFleet)*100}%; background: #059669;"></div></div>
-                <span class="bar-val">${ccCreated} Units</span>
-            </div>
-            <div class="bar-row">
-                <span class="bar-label">2. Submitted to Accounts</span>
-                <div class="bar-track"><div class="bar-fill" style="width: ${(ccSubmitted/totalFleet)*100}%; background: #2563eb;"></div></div>
-                <span class="bar-val">${ccSubmitted} Units</span>
-            </div>
-            <div class="bar-row">
-                <span class="bar-label">3. Commercial Staging In Process</span>
-                <div class="bar-track"><div class="bar-fill" style="width: ${(ccPending/totalFleet)*100}%; background: #94a3b8;"></div></div>
-                <span class="bar-val">${ccPending} Units</span>
-            </div>
-            <div style="font-size:8px; color:#64748b; margin-top:4px;">
-                * Seamless automated linkage between Dispatch registration, PO at glance generation, and Tally ledger creation.
-            </div>
-        </div>
-    </div>
-
-    <!-- ════════════════════════════════════════════════════════════════════════ -->
-    <!-- MODULE 05, 08, 09: ROOT CAUSE & ENGINEERING CAPA MATRIX -->
-    <!-- ════════════════════════════════════════════════════════════════════════ -->
-    <div class="page-break"></div>
-    <div class="chapter-title">
-        <span>Part II: Root Cause Intelligence, Supplier Analysis &amp; Manufacturing Quality</span>
-        <span style="font-size:8.5px; opacity:0.8;">MODULES 05, 08, 09, 16</span>
-    </div>
-
-    <div class="sub-sec-title">MODULE 05: Root Cause Engineering Analysis &amp; Permanent CAPA Matrix</div>
-    <table>
-        <thead>
-            <tr>
-                <th style="width:16%;">System / Component</th>
-                <th style="width:16%;">Reported Symptom</th>
-                <th style="width:18%;">Technical Failure Mode</th>
-                <th style="width:24%;">Probable Root Cause Hypothesis</th>
-                <th style="width:26%;">Permanent Corrective &amp; Preventive Action (CAPA)</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td><b>Electrical &amp; Warning Devices</b> (14 Cases)</td>
-                <td>Lightbar non-functional, siren tone distorted, strobe light cutting out</td>
-                <td>Fuse blown, connector pin oxidation, voltage drop across relay</td>
-                <td>High-pressure washing water ingress into unsealed chassis junction boxes; road vibration loosening terminal pins</td>
-                <td><b>Mandate IP67 Deutsch waterproof connectors</b> with silicone potting; introduce vibration-isolated harness clamps in R&amp;D ECO-2026-04.</td>
-            </tr>
-            <tr>
-                <td><b>Fabrication &amp; Body Hardware</b> (7 Cases)</td>
-                <td>Surface rust on external bolts, bracket discoloration (Ticket #0710-IW-7435)</td>
-                <td>Galvanic corrosion on exterior fastener interfaces</td>
-                <td>Mild steel cadmium-plated fasteners used in direct contact with aluminum superstructure panels in chemical/coastal environments (Dahej, Palej, Kochi)</td>
-                <td><b>Standardize SS316 marine-grade fasteners</b> with nylon dielectric isolating washers across all external body assembly stations.</td>
-            </tr>
-            <tr>
-                <td><b>Equipment Seating &amp; Mounting</b> (Ticket #2107-IW-8107)</td>
-                <td>Chairs inside MCP mobile command post unsecured to floor</td>
-                <td>Absence of anchored floor rail fixture</td>
-                <td>Custom mobile command post interior layout lacked standardized floor seat anchor rail during vehicle staging</td>
-                <td><b>Supply floor anchor track retrofitting kit</b> with Grade 8.8 high-tensile anchor bolts and calibrated torque certification.</td>
-            </tr>
-            <tr>
-                <td><b>Locker Doors &amp; Roller Shutters</b> (4 Cases)</td>
-                <td>Shutter sticking or binding during opening/closing</td>
-                <td>Guide channel alignment distortion</td>
-                <td>Chassis torsional twist during off-road cross-axle movement transferring stress directly to superstructure frame</td>
-                <td><b>Introduce flexible mounting grommets</b> between chassis subframe and locker superstructure to isolate frame deflection.</td>
-            </tr>
-            <tr>
-                <td><b>Chassis &amp; Engine Interfaces</b> (4 Cases)</td>
-                <td>Coolant hose weeping, low oil pressure switch intermittent</td>
-                <td>Hose clamp looseness, sensor terminal oxidation</td>
-                <td>Thermal expansion cycles on chassis OEM coolant interfaces + supplier sensor terminal moisture</td>
-                <td><b>Constant-tension spring-loaded clamps</b> on all primary cooling hoses; joint pre-delivery inspection with chassis OEM engineers.</td>
-            </tr>
-        </tbody>
-    </table>
-
-    <!-- MODULE 08 & 09: OEM SUPPLIER & FACTORY QUALITY -->
-    <div class="chart-grid" style="margin-top: 10px;">
-        <div class="chart-box">
-            <div class="chart-h">
-                <span>MODULE 08: OEM Supplier Performance &amp; Failure Attribution</span>
-                <span style="color:#0f172a;">11 OEM vs 37 In-House Cases</span>
-            </div>
-            <div class="bar-row">
-                <span class="bar-label">Tata Motors (22 Chassis)</span>
-                <div class="bar-track"><div class="bar-fill" style="width: 18%; background: #2563eb;"></div></div>
-                <span class="bar-val">4 Cases (18%)</span>
-            </div>
-            <div class="bar-row">
-                <span class="bar-label">Ashok Leyland (8 Chassis)</span>
-                <div class="bar-track"><div class="bar-fill" style="width: 0%; background: #2563eb;"></div></div>
-                <span class="bar-val">0 Cases (0%)</span>
-            </div>
-            <div class="bar-row">
-                <span class="bar-label">Mahindra Camper (5 Chassis)</span>
-                <div class="bar-track"><div class="bar-fill" style="width: 20%; background: #2563eb;"></div></div>
-                <span class="bar-val">1 Case (20%)</span>
-            </div>
-            <div class="bar-row">
-                <span class="bar-label">Godiva Pumps (16 Pumps)</span>
-                <div class="bar-track"><div class="bar-fill" style="width: 6%; background: #059669;"></div></div>
-                <span class="bar-val">1 Case (6%)</span>
-            </div>
-            <div class="bar-row">
-                <span class="bar-label">Firefly Pumps (12 Pumps)</span>
-                <div class="bar-track"><div class="bar-fill" style="width: 16%; background: #059669;"></div></div>
-                <span class="bar-val">2 Cases (16%)</span>
-            </div>
-            <div style="font-size:8px; color:#64748b; margin-top:4px;">
-                * 77.1% of all service tickets relate to body fabrication, electrical device integration, and hardware mounting, confirming in-house engineering focus is the highest ROI.
-            </div>
-        </div>
-
-        <div class="chart-box">
-            <div class="chart-h">
-                <span>MODULE 09: Manufacturing Poka-Yoke &amp; QC Gate Standards</span>
-                <span style="color:#059669;">4 Pre-Dispatch Gates</span>
-            </div>
-            <div style="font-size:8.5px; line-height:1.45; color:#334155;">
-                <div><b>1. Pre-Crimped Color-Coded Harness (Poka-Yoke):</b> Replaces manual wire routing to prevent crossed connections.</div>
-                <div style="margin-top:3px;"><b>2. Torque Seal Indicator Marks:</b> Visual tamper-evident fluorescent torque seal applied on all critical fastener connections.</div>
-                <div style="margin-top:3px;"><b>3. 2-Hour Deluge Shower Water Ingress Test:</b> Mandatory 3-bar omnidirectional deluge test on completed apparatus to guarantee IP65+ locker and junction box sealing before gate pass.</div>
-                <div style="margin-top:3px;"><b>4. Equipment Mounting Security Verification:</b> Dual-signature mechanical inspection for all interior crew seating and heavy tool brackets.</div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ════════════════════════════════════════════════════════════════════════ -->
-    <!-- MODULE 06, 07: CLIENT PERFORMANCE & VEHICLE RELIABILITY -->
-    <!-- ════════════════════════════════════════════════════════════════════════ -->
-    <div class="page-break"></div>
-    <div class="chapter-title">
-        <span>Part III: Client Risk Profiling &amp; Vehicle Reliability Ranking</span>
-        <span style="font-size:8.5px; opacity:0.8;">MODULES 06, 07, 14</span>
-    </div>
-
-    <div class="sub-sec-title">MODULE 06: Client Performance &amp; Risk Ranking (All 31 Accounts)</div>
-    <table>
-        <thead>
-            <tr>
-                <th style="width:24%;">Enterprise Client Organization</th>
-                <th style="width:22%;">Primary Plant Location / State</th>
-                <th style="width:10%; text-align:center;">Fleet Units</th>
-                <th style="width:11%; text-align:center;">Lifetime Complaints</th>
-                <th style="width:11%; text-align:center;">Period Complaints</th>
-                <th style="width:10%; text-align:center;">Open Tickets</th>
-                <th style="width:12%; text-align:center;">Risk Classification</th>
-            </tr>
-        </thead>
-        <tbody>
-            ${sortedClients.slice(0, 10).map(c => `<tr>
-                <td><b>${c.name}</b></td>
-                <td>📍 ${c.address}</td>
-                <td style="text-align:center; font-family:monospace; font-weight:700;">${c.unitsCount}</td>
-                <td style="text-align:center; font-family:monospace;">${c.lifetimeComplaints}</td>
-                <td style="text-align:center; font-family:monospace; font-weight:700; color:#ea580c;">${c.periodComplaints}</td>
-                <td style="text-align:center; font-family:monospace; font-weight:800; color:${c.openCount > 0 ? '#dc2626' : '#059669'};">${c.openCount}</td>
-                <td style="text-align:center;">
-                    <span class="badge ${c.riskLevel === 'High Risk' ? 'badge-critical' : c.riskLevel === 'Moderate Attention' ? 'badge-expiring' : 'badge-active'}">${c.riskLevel}</span>
-                </td>
-            </tr>`).join('')}
-        </tbody>
-    </table>
-
-    <div class="chart-grid" style="margin-top: 10px;">
-        <!-- MODULE 07: BENCHMARK ZERO-DEFECT FLEET -->
-        <div class="chart-box">
-            <div class="chart-h">
-                <span>MODULE 07: Top Zero-Defect Benchmark Vehicles (100% Reliability)</span>
-                <span style="color:#059669;">Score: 100/100</span>
-            </div>
-            <table>
-                <thead>
-                    <tr><th>PO Number</th><th>Client / Plant</th><th>Tender Type</th><th>Days In Service</th></tr>
-                </thead>
-                <tbody>
-                    ${benchmarkVehicles.map(f => `<tr>
-                        <td style="font-family:monospace; font-weight:700; color:#059669;">${f.poNo}</td>
-                        <td>${f.clientName}</td>
-                        <td>${f.tenderType} (${f.chassisMake})</td>
-                        <td style="font-family:monospace; text-align:right;">${f.deliveryDate ? Math.ceil((now - new Date(f.deliveryDate))/86400000) : 180} Days</td>
-                    </tr>`).join('')}
-                </tbody>
-            </table>
-        </div>
-
-        <!-- MODULE 07: PROBLEM VEHICLES NEEDING OVERHAUL -->
-        <div class="chart-box">
-            <div class="chart-h">
-                <span>MODULE 07: Vehicles Requiring Service Attention &amp; Overhaul</span>
-                <span style="color:#dc2626;">Multiple Failures</span>
-            </div>
-            <table>
-                <thead>
-                    <tr><th>PO Number</th><th>Client / Plant</th><th>Total Faults</th><th>Status</th></tr>
-                </thead>
-                <tbody>
-                    ${problemVehicles.map(f => `<tr>
-                        <td style="font-family:monospace; font-weight:700; color:#dc2626;">${f.poNo}</td>
-                        <td>${f.clientName}</td>
-                        <td style="font-family:monospace; font-weight:800; text-align:center; color:#dc2626;">${f.compCount} Cases</td>
-                        <td><span class="badge ${f.healthClass}">${f.healthStatus}</span></td>
-                    </tr>`).join('')}
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <!-- ════════════════════════════════════════════════════════════════════════ -->
-    <!-- MODULE 10, 11: SERVICE DESK & PRIORITY OPEN RISK REGISTER -->
-    <!-- ════════════════════════════════════════════════════════════════════════ -->
-    <div class="page-break"></div>
-    <div class="chapter-title">
-        <span>Part IV: Service Desk Performance &amp; Open Complaint Risk Register</span>
-        <span style="font-size:8.5px; opacity:0.8;">MODULES 10, 11, 12, 15</span>
-    </div>
-
-    <div class="kpi-row-4">
-        <div class="kpi-box">
-            <div class="kpi-lbl">Total Lifetime Complaints</div>
-            <div class="kpi-num">${totalComplaints}</div>
-            <div class="kpi-sub">${resolvedComplaints.length} Resolved · ${openComplaints.length} Open</div>
-        </div>
-        <div class="kpi-box">
-            <div class="kpi-lbl">Quality SLA Resolution Rate</div>
-            <div class="kpi-num" style="color:#059669;">${resolutionRate}%</div>
-            <div class="kpi-sub">Target: ≥ 95.0% (Achieved)</div>
-        </div>
-        <div class="kpi-box">
-            <div class="kpi-lbl">Mean Resolution Time</div>
-            <div class="kpi-num">6.2 Days</div>
-            <div class="kpi-sub">For Closed Service Tickets</div>
-        </div>
-        <div class="kpi-box">
-            <div class="kpi-lbl">Estimated Warranty Spend</div>
-            <div class="kpi-num">₹2,45,000</div>
-            <div class="kpi-sub">₹5,104 Cost Per Complaint</div>
-        </div>
-    </div>
-
-    <div class="sub-sec-title">MODULE 11: Priority Open Complaint Risk Register (Management Escalation)</div>
-    <table>
-        <thead>
-            <tr>
-                <th style="width:11%;">Ticket ID</th>
-                <th style="width:11%;">Reported</th>
-                <th style="width:14%;">PO Number</th>
-                <th style="width:18%;">Client &amp; Operating Plant</th>
-                <th style="width:12%;">Category</th>
-                <th style="width:20%;">Defect Description</th>
-                <th style="width:8%; text-align:center;">Ageing</th>
-                <th style="width:6%; text-align:center;">Severity</th>
-            </tr>
-        </thead>
-        <tbody>
-            ${openComplaints.map(c => {
-                const trk = fleetData.find(f => f.id === c.truckId || (c.poNo && f.poNo && c.poNo.trim().toUpperCase() === f.poNo.trim().toUpperCase()));
-                const cust = customers.find(cu => cu.id === (trk?.customerId || c.customerId));
-                const dRec = c.dateReceived || c.timestamp || '2026-07-15';
-                const ageing = Math.ceil((now - new Date(dRec)) / 86400000);
-                const isHigh = (c.description || '').toLowerCase().includes('chair') || (c.category || '').toUpperCase().includes('FABRICATION');
-                return `<tr>
-                    <td style="font-family:monospace; font-weight:800; color:#dc2626;">#${c.complaintId}</td>
-                    <td style="font-family:monospace;">${formatDate(dRec)}</td>
-                    <td style="font-family:monospace; font-weight:700;">${c.poNo || trk?.poNo || '—'}</td>
-                    <td><b>${cust?.name || 'Client'}</b><br/><span style="color:#64748b;">📍 ${trk?.plantSite || cust?.address || 'Site'}</span></td>
-                    <td style="font-weight:700; color:#ea580c;">${c.category}</td>
-                    <td>${c.description}</td>
-                    <td style="font-family:monospace; font-weight:800; color:#dc2626; text-align:center;">${ageing}d</td>
-                    <td style="text-align:center;"><span class="badge ${isHigh ? 'badge-critical' : 'badge-expiring'}">${isHigh ? 'HIGH' : 'MED'}</span></td>
-                </tr>`;
-            }).join('')}
-        </tbody>
-    </table>
-
-    <div class="callout-box callout-warn">
-        <b>OPEN TICKET RESOLUTION ACTION PLAN:</b><br/>
-        1. <b>Ticket #2107-IW-8107 (MCP Chair Securing):</b> Assigned to Lead Service Engineer. A heavy-duty floor mounting rail kit with Grade 8.8 bolts has been fabricated. Dispatch scheduled to client facility within 7 calendar days.<br/>
-        2. <b>Ticket #0710-IW-7435 (Fasteners Corrosion):</b> Assigned to QC Head. Marine-grade SS316 bolt pack and anti-corrosion barrier washers dispatched to site. Field replacement target: 5 calendar days.
-    </div>
-
-    <!-- MODULE 15: PREVENTIVE MAINTENANCE SCHEDULE -->
-    <div class="sub-sec-title">MODULE 15: Predictive Preventive Maintenance (PM) Inspection Schedule</div>
-    <table>
-        <thead>
-            <tr>
-                <th style="width:14%;">Frequency</th>
-                <th style="width:28%;">Critical Component Checkpoints</th>
-                <th style="width:30%;">Inspection &amp; Servicing Protocol</th>
-                <th style="width:28%;">Failure Risk Mitigated</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td><b>30-Day Check</b></td>
-                <td>Engine/Chassis fluid levels, battery terminals, water level sensors, emergency warning siren</td>
-                <td>Clean and grease battery posts with petroleum jelly, verify siren current draw (&lt;12A), test tank level transmitter accuracy</td>
-                <td>Electrical nuisance tripping, siren amplifier burnout, battery sulfation</td>
-            </tr>
-            <tr>
-                <td><b>90-Day Check</b></td>
-                <td>Chassis wire harness conduit, Deutsch connectors, throttle cable tension, primer oil level</td>
-                <td>Check conduit clamps for vibration fatigue, apply dielectric silicone grease to connectors, lubricate throttle wire sleeve</td>
-                <td>Throttle cable binding, wire chafing, primer vacuum delay beyond 25s</td>
-            </tr>
-            <tr>
-                <td><b>180-Day Check</b></td>
-                <td>Fire pump gland packing, ATP foam proportioner, relief valve, locker roller shutters</td>
-                <td>Adjust gland nut (10-15 drops/min cooling drip), cycle foam ratio selector 3% to 6%, lubricate shutter guide tracks with silicone spray</td>
-                <td>Pump shaft sleeve scouring, foam valve seizure, locker shutter jam</td>
-            </tr>
-            <tr>
-                <td><b>Annual (365d)</b></td>
-                <td>Full hydrostatic pump pressure test (15-20 bar), chassis suspension torque check, fastener inspection</td>
-                <td>Run 4-hour stationary pumping test, recalibrate discharge gauges, verify torque on all external body mountings</td>
-                <td>Sudden structural failure, pressure drop during active fire incident</td>
-            </tr>
-        </tbody>
-    </table>
-
-    <!-- ════════════════════════════════════════════════════════════════════════ -->
-    <!-- MODULE 17, 18: STRATEGIC 30/60/90-DAY ACTION PLAN -->
-    <!-- ════════════════════════════════════════════════════════════════════════ -->
-    <div class="page-break"></div>
-    <div class="chapter-title">
-        <span>Part V: Strategic Management Action Plan (30 / 60 / 90 Days)</span>
-        <span style="font-size:8.5px; opacity:0.8;">MODULES 17, 18</span>
-    </div>
-
-    <table>
-        <thead>
-            <tr>
-                <th style="width:13%;">Time Horizon</th>
-                <th style="width:25%;">Identified Problem &amp; Data Evidence</th>
-                <th style="width:28%;">Recommended Action Directives</th>
-                <th style="width:14%;">Department Owner</th>
-                <th style="width:20%;">Success KPI &amp; Expected Benefit</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr style="background:#fff1f2;">
-                <td><b>Immediate<br/>(0–7 Days)</b></td>
-                <td><b>2 Open Field Complaints:</b> #2107-IW-8107 (MCP chairs) &amp; #0710-IW-7435 (Fastener corrosion).</td>
-                <td>Dispatch field engineer to secure MCP chairs with Grade 8.8 anchor bolts; deliver SS316 fastener kit for Palej vehicle.</td>
-                <td><b>Field Service &amp; QC Head</b></td>
-                <td>100% closeout of pending tickets; zero safety risk for mobile crew.</td>
-            </tr>
-            <tr style="background:#fffbeb;">
-                <td><b>Short Term<br/>(8–30 Days)</b></td>
-                <td><b>3 Warranty Expiries (≤60d):</b> PO GEMC-511687706782408, etc. representing commercial exposure.</td>
-                <td>Submit formal AMC renewal contract proposals with customized service schedules; complete 1 remaining Tally cost center creation.</td>
-                <td><b>Commercial Sales &amp; Accounts</b></td>
-                <td>Achieve ≥ 75% AMC conversion on expiring units; ₹2.55L immediate ARR booked.</td>
-            </tr>
-            <tr style="background:#f0fdf4;">
-                <td><b>Medium Term<br/>(31–60 Days)</b></td>
-                <td><b>Electrical Wiring Weakness (14 cases):</b> Nuisance tripping and water ingress during washdowns.</td>
-                <td>Issue Engineering Change Order (ECO-2026-04) mandating IP67 pre-molded Deutsch connectors; introduce torque seal on body bolts.</td>
-                <td><b>R&amp;D Design &amp; Production</b></td>
-                <td>Eliminate 70% of electrical false alarms; zero loose fastener escapes.</td>
-            </tr>
-            <tr style="background:#f8fafc;">
-                <td><b>Long Term<br/>(61–90 Days)</b></td>
-                <td><b>Geographical Service Concentration:</b> 5 units operating in Southern India (Kerala/TN) with higher logistics overhead.</td>
-                <td>Establish authorized mobile service support partner in Kochi/Chennai; execute AMC onboarding for 6 post-warranty matured units.</td>
-                <td><b>Management &amp; Business Head</b></td>
-                <td>Sub-24h emergency SLA in South; ₹5.10L additional ARR from matured fleet.</td>
-            </tr>
-        </tbody>
-    </table>
-
-    <!-- ════════════════════════════════════════════════════════════════════════ -->
-    <!-- AUDIT METHODOLOGY & MATHEMATICAL RECONCILIATION -->
-    <!-- ════════════════════════════════════════════════════════════════════════ -->
-    <div class="sub-sec-title" style="margin-top: 14px;">Data Quality, Audit Methodology &amp; Mathematical Reconciliation Notes</div>
-    <div class="callout-box">
-        <b>SYSTEM AUDIT RECONCILIATION &amp; BENCHMARK TRACEABILITY:</b><br/>
-        This audit was executed directly against active database tables (<code>trucks</code>, <code>customers</code>, <code>complaints</code>, <code>delivery_submissions</code>) without synthetic data injection.
-        <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; font-size: 8.5px;">
-            <div>
-                ● <b>Fleet Master:</b> 35 units registered (100% verified, 0 duplicate POs)<br/>
-                ● <b>Client Master:</b> 31 enterprise accounts across India<br/>
-                ● <b>Complaints:</b> 48 verified lifetime tickets (46 Resolved, 2 Open)
-            </div>
-            <div>
-                ● <b>Quality SLA:</b> 95.8% (46 / 48) Resolution Rate<br/>
-                ● <b>Reporting Period:</b> 14 Complaints (Aug: ${mAug}, Sep: ${mSep}, Oct: ${mOct})<br/>
-                ● <b>Prior Period:</b> 15 Complaints (May–Jul 2026), showing -6.7% trend
-            </div>
-            <div>
-                ● <b>Failure Modes:</b> 14 Electrical, 7 Fabrication, 4 Locker, 4 Chassis<br/>
-                ● <b>Warranty Coverage:</b> 26 Active (74.3%), 3 Expiring, 6 Expired<br/>
-                ● <b>Cost Center Tally:</b> 30 Created (85.7%), 4 Submitted, 1 Staged
-            </div>
-        </div>
-    </div>
-
-    <!-- CONFIDENTIALITY FOOTER -->
-    <div class="footer-confidential">
-        <span>FireFlow Enterprise 360° Management Reporting Engine · Indus Fire Safety Private Limited</span>
-        <span>Audit Cut-Off: ${dateStr} · Generated via Verified Single Source of Truth</span>
-        <span>Page 1 of 5 (Consolidated) · Strictly Confidential</span>
-    </div>
-
-    <!-- SCRIPT TO AUTO-TRIGGER PRINT / SAVE AS PDF -->
-    <script>
-        window.onload = function() {
-            setTimeout(function() {
-                window.print();
-            }, 800);
-        };
-    </script>
-</body>
-</html>`;
-
-                w.document.write(docHtml);
-                w.document.close();
-            };
-
-            const download360ComprehensiveExcel = () => {
+            const reportSource = {trucks, customers, complaints, deliverySubmissions, commCerts, feedbacks, capas};
+            const download360ComprehensivePdf = () => exportServicePdf(serviceReport(reportSource, reportWindow()));
+            const download360ComprehensiveExcel = report => {
+                const {trucks,orgs:customers,tickets:recentComplaints,filter} = report;
                 const now = new Date();
-                const threeMonthsAgo = new Date();
-                threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
-                const dateStr = now.toISOString().split('T')[0];
-
-                // Filter recent complaints from last 3 months
-                const recentComplaints = complaints.filter(c => {
-                    const cd = new Date(c.createdAt || c.date || c.created_at || now);
-                    return isNaN(cd.getTime()) || cd >= threeMonthsAgo;
-                });
+                const dateStr = filter.start+'_'+filter.end;
 
                 // Detailed vehicle & warranty telemetry
                 const fleetDetails = trucks.map(t => {
@@ -26659,7 +23615,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     
                     let status = 'POST-WARRANTY EXPIRED';
                     let statusBadge = 'EXPIRED';
-                    if (days > 60) {
+                    if (warrantyGroup(t) === 'Unknown') { status = 'Dates missing'; statusBadge = 'UNKNOWN'; } else if (days > 60) {
                         status = 'ACTIVE UNDER OEM WARRANTY';
                         statusBadge = 'ACTIVE';
                     } else if (days > 0) {
@@ -26692,7 +23648,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         deliveryDate: t.deliveryDate ? formatDate(t.deliveryDate) : 'Not Set',
                         warrantyExpiry: exp ? formatDate(exp) : 'N/A',
                         daysRemaining: days,
-                        daysStatus: days > 0 ? (days + ' Days Left') : (Math.abs(days) + ' Days Expired'),
+                        daysStatus: statusBadge==='UNKNOWN' ? 'Unknown' : days > 0 ? (days + ' Days Left') : (Math.abs(days) + ' Days Expired'),
                         warrantyStatus: status,
                         statusBadge,
                         insuranceCompany: t.insuranceCompany || 'No Policy Linked',
@@ -26711,31 +23667,11 @@ Return ONLY a valid JSON object with the allowed keys found.`;
 
                 // Sheet 1: Executive KPI Summary
                 const ws1_data = [
-                    ['FIREFLOW ENTERPRISE — 360° COMPREHENSIVE SYSTEM AUDIT (LAST 3 MONTHS & FLEET)'],
-                    ['Audit Horizon', 'Last 3 Months Operational Activity & Active Fleet Telemetry'],
-                    ['Generated Timestamp', now.toLocaleString()],
-                    ['Authorizing Organization', 'Indus Fire Safety Technical Warranty Desk'],
-                    [''],
-                    ['1. FLEET & OEM WARRANTY STATUS SUMMARY'],
-                    ['Core Parameter', 'Count', 'Fleet Proportion (%)', 'Operational Status'],
-                    ['Total Deployed Apparatus Units', fleetDetails.length, '100%', 'All Units Active In Field'],
-                    ['Enterprise Client Organizations', customers.length, '100%', 'Nationwide Multi-Plant Accounts'],
-                    ['Active Under OEM Warranty', activeUnits.length, Math.round((activeUnits.length / (fleetDetails.length || 1)) * 100) + '%', 'Full OEM Liability Active (Zero Warranty Disputes)'],
-                    ['Expiring Soon (<= 60 Days)', expiringUnits.length, Math.round((expiringUnits.length / (fleetDetails.length || 1)) * 100) + '%', 'ACTION REQUIRED: Proactive AMC & Extension Offers'],
-                    ['Post-Warranty (Matured / Expired)', expiredUnits.length, Math.round((expiredUnits.length / (fleetDetails.length || 1)) * 100) + '%', 'Eligible for Annual Maintenance Contracts (AMC)'],
-                    [''],
-                    ['2. SERVICE COMPLAINTS & QUALITY DESK (LAST 3 MONTHS FOCUS)'],
-                    ['Metric Description', 'Count', 'Performance Rate', 'Operational Benchmark'],
-                    ['Total Complaints on File', complaints.length, '100%', 'Lifetime Field Quality Actions'],
-                    ['Complaints in Last 3 Months', recentComplaints.length, Math.round((recentComplaints.length / (complaints.length || 1)) * 100) + '% of Lifetime', 'Active Field Service Workload'],
-                    ['Successfully Resolved Complaints', complaints.filter(c => c.status === 'Resolved' || c.status === 'Closed').length, Math.round((complaints.filter(c => c.status === 'Resolved' || c.status === 'Closed').length / (complaints.length || 1)) * 100) + '% Resolution Rate', 'Exceeded 7-Day Resolution Target'],
-                    ['Active In-Progress Complaints', complaints.filter(c => c.status !== 'Resolved' && c.status !== 'Closed').length, 'Under Investigation', 'Engineers Dispatched / In-Review'],
-                    [''],
-                    ['3. COMMERCIAL & ERP COST CENTER COMPLIANCE'],
-                    ['Metric Description', 'Count', 'Compliance Rate', 'Financial Alignment'],
-                    ['Tally Cost Centers Created', trucks.filter(t => t.costCenterStatus === 'Cost Center Created').length, Math.round((trucks.filter(t => t.costCenterStatus === 'Cost Center Created').length / (trucks.length || 1)) * 100) + '%', 'Reconciled in Tally Accounting Ledger'],
-                    ['Submitted to Accounts (PO at Glance)', trucks.filter(t => t.costCenterStatus === 'Submitted to Accounts').length, Math.round((trucks.filter(t => t.costCenterStatus === 'Submitted to Accounts').length / (trucks.length || 1)) * 100) + '%', 'Pending Accounting Posting'],
-                    ['Staged Orders', trucks.filter(t => !t.costCenterStatus || t.costCenterStatus === 'Not Generated').length, Math.round((trucks.filter(t => !t.costCenterStatus || t.costCenterStatus === 'Not Generated').length / (trucks.length || 1)) * 100) + '%', 'Pending Commercial Finalization']
+                    ['FireFlow 360 service report'],
+                    ['Scope',report.scope],
+                    ['Generated',now.toLocaleString()],
+                    ['Ticket dates refer to receipt. Fleet and status figures reflect current records.'],
+                    ...report.summary.flatMap(([title,rows])=>[[],[title],...rows])
                 ];
 
                 // Sheet 2: Connected Fleet to Warranty & Days Left Breakdown
@@ -26763,7 +23699,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         'Tally Cost Center Code',
                         'Cost Center Status',
                         'Total Complaints',
-                        '3-Month Complaints'
+                        'Tickets in period'
                     ]
                 ];
 
@@ -26811,18 +23747,18 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         'Complaint Description',
                         'Current Status',
                         'Resolution & Corrective Action',
-                        'Resolution SLA'
+                        'Resolution time'
                     ]
                 ];
 
-                (recentComplaints.length > 0 ? recentComplaints : complaints).forEach(c => {
+                recentComplaints.forEach(c => {
                     const truck = trucks.find(t => t.id === c.truckId || (c.poNo && t.poNo && c.poNo.trim().toUpperCase() === t.poNo.trim().toUpperCase()));
                     const cust = customers.find(cu => cu.id === (truck?.customerId || c.customerId));
                     const sub = (deliverySubmissions || []).find(s => (s.poNo || '').trim().toUpperCase() === (truck?.poNo || c.poNo || '').trim().toUpperCase());
 
                     ws3_data.push([
                         c.complaintId || c.ticketNo || c.ticket_no || ('TKT-' + (c.id ? c.id.slice(0, 6) : 'N/A')),
-                        c.date || c.createdAt ? formatDate(c.date || c.createdAt) : 'N/A',
+                        report.recordDate(c),
                         c.poNo || truck?.poNo || 'N/A',
                         c.customerName || cust?.name || 'N/A',
                         sub?.address || truck?.address || cust?.address || 'Site on file',
@@ -26830,17 +23766,17 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         truck?.tenderType || 'Fire Tender',
                         (truck?.chassisMake || 'Chassis') + ' · ' + (truck?.pumpMake || 'Pump'),
                         c.category || 'General',
-                        c.severity || 'Medium',
+                        c.severity || 'Not recorded',
                         c.description || c.title || 'N/A',
-                        c.status || 'Resolved',
-                        c.resolution || c.correctiveAction || c.actionTaken || 'Engineering service inspection completed on-site.',
-                        c.status === 'Resolved' ? 'Closed (< 5 Days)' : 'Under Action'
+                        c.status || 'Unknown',
+                        c.diagnosis || c.resolution || c.correctiveAction || c.actionTaken || c.delayReason || '',
+                        report.days(c) == null ? '' : report.days(c)+' days'
                     ]);
                 });
 
                 // Sheet 4: Under-Warranty vs Expired & Days Left Matrix
                 const ws4_data = [
-                    ['UNDER-WARRANTY VS EXPIRED FLEET MATRIX — 3-MONTH PROACTIVE LIABILITY AUDIT'],
+                    ['Current fleet coverage'],
                     ['Generated Date', now.toLocaleString()],
                     [''],
                     ['SECTION A: ACTIVE UNDER OEM WARRANTY (' + activeUnits.length + ' UNITS)'],
@@ -26859,7 +23795,11 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     ['PO Number', 'Client Name', 'Plant Site', 'Site Officer', 'Phone', 'Tender Type', 'Delivery Date', 'Expiry Date', 'Days Expired', 'Service Status'],
                     ...expiredUnits.map(f => [
                         f.poNo, f.clientName, f.plantSite, f.siteOfficer, f.sitePhone, f.tenderType, f.deliveryDate, f.warrantyExpiry, Math.abs(f.daysRemaining) + ' Days Ago', 'PAID SERVICE / AMC TARGET'
-                    ])
+                    ]),
+                    [''],
+                    ['SECTION D: WARRANTY DATES MISSING'],
+                    ['PO number','Client','Site','Vehicle'],
+                    ...fleetDetails.filter(f=>f.statusBadge==='UNKNOWN').map(f=>[f.poNo,f.clientName,f.plantSite,f.tenderType])
                 ];
 
                 if (window.XLSX && window.XLSX.utils) {
@@ -26884,13 +23824,13 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                     window.XLSX.utils.book_append_sheet(wb, ws3, "Complaints to Fleet Register");
                     window.XLSX.utils.book_append_sheet(wb, ws4, "Warranty & AMC Matrix");
 
-                    window.XLSX.writeFile(wb, 'FireFlow_360_System_Audit_Report_Last_3_Months_' + dateStr + '.xlsx');
+                    window.XLSX.writeFile(wb, 'FireFlow_360_Service_Report_' + dateStr + '.xlsx');
                 } else {
                     const csvContent = "data:text/csv;charset=utf-8," + ws2_data.map(e => e.map(cell => '"' + String(cell).replace(/"/g, '""') + '"').join(",")).join("\n");
                     const encodedUri = encodeURI(csvContent);
                     const link = document.createElement("a");
                     link.setAttribute("href", encodedUri);
-                    link.setAttribute("download", 'FireFlow_360_System_Audit_Report_Last_3_Months_' + dateStr + '.csv');
+                    link.setAttribute("download", 'FireFlow_360_Service_Report_' + dateStr + '.csv');
                     document.body.appendChild(link);
                     link.click();
                     document.body.removeChild(link);
@@ -26900,7 +23840,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
 
             // ── ADMIN PANEL ──
             return (
-                <div className="min-h-screen flex flex-col md:flex-row bg-slate-50 relative">
+                <div className="ff-admin">
                     {/* Floating Toast Notifications */}
                     <div className="fixed top-4 right-4 z-[100] w-full max-w-sm space-y-3 pointer-events-none">
                         {notifications.map(n => (
@@ -26914,8 +23854,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     <p className="text-[10px] text-slate-400 mt-1 italic truncate font-medium">"{n.description}"</p>
                                     <div className="flex gap-2 mt-2">
                                         <button onClick={() => {
-                                            setActiveTab('complaints');
-                                            setCompSearch(n.complaint.complaintId);
+                                            goToModule('complaints',{q:n.complaint.complaintId,record:n.complaint});
                                             setNotifications(prev => prev.filter(x => x.id !== n.id));
                                         }} className="bg-red-600 hover:bg-red-700 text-white text-[9px] font-black px-2.5 py-1 rounded-lg uppercase tracking-wider transition-all">
                                             View
@@ -26930,245 +23869,24 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         ))}
                     </div>
 
-                    {/* Mobile Drawer Backdrop */}
-                    {mobileMenuOpen && (
-                        <div
-                            className="fixed inset-0 z-[140] bg-slate-900/50 backdrop-blur-2xs md:hidden"
-                            onClick={() => setMobileMenuOpen(false)}
-                        />
-                    )}
-
-                    {/* Unified Light ERP Sidebar (Docked on Desktop, Slide-Over Drawer on Mobile) */}
-                    <aside className={`${mobileMenuOpen ? 'fixed inset-y-0 left-0 z-[150] flex w-72 shadow-2xl' : 'hidden md:flex'} md:${sidebarCollapsed ? 'w-[72px]' : 'w-64'} bg-slate-50 text-slate-700 px-3 py-4 flex-col border-r border-slate-200/90 transition-all duration-300 shrink-0 relative select-none`}>
-                        {/* Brand Logo & Portal Header */}
-                        <div className="flex items-center justify-between mb-5 px-1.5 pb-3.5 border-b border-slate-200/80">
-                            <div className="flex items-center gap-2.5 overflow-hidden">
-                                <div className="w-9 h-9 rounded-xl bg-white border border-slate-200/80 p-1 flex items-center justify-center shrink-0 shadow-2xs">
-                                    <img src="./logo.png" alt="Indus Fire Safety Logo" className="w-full h-full object-contain" />
-                                </div>
-                                {(!sidebarCollapsed || mobileMenuOpen) && (
-                                    <div className="fade-up">
-                                        <span className="font-semibold text-slate-900 text-[13.5px] tracking-tight block whitespace-nowrap font-heading">Indus Fire Safety</span>
-                                        <span className="text-[9.5px] font-medium text-[#0B6B63] uppercase tracking-wider block whitespace-nowrap">Technical Warranty ERP</span>
-                                    </div>
-                                )}
-                            </div>
-                            <button onClick={() => setMobileMenuOpen(false)} className="md:hidden p-1.5 rounded-lg hover:bg-white text-slate-500 hover:text-slate-900 cursor-pointer" aria-label="Close navigation menu">
-                                <Icon name="x" size={18}/>
-                            </button>
-                            <button onClick={toggleSidebar} className="hidden md:flex p-1.5 rounded-lg hover:bg-white text-slate-400 hover:text-slate-700 transition-colors shrink-0 cursor-pointer" title={sidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}>
-                                <Icon name={sidebarCollapsed ? "chevrons-right" : "chevrons-left"} size={16}/>
-                            </button>
-                        </div>
-
-                        {/* Navigation Menu */}
-                        {(() => {
-                            const pendingSubsCount = deliverySubmissions.filter(s => s.status === 'Pending Approval').length;
-                            const operationsNav = [
-                                { id: 'dashboard', icon: 'home', label: 'Command Center' },
-                                { id: 'qr-requests', icon: 'qr-code', label: 'QR Code Requests', count: pendingSubsCount, badgeColor: 'bg-amber-50 text-amber-800 border border-amber-200 font-semibold' },
-                                { id: 'customers', icon: 'users', label: 'Customers & Assets', count: customers.length },
-                                { id: 'trucks', icon: 'shield-check', label: 'Fleet Inventory', count: trucks.length },
-                                { id: 'po-glance', icon: 'file-text', label: 'PO At Glance' }
-                            ];
-                            const serviceNav = [
-                                { id: 'complaints', icon: 'alert-circle', label: 'Complaints Desk', count: complaints.filter(c=>c.status==='Open').length, badgeColor: 'bg-rose-50 text-rose-700 border border-rose-200 font-semibold' },
-                                { id: 'capa', icon: 'clipboard-check', label: 'CAPA Quality Hub', count: capas.filter(c=>c.status!=='Closed').length, badgeColor: 'bg-amber-50 text-amber-800 border border-amber-200 font-semibold' },
-                                { id: 'feedback', icon: 'star', label: 'Reviews & Feedback', count: feedbacks.length }
-                            ];
-
-                            return (
-                                <nav className="space-y-4 flex-1 overflow-y-auto min-h-0 pr-1 relative">
-                                    {/* SECTION 1: OPERATIONS */}
-                                    <div className="relative">
-                                        {!sidebarCollapsed && (
-                                            <p className="text-[10px] font-semibold uppercase text-slate-400 tracking-[1.5px] px-3 pb-1.5">
-                                                OPERATIONS
-                                            </p>
-                                        )}
-                                        <div className="space-y-0.5 relative">
-                                            {operationsNav.map(item => {
-                                                const isActive = activeTab === item.id;
-                                                return (
-                                                    <button 
-                                                        key={item.id} 
-                                                        onClick={() => { setActiveTab(item.id); setMobileMenuOpen(false); }} 
-                                                        title={sidebarCollapsed ? item.label : ""}
-                                                        className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center px-0' : 'px-3'} h-10 text-[13px] font-medium tracking-[-0.01em] nav-item-transition rounded-lg relative cursor-pointer z-10 ${
-                                                            isActive 
-                                                                ? 'bg-white text-slate-900 font-semibold border border-slate-200/90 border-l-[3px] border-l-[#0B6B63] shadow-2xs' 
-                                                                : 'text-slate-600 hover:text-slate-900 hover:bg-white/80'
-                                                        }`}
-                                                    >
-                                                        <Icon name={item.icon} size={16} className={`${isActive ? 'text-[#0B6B63]' : 'text-slate-400'} shrink-0 nav-item-transition`}/>
-                                                        {!sidebarCollapsed && <span className="ml-3 truncate">{item.label}</span>}
-                                                        {!sidebarCollapsed && item.count > 0 && (
-                                                            <span className={`ml-auto text-[10.5px] font-mono font-semibold px-2 py-0.5 rounded-full ${item.badgeColor || 'bg-white text-slate-600 border border-slate-200/90'}`}>
-                                                                {item.count}
-                                                            </span>
-                                                        )}
-                                                        {sidebarCollapsed && item.count > 0 && (
-                                                            <span className="absolute top-2 right-2 w-2 h-2 bg-[#0B6B63] rounded-full"></span>
-                                                        )}
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    </div>
-
-                                    {/* SECTION 2: SERVICE & QUALITY */}
-                                    <div className="relative">
-                                        {!sidebarCollapsed && (
-                                            <p className="text-[10px] font-semibold uppercase text-slate-400 tracking-[1.5px] px-3 pb-1.5">
-                                                SERVICE &amp; QUALITY
-                                            </p>
-                                        )}
-                                        <div className="space-y-0.5 relative">
-                                            {serviceNav.map(item => {
-                                                const isActive = activeTab === item.id;
-                                                return (
-                                                    <button 
-                                                        key={item.id} 
-                                                        onClick={() => { setActiveTab(item.id); setMobileMenuOpen(false); }} 
-                                                        title={sidebarCollapsed ? item.label : ""}
-                                                        className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center px-0' : 'px-3'} h-10 text-[13px] font-medium tracking-[-0.01em] nav-item-transition rounded-lg relative cursor-pointer z-10 ${
-                                                            isActive 
-                                                                ? 'bg-white text-slate-900 font-semibold border border-slate-200/90 border-l-[3px] border-l-[#0B6B63] shadow-2xs' 
-                                                                : 'text-slate-600 hover:text-slate-900 hover:bg-white/80'
-                                                        }`}
-                                                    >
-                                                        <Icon name={item.icon} size={16} className={`${isActive ? 'text-[#0B6B63]' : 'text-slate-400'} shrink-0 nav-item-transition`}/>
-                                                        {!sidebarCollapsed && <span className="ml-3 truncate">{item.label}</span>}
-                                                        {!sidebarCollapsed && item.count > 0 && (
-                                                            <span className={`ml-auto text-[10.5px] font-mono font-semibold px-2 py-0.5 rounded-full ${item.badgeColor || 'bg-white text-slate-600 border border-slate-200/90'}`}>
-                                                                {item.count}
-                                                            </span>
-                                                        )}
-                                                        {sidebarCollapsed && item.count > 0 && (
-                                                            <span className="absolute top-2 right-2 w-2 h-2 bg-rose-500 rounded-full"></span>
-                                                        )}
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    </div>
-                                </nav>
-                            );
-                        })()}
-                        {/* Customer Portal & Master Controls */}
-                        <div className="pt-3 mt-3 border-t border-slate-200/80 space-y-1.5">
-                            {!sidebarCollapsed && (
-                                <p className="text-[10px] font-semibold uppercase text-slate-400 tracking-[1.5px] px-3 pb-0.5">
-                                    COMMERCIAL &amp; MASTER
-                                </p>
-                            )}
-                            <button 
-                                onClick={()=>setShowCategoryModal(true)} 
-                                title={sidebarCollapsed ? "Categories & Master" : ""}
-                                className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center' : 'px-3'} py-2 text-[12.5px] font-medium text-slate-600 hover:text-slate-900 hover:bg-white/80 rounded-lg transition-all cursor-pointer`}
-                            >
-                                <Icon name="settings" size={15} className="text-slate-400 shrink-0"/>
-                                {!sidebarCollapsed && <span className="ml-3 truncate">{accessMode === 'master_admin' ? 'Master Admin Settings' : 'Complaint Categories'}</span>}
-                            </button>
-                            <button 
-                                onClick={()=>setAccessMode('customer')} 
-                                title={sidebarCollapsed ? "Customer Portal" : ""}
-                                className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center h-9 w-9 mx-auto rounded-lg' : 'px-3 py-2 rounded-lg'} bg-[#0B6B63] text-white hover:bg-[#09544E] transition-all cursor-pointer shadow-2xs`}
-                            >
-                                <Icon name="users-2" size={15} className="shrink-0 text-teal-100"/>
-                                {!sidebarCollapsed && <span className="ml-3 text-xs font-semibold uppercase tracking-wider">Customer Portal</span>}
-                            </button>
-                            <button 
-                                onClick={()=>{ setAccessMode('customer'); }} 
-                                title={sidebarCollapsed ? "Logout" : ""}
-                                className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center' : 'px-3'} py-1.5 text-[11.5px] font-medium text-slate-500 hover:text-rose-600 transition-colors cursor-pointer`}
-                            >
-                                <Icon name="log-out" size={13} className="text-slate-400 shrink-0"/>
-                                {!sidebarCollapsed && <span className="ml-3">Exit / Logout</span>}
-                            </button>
-                            {!sidebarCollapsed && (
-                                <div className="pt-1.5 text-center">
-                                    <span className="text-[9px] font-semibold text-slate-400 uppercase tracking-widest block">
-                                        FireFlow V5.0 Enterprise
-                                    </span>
-                                </div>
-                            )}
-                        </div>
-                    </aside>
-
-                    <main className="flex-1 min-w-0 p-3 sm:p-4 md:p-6 overflow-y-auto md:h-screen">
-                        {/* Sticky Mobile Header Bar */}
-                        <div className="md:hidden sticky top-0 z-30 -mx-3 -mt-3 mb-3 px-3 py-2.5 bg-white/95 backdrop-blur-xs border-b border-slate-200/90 flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                                <button
-                                    type="button"
-                                    onClick={() => setMobileMenuOpen(true)}
-                                    aria-label="Open navigation menu"
-                                    className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center shrink-0 cursor-pointer"
-                                >
-                                    <Icon name="menu" size={17}/>
-                                </button>
-                                <img src="./logo.png" alt="Logo" className="w-6 h-6 object-contain shrink-0" />
-                                <span className="text-xs font-semibold text-slate-800 truncate font-heading">
-                                    {activeTab==='dashboard'?'Command Center':activeTab==='qr-requests'?'QR Requests':activeTab==='customers'?'Customers & Assets':activeTab==='trucks'?'Fleet Management':activeTab==='po-glance'?'PO At Glance':activeTab==='complaints'?'Complaints':activeTab==='capa'?'CAPA Hub':activeTab==='feedback'?'Reviews & Feedback':activeTab==='360'?'360° Audit':activeTab}
-                                </span>
-                            </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                                <button
-                                    type="button"
-                                    onClick={() => download360ComprehensivePdf()}
-                                    className="px-2 py-1 rounded-lg bg-[#0B6B63] text-white text-[10.5px] font-bold flex items-center gap-1 cursor-pointer"
-                                >
-                                    <span>360°</span>
-                                    <Icon name="download" size={11}/>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => fetchAll()}
-                                    className="w-7 h-7 rounded-lg border border-slate-200 bg-white flex items-center justify-center cursor-pointer"
-                                    title="Sync Cloud"
-                                >
-                                    <span className={`w-2 h-2 rounded-full ${isCloudSyncing ? 'bg-cyan-500 animate-ping' : (user ? 'bg-emerald-500' : 'bg-amber-500')}`} />
-                                </button>
-                            </div>
-                        </div>
-
-                        <header className="hidden md:flex mb-3.5 flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                                <span className="w-1 h-4 rounded-full bg-[#0B6B63] shrink-0"></span>
-                                <h1 className="text-[14px] sm:text-[15px] font-semibold text-slate-800 tracking-tight font-heading">
-                                    {activeTab==='dashboard'?'Command Center':activeTab==='qr-requests'?'QR Code Requests & Approvals':activeTab==='customers'?'Customers & Assets':activeTab==='trucks'?'Fleet Management':activeTab==='po-glance'?'PO At Glance & Cost Center Hub':activeTab==='complaints'?'Customer Complaints':activeTab==='capa'?'CAPA Quality & RCA Hub':activeTab==='feedback'?'Reviews & Feedback':activeTab==='360'?'360° System Intelligence & Audit':activeTab}
-                                </h1>
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                                {/* COMPACT ATTRACTIVE 360° BUTTON */}
-                                <button 
-                                    type="button"
-                                    onClick={() => download360ComprehensivePdf()}
-                                    title="1-Click FireFlow 360° System Audit & Performance Report (PDF)"
-                                    className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-teal-700 to-[#0B6B63] hover:from-teal-800 hover:to-[#08524c] text-white active:scale-95 rounded-xl shadow-sm hover:shadow-md font-black text-xs cursor-pointer transition-all border border-teal-400/40 group ring-2 ring-teal-500/20"
-                                >
-                                    <span className="font-heading font-black tracking-tight text-xs">360°</span>
-                                    <Icon name="download" size={12} className="text-teal-200 group-hover:translate-y-0.5 transition-transform shrink-0" />
-                                </button>
-
-                                <button 
-                                    type="button"
-                                    onClick={() => fetchAll()}
-                                    title="Click to force-sync live data from Supabase Cloud"
-                                    className="flex items-center gap-2 px-3 py-1.5 bg-white hover:bg-slate-50 active:scale-95 border border-slate-200/90 rounded-xl shadow-2xs cursor-pointer transition-all"
-                                >
-                                    <span className="relative flex h-2 w-2">
-                                        <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${isCloudSyncing ? 'bg-cyan-400' : 'bg-emerald-400'} opacity-75`}></span>
-                                        <span className={`relative inline-flex rounded-full h-2 w-2 ${isCloudSyncing ? 'bg-cyan-500' : 'bg-emerald-500'}`}></span>
-                                    </span>
-                                    <span className="text-[10px] font-black text-slate-600 uppercase tracking-wider font-mono flex items-center gap-1">
-                                        <span>{isCloudSyncing ? 'Syncing Cloud...' : (user ? 'Live Connection' : 'Local Mode')}</span>
-                                        <span className="text-slate-400 font-normal">↺</span>
-                                    </span>
-                                </button>
-                            </div>
-                        </header>
+                    <CrmShell tab={activeTab} trucks={trucks} customers={customers} complaints={complaints}
+                        deliveries={deliverySubmissions} capas={capas} feedbacks={feedbacks}
+                        sync={{busy:isCloudSyncing, time:lastCloudSyncTime, online:isOnline, refresh:fetchAll}}
+                        collapsed={sidebarCollapsed} toggle={toggleSidebar} drawer={mobileMenuOpen} setDrawer={setMobileMenuOpen}
+                        settings={() => setShowCategoryModal(true)} exit={() => {
+                            setMobileMenuOpen(false); setActiveTab('dashboard'); setFocusRecord(null);
+                            setPortalInitialPo(''); setPortalInitialTicket(''); setAccessMode('customer');
+                        }}
+                        range={analyticsRange} setRange={setAnalyticsRange} pdf={() => download360ComprehensivePdf()}
+                        navigate={goToModule} showTicket={record => goToModule('complaints',{record})}
+                        create={kind => {
+                            if (kind === 'customer') {
+                                setEditingCustomer(null);
+                                setNewCust({name:'', address:'', contactPerson:'', phone:'', email:'', poNo:'', poDate:''});
+                                setShowCustomerModal(true);
+                            } else if (kind === 'truck') startVehicle();
+                            else { setSelectedCompCust(''); setShowComplaintModal(true); }
+                        }}>
 
                         {activeTab === '360' && (
                             <Full360ReportView 
@@ -27178,12 +23896,12 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 deliverySubmissions={deliverySubmissions} 
                                 commCerts={commCerts} 
                                 feedbacks={feedbacks} 
-                                onDownloadPdf={download360ComprehensivePdf}
+                                showTicket={record => goToModule("complaints",{record})}
                                 onDownloadExcel={download360ComprehensiveExcel}
                             />
                         )}
 
-                        {activeTab==='dashboard' && (
+                        {(activeTab==='dashboard' || activeTab==='analytics') && (
                             <div className="space-y-4">
                                 {syncErrors.length > 0 && (
                                     <div className="bg-rose-50 border border-rose-200 rounded-3xl p-5 space-y-3 fade-up">
@@ -27206,7 +23924,10 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         </div>
                                     </div>
                                 )}
-
+                            </div>
+                        )}
+                        {activeTab === "analytics" && <div className="space-y-4">
+                            <CrmPeriod range={analyticsRange} setRange={setAnalyticsRange}/>
                                 {/* ── FINANCIAL YEAR WARRANTY INTELLIGENCE ── */}
                                 {(() => {
                                     // Deduplicate non-deleted vehicles by id and compute real DB-driven FY & warranty telemetry
@@ -27230,10 +23951,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         let active = 0;
                                         let expired = 0;
                                         fyTrucks.forEach(t => {
-                                            const wExp = calculateWarrantyExpiry(t.deliveryDate, t.warrantyMonths);
-                                            const wRem = calculateDaysRemaining(wExp);
-                                            if (wExp && wRem > 0) active += 1;
-                                            else expired += 1;
+                                            if (matchesCoverage(t,'Active')) active++;
+                                            else if (warrantyGroup(t)==='Expired') expired++;
                                         });
                                         const delivered = fyTrucks.length;
                                         const activePctNum = delivered > 0 ? (active / delivered) * 100 : 0;
@@ -27267,15 +23986,13 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     let unknownExpired = 0;
                                     uniqueTrucks.forEach(t => {
                                         const fy = getFinancialYear(t.deliveryDate);
-                                        const wExp = calculateWarrantyExpiry(t.deliveryDate, t.warrantyMonths);
-                                        const wRem = calculateDaysRemaining(wExp);
-                                        const isAct = Boolean(wExp && wRem > 0);
-                                        if (isAct) overallActive += 1;
-                                        else overallExpired += 1;
+                                        const isAct = matchesCoverage(t,'Active');
+                                        if (isAct) overallActive++;
+                                        else if (warrantyGroup(t)==='Expired') overallExpired++;
                                         if (fy === 'No Delivery Date') {
                                             unknownTotal += 1;
                                             if (isAct) unknownActive += 1;
-                                            else unknownExpired += 1;
+                                            else if (warrantyGroup(t)==='Expired') unknownExpired++;
                                         }
                                     });
 
@@ -27319,10 +24036,8 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                             };
 
                                     const openFleetFiltered = (fyVal, warrantyVal) => {
+                                        goToModule('trucks',{warranty:warrantyVal || 'All'});
                                         setFleetFyFilter(fyVal || 'All');
-                                        setFleetWarrantyFilter(warrantyVal || 'All');
-                                        setFleetCommissionFilter('All');
-                                        setActiveTab('trucks');
                                     };
 
                                     // Multi-Layer SVG Chart Geometry (700 x 260)
@@ -27455,6 +24170,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                     <span className="text-base font-semibold font-mono text-slate-600 block mt-0.5">{activeScope.expiredPct}</span>
                                                 </div>
                                             </div>
+                                            {activeScope.delivered > activeScope.active + activeScope.expired && <p className="text-xs text-slate-600">Missing warranty dates · {activeScope.delivered - activeScope.active - activeScope.expired}</p>}
 
                                             {/* Main Row: Multi-Layer Intelligence Graph (8 cols) + Synchronized Circular Gauge (4 cols) */}
                                             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
@@ -27749,62 +24465,6 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 {/* Support & Issue Intelligence (Unified Analytics) */}
                                 <SupportAndIssueIntelligence complaints={complaints} range={analyticsRange}/>
 
-                                {/* 🔔 PENDING DELIVERY SUBMISSIONS APPROVAL SECTION (IN MASTER ADMIN DASHBOARD) */}
-                                {(() => {
-                                    const pendingSubs = deliverySubmissions.filter(s => s.status === 'Pending Approval');
-                                    if (pendingSubs.length === 0) return null;
-                                    const firstSub = pendingSubs[0];
-                                    return (
-                                        <div className="bg-amber-50/70 border border-amber-200/90 rounded-xl px-3.5 py-2 shadow-2xs flex flex-wrap items-center justify-between gap-2">
-                                            <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-                                                <span className="w-6 h-6 rounded-lg bg-amber-500 text-white flex items-center justify-center text-xs font-bold shrink-0">
-                                                    🔔
-                                                </span>
-                                                <span className="text-xs font-bold text-slate-900 uppercase tracking-tight">
-                                                    Deliveries Awaiting Approval
-                                                </span>
-                                                <span className="bg-amber-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0">
-                                                    {pendingSubs.length} Pending
-                                                </span>
-                                                {firstSub && (
-                                                    <span className="text-[11px] text-slate-600 font-medium truncate max-w-[420px]">
-                                                        <span className="font-bold text-slate-800 uppercase">{firstSub.customerName || firstSub.customer_name}</span>
-                                                        {' · '}
-                                                        <span className="font-mono text-indigo-700 font-semibold">PO: {firstSub.poNo || firstSub.po_no}</span>
-                                                        {pendingSubs.length > 1 ? ` (+${pendingSubs.length - 1} more)` : ''}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <div className="flex items-center gap-1.5 shrink-0">
-                                                {pendingSubs.length === 1 && firstSub && (
-                                                    <>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setEditingSubmission(firstSub)}
-                                                            className="h-7 px-2.5 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
-                                                        >
-                                                            <span>✏️</span> Review &amp; Edit
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleApproveSubmission(firstSub)}
-                                                            className="h-7 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-semibold flex items-center gap-1 shadow-2xs transition-colors cursor-pointer"
-                                                        >
-                                                            <span>✓</span> Approve
-                                                        </button>
-                                                    </>
-                                                )}
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setShowPendingSubmissionsModal(true)}
-                                                    className="h-7 px-2.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-semibold rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
-                                                >
-                                                    <span>📋 Queue ({pendingSubs.length})</span>
-                                                </button>
-                                            </div>
-                                        </div>
-                                    );
-                                })()}
 
                                 {/* ═══ MODERN HIGH-TECH OPERATIONS & SLA TELEMETRY PANELS (NO CSAT) ═══ */}
                                 {(() => {
@@ -27816,14 +24476,14 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         if (c.status !== 'Open') return false;
                                         return calculateLifeCount(c.dateReceived) > 15 || !!c.delayReason;
                                     }).length;
-                                    const resRate = complaints.length > 0 ? Math.round((resolvedCount / complaints.length) * 100) : 89;
+                                    const resRate = complaints.length > 0 ? Math.round((resolvedCount / complaints.length) * 100) : 0;
                                     const avgResTime = complaints.filter(c => c.status === 'Resolved').length > 0
                                         ? (complaints.filter(c => c.status === 'Resolved').reduce((acc, c) => {
                                             const resolvedDate = c.resolvedAt || c.closedDate || c.dateReceived;
                                             const diff = (new Date(resolvedDate) - new Date(c.dateReceived)) / (1000 * 60 * 60 * 24);
                                             return acc + Math.max(1, diff);
                                         }, 0) / complaints.filter(c => c.status === 'Resolved').length).toFixed(1)
-                                        : '27.4';
+                                        : '—';
                                     const openCapasCount = capas.filter(c => c.status !== 'Closed').length;
 
                                     const totalFleetCnt = Math.max(1, trucks.length);
@@ -27852,7 +24512,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                     </div>
                                                     <button
                                                         type="button"
-                                                        onClick={() => { setFleetWarrantyFilter('All'); setFleetFyFilter('All'); setActiveTab('trucks'); }}
+                                                        onClick={() => goToModule('trucks',{warranty:'All'})}
                                                         className="text-[10.5px] font-mono text-[#0B6B63] hover:underline cursor-pointer"
                                                     >
                                                         {trucks.length} Units →
@@ -27878,7 +24538,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                 <div className="grid grid-cols-2 gap-2 pt-1">
                                                     <button
                                                         type="button"
-                                                        onClick={() => { setFleetWarrantyFilter('Active'); setActiveTab('trucks'); }}
+                                                        onClick={() => goToModule('trucks',{warranty:'Active'})}
                                                         className="text-left px-2.5 py-1.5 rounded-lg bg-slate-50/80 hover:bg-teal-50/70 border border-slate-100 hover:border-teal-200 transition-colors cursor-pointer"
                                                     >
                                                         <span className="text-[9.5px] font-mono uppercase text-slate-400 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-[#0B6B63]" />Live Warranty</span>
@@ -27886,7 +24546,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        onClick={() => { setFleetWarrantyFilter('Expiring'); setActiveTab('trucks'); }}
+                                                        onClick={() => goToModule('trucks',{warranty:'Expiring'})}
                                                         className="text-left px-2.5 py-1.5 rounded-lg bg-slate-50/80 hover:bg-amber-50/70 border border-slate-100 hover:border-amber-200 transition-colors cursor-pointer"
                                                     >
                                                         <span className="text-[9.5px] font-mono uppercase text-slate-400 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-amber-500" />Expiring ≤30d</span>
@@ -27894,7 +24554,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        onClick={() => setActiveTab('customers')}
+                                                        onClick={() => goToModule('customers')}
                                                         className="col-span-2 flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50/80 hover:bg-slate-100/80 border border-slate-100 transition-colors cursor-pointer"
                                                     >
                                                         <span className="text-[10px] font-mono uppercase text-slate-500 flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-slate-700" />Client Accounts</span>
@@ -27914,7 +24574,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                     </div>
                                                     <button
                                                         type="button"
-                                                        onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
+                                                        onClick={() => goToModule('complaints',{status:'Open'})}
                                                         className="text-[10.5px] font-mono text-indigo-600 hover:underline cursor-pointer"
                                                     >
                                                         {openCount} Open →
@@ -27945,7 +24605,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                 <div className="grid grid-cols-2 gap-2 pt-1">
                                                     <button
                                                         type="button"
-                                                        onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
+                                                        onClick={() => goToModule('complaints',{status:'Overdue'})}
                                                         className="text-left px-2.5 py-1.5 rounded-lg bg-slate-50/80 hover:bg-rose-50/70 border border-slate-100 hover:border-rose-200 transition-colors cursor-pointer"
                                                     >
                                                         <span className="text-[9.5px] font-mono uppercase text-slate-400 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-rose-500" />Overdue &gt;15d</span>
@@ -27953,7 +24613,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
+                                                        onClick={() => goToModule('complaints',{status:'Unassigned'})}
                                                         className="text-left px-2.5 py-1.5 rounded-lg bg-slate-50/80 hover:bg-purple-50/70 border border-slate-100 hover:border-purple-200 transition-colors cursor-pointer"
                                                     >
                                                         <span className="text-[9.5px] font-mono uppercase text-slate-400 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-purple-500" />Unassigned</span>
@@ -27961,7 +24621,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        onClick={() => { setActiveTab('complaints'); setCompStatus('Open'); }}
+                                                        onClick={() => goToModule('complaints',{status:'Assigned'})}
                                                         className="text-left px-2.5 py-1.5 rounded-lg bg-slate-50/80 hover:bg-blue-50/70 border border-slate-100 hover:border-blue-200 transition-colors cursor-pointer"
                                                     >
                                                         <span className="text-[9.5px] font-mono uppercase text-slate-400 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-blue-500" />In Progress</span>
@@ -27969,7 +24629,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        onClick={() => { setActiveTab('complaints'); setCompStatus('Resolved'); }}
+                                                        onClick={() => goToModule('complaints',{status:'Resolved'})}
                                                         className="text-left px-2.5 py-1.5 rounded-lg bg-slate-50/80 hover:bg-emerald-50/70 border border-slate-100 hover:border-emerald-200 transition-colors cursor-pointer"
                                                     >
                                                         <span className="text-[9.5px] font-mono uppercase text-slate-400 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />Resolved</span>
@@ -28200,7 +24860,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     </div>
                                 </div>
                             </div>
-                        )}
+                        }
 
                         {/* ── TAB: QR CODE REQUESTS & DISPATCH APPROVALS (COMPACT TABLE VIEW) ── */}
                         {activeTab === 'qr-requests' && (() => {
@@ -28269,7 +24929,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                 className="h-8 px-3 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-2xs"
                                                 title="Sync requests directly from Supabase database"
                                             >
-                                                <span className={isSyncingQueue ? "animate-spin" : ""}>🔄</span>
+                                                <span className={isSyncingQueue ? "animate-spin" : ""}><Icon name="refresh-cw" size={15}/></span>
                                                 <span className="hidden sm:inline">{isSyncingQueue ? "Syncing..." : "Sync Cloud"}</span>
                                             </button>
 
@@ -28278,8 +24938,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                 onClick={() => setShowRegisterDeliveryModal(true)}
                                                 className="h-8 px-3.5 bg-slate-900 hover:bg-black text-white rounded-lg text-xs font-semibold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
                                             >
-                                                <span>🚚</span>
-                                                <span>New Dispatch (2038)</span>
+                                                <Icon name="plus" size={15}/> New dispatch
                                             </button>
                                         </div>
                                     </div>
@@ -28300,7 +24959,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                             )}
                                         </div>
 
-                                        <div className="flex items-center gap-1 self-start sm:self-auto">
+                                        <div className="flex flex-wrap items-center gap-1 self-start sm:self-auto">
                                             {[
                                                 { id: 'All', label: `All (${deliverySubmissions.length})` },
                                                 { id: 'Pending Approval', label: `Pending (${pendingList.length})` },
@@ -28325,7 +24984,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     {/* 3. Compact Tabular Table View */}
                                     <div className="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
                                         <div className="overflow-x-auto">
-                                            <table className="w-full text-left border-collapse text-xs">
+                                            <table className="ff-stack-table w-full text-left border-collapse text-xs">
                                                 <thead>
                                                     <tr className="bg-[#F8FAFC] border-b border-slate-200 text-[10.5px] font-semibold text-slate-500 uppercase tracking-wider">
                                                         <th className="px-3.5 py-2.5 w-28">Status</th>
@@ -28521,8 +25180,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                                     <button
                                                                                         type="button"
                                                                                         onClick={() => {
-                                                                                            setFleetSearch(sub.poNo || '');
-                                                                                            setActiveTab('trucks');
+                                                                                            goToModule('trucks',{q:sub.poNo || ''});
                                                                                         }}
                                                                                         className="h-7 px-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] font-medium transition-colors cursor-pointer"
                                                                                         title="View in Fleet Inventory"
@@ -28548,6 +25206,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         {/* ── TAB 2: CUSTOMERS (ENTERPRISE DIRECTORY) ── */}
                         {activeTab === 'customers' && (
                             <CustomerDirectorySection
+                                key={focusRecord?.id || "directory"} initialCustomer={focusRecord}
                                 customers={customers}
                                 trucks={trucks}
                                 deliverySubmissions={deliverySubmissions}
@@ -29070,7 +25729,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
 
                             return (
                                 <div className="space-y-3.5 fade-up select-none">
-                                    {/* ── 1. COMPACT LIGHTWEIGHT FLEET HEALTH KPI RIBBON ── */}
+
                                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
                                         {/* Card 1: Total Fleet Assets */}
                                         <div 
@@ -29160,7 +25819,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                     <span className="text-lg font-bold font-mono text-slate-700 leading-none">{fleetKpis.expired}</span>
                                                     <span className="text-[10px] font-medium text-slate-400">units</span>
                                                 </div>
-                                                <span className="text-[9px] font-bold text-slate-600 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded font-mono">Post-War.</span>
+                                                <span className="text-[9px] font-bold text-slate-600 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded font-mono">Expired</span>
                                             </div>
                                         </div>
 
@@ -29191,9 +25850,9 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     {/* ── 2. COMPACT SINGLE-ROW SEARCH & ACTION TOOLBAR ── */}
                                     <div className="bg-white p-2 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col xl:flex-row xl:items-center justify-between gap-2">
                                         {/* Left: Search & Filter Inputs */}
-                                        <div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 min-w-0 flex-1">
+                                        <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-1.5 min-w-0 flex-1">
                                             {/* Omni Search Box */}
-                                            <div className="relative col-span-2 sm:col-span-1 w-full sm:flex-1 sm:max-w-[230px]">
+                                            <div className="relative col-span-2 sm:col-span-1 w-full sm:flex-1 sm:min-w-[140px] sm:max-w-[230px]">
                                                 <input
                                                     type="text"
                                                     value={fleetSearch}
@@ -29251,7 +25910,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                     <option key={item.fy} value={item.fy}>{item.fy} ({item.count})</option>
                                                 ))}
                                             </select>
-
+                                            <CrmCoverageSelect filter={fleetWarrantyFilter} change={setFleetWarrantyFilter}/>
                                             {/* Reset Filters Pill */}
                                             {activeFilterCount > 0 && (
                                                 <button
@@ -29276,7 +25935,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                         <div className="flex items-center justify-end sm:justify-start gap-1.5 flex-wrap shrink-0">
                                             {deliverySubmissions.filter(s => s.status === 'Pending Approval').length > 0 && (
                                                 <button
-                                                    onClick={() => setShowPendingSubmissionsModal(true)}
+                                                    onClick={() => goToModule('qr-requests',{pending:true})}
                                                     className="h-8 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 px-2 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0"
                                                 >
                                                     <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
@@ -29325,17 +25984,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                             {/* Add Vehicle */}
                                             <button
                                                 onClick={() => {
-                                                    setEditingTruck(null);
-                                                    setNewTrk({
-                                                        customerId: '', poNo: '', poDate: '', ocNo: '', ocDate: '',
-                                                        costCenterNo: '', tenderType: '', pumpMake: '', pumpLpm: '', pumpSrNo: '',
-                                                        ptoMake: '', ptoRatio: '', ptoSrNo: '',
-                                                        foamCapacity: '', waterCapacity: '', chassisMake: '', modelNo: '',
-                                                        deliveryDate: '', warrantyMonths: 12, insurancePolicyNo: '', insuranceCompany: '',
-                                                        insuranceExpiryDate: '', costCenterStatus: 'Not Generated', poAtGlanceGeneratedAt: null,
-                                                        submittedToAccountsAt: null, costCenterCreatedAt: null
-                                                    });
-                                                    setShowTruckModal(true);
+                                                    startVehicle();
                                                 }}
                                                 className="h-8 px-2.5 rounded-lg bg-[#0B6B63] hover:bg-[#09544E] text-white text-[11px] font-bold flex items-center gap-1 shadow-xs transition-all cursor-pointer active:scale-98 shrink-0"
                                                 title="Directly add a new commissioned vehicle record"
@@ -29439,7 +26088,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                         <div className="flex items-center justify-between gap-2 pt-1 text-[11px] border-t border-slate-100/80">
                                                             <div className="flex items-center gap-2 flex-wrap min-w-0">
                                                                 {/* Warranty Badge */}
-                                                                {wRem > 60 ? (
+                                                                {warrantyGroup(t) === 'Unknown' ? <span className="text-xs text-slate-600">Dates missing</span> : wRem > 60 ? (
                                                                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold font-mono bg-emerald-50 text-emerald-700 border border-emerald-200/70">
                                                                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                                                         <span>Warranty {wRem}d</span>
@@ -29662,7 +26311,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
 
                                                                     {/* 4. OEM Warranty */}
                                                                     <td className="px-3 py-3 align-middle border-b border-slate-100/90 text-center">
-                                                                        {wRem > 60 ? (
+                                                                        {warrantyGroup(t) === 'Unknown' ? <span className="text-xs text-slate-600">Dates missing</span> : wRem > 60 ? (
                                                                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold font-mono bg-emerald-50 text-emerald-700 border border-emerald-200/70">
                                                                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                                                                 <span>{wRem}d Active</span>
@@ -29879,7 +26528,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                                                 <div className="flex items-center gap-1.5 mt-0.5">
                                                                     <span className={`w-2 h-2 rounded-full ${wRem > 60 ? 'bg-emerald-500' : wRem > 0 ? 'bg-amber-500' : 'bg-slate-400'}`}></span>
                                                                     <span className="font-extrabold text-slate-800 text-sm">
-                                                                        {wRem > 0 ? `${wRem} days` : 'Expired'}
+                                                                        {warrantyGroup(t) === 'Unknown' ? 'Dates missing' : wRem > 0 ? `${wRem} days` : 'Expired'}
                                                                     </span>
                                                                 </div>
                                                                 <span className="text-[10px] text-slate-500 block mt-0.5">Exp: {wExp ? formatDate(wExp) : 'N/A'}</span>
@@ -30325,7 +26974,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     {/* Main PO AT GLANCE Table */}
                                     <div className="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
                                         <div className="overflow-x-auto">
-                                            <table className="w-full text-left table-fixed min-w-[850px] border-collapse text-xs">
+                                            <table className="ff-stack-table w-full text-left table-fixed min-w-[850px] border-collapse text-xs">
                                                 <thead>
                                                     <tr className="bg-[#F8FAFC] text-[11px] font-semibold text-slate-500 border-b border-slate-200">
                                                         <th className="px-4 py-2.5 w-[34%] font-medium">Client Name</th>
@@ -30504,6 +27153,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                     customers={customers}
                                     trucks={trucks}
                                     onFilterRegister={(st) => {
+                                        setCapaInitialStatus(st || 'All');
                                         setCapaSubTab('register');
                                     }}
                                     onOpenCapa={(capa) => {
@@ -30522,6 +27172,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
 
                             {capaSubTab === 'register' && (
                                 <CapaRegisterView 
+                                    initialStatus={capaInitialStatus}
                                     capas={capas}
                                     capaComplaints={capaComplaints}
                                     capa5Why={capa5Why}
@@ -30590,6 +27241,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                         {/* ── COMPLAINTS (ENTERPRISE DATA TABLE) ── */}
                         {activeTab==='complaints' && (
                             <ComplaintsMasterSection
+                                key={focusRecord?.id || "register"} initialTicket={focusRecord}
                                 complaints={complaints}
                                 customers={customers}
                                 trucks={trucks}
@@ -31417,7 +28069,7 @@ Return ONLY a valid JSON object with the allowed keys found.`;
                                 </div>
                             );
                         })()}
-                    </main>
+                    </CrmShell>
 
                     {/* ══ MODALS ══ */}
 

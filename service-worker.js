@@ -1,11 +1,22 @@
-const CACHE_NAME = 'fireflow-pwa-v26';
-const DYNAMIC_CACHE = 'fireflow-dynamic-v26';
+const CACHE_NAME = 'fireflow-pwa-v27';
+const DYNAMIC_CACHE = 'fireflow-dynamic-v27';
 
 // Relative assets without leading slashes for perfect GitHub Pages & Custom Domain compatibility
 const PRECACHE_ASSETS = [
   './',
   './index.html',
-  './app.bundle.js?v=5.4.9',
+  './app.bundle.js?v=6.0',
+  './crm.css?v=6.0',
+  './utilities.css?v=6.0',
+  './logo.png',
+  './assets/tender.png',
+  './assets/inter.woff2',
+  './assets/react.js',
+  './assets/dom.js',
+  './assets/lucide.js',
+  './assets/prop-types.min.js',
+  './assets/Recharts.js',
+  './assets/supabase.js',
   './manifest.json',
   './icons/favicon.png'
 ];
@@ -33,7 +44,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME && cacheName !== DYNAMIC_CACHE) {
+          if (cacheName.startsWith('fireflow-') && cacheName !== CACHE_NAME && cacheName !== DYNAMIC_CACHE) {
             console.log('[Service Worker] Removing deprecated cache:', cacheName);
             return caches.delete(cacheName);
           }
